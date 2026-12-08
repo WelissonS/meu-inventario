@@ -33,6 +33,15 @@
       "purpose": "maskable"
     }
   ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": {
+      "title": "st",
+      "text": "sx",
+      "url": "su"
+    }
+  },
   "id": "./",
   "description": "Inventário pessoal: estoque, validades, consumo e reposição.",
   "orientation": "any"
