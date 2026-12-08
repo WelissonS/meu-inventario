@@ -645,6 +645,20 @@ label.file0610{min-height:50px;border-radius:12px;font-weight:700;font-size:15px
 label.primary.file0610{background:var(--pri05,#1a7a47);color:#fff;border:0}
 label.btn05.file0610{margin:0}
 .ocrpic0610 img{width:100%;height:100%;object-fit:contain}
+/* v0.6.11 — várias fotos do produto */
+.ocrpics0611{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+@media (max-width:520px){.ocrpics0611{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
+.ocrth0611{position:relative;aspect-ratio:1/1;background:#fff;border-radius:10px;overflow:hidden;border:2px solid transparent}
+.ocrth0611.main0611{border-color:#24b66d}
+.ocrth0611 img{width:100%;height:100%;object-fit:contain;cursor:pointer}
+.ocrx0611,.ocrstar0611{position:absolute;top:5px;width:30px;height:30px;min-height:0;padding:0;border:0;border-radius:8px;background:rgba(20,20,20,.82);color:#fff;display:grid;place-items:center}
+.ocrx0611{right:5px}.ocrstar0611{left:5px}
+.ocrx0611 svg.ico,.ocrstar0611 svg.ico{width:16px;height:16px}
+.ocrtag0611{position:absolute;left:5px;bottom:5px;right:5px;background:#24b66d;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:3px 5px;text-align:center}
+.ocradd0611{aspect-ratio:1/1;border:2px dashed var(--cardb05);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;text-align:center;padding:4px}
+.ocradd0611 svg.ico{width:26px;height:26px}
+.ocrgo0611{min-height:52px;display:flex;align-items:center;justify-content:center;gap:8px}
+.ocradd0611,.ocrth0611{box-sizing:border-box}
 
 </style></head><body><header><div style="font-size:30px">▣</div><div><h1>Meu Inventário</h1><small style="color:white">Organize. Consuma. Reponha.</small></div></header><main id="main"></main><nav class="bottom" id="nav"></nav><dialog id="dlg"></dialog><input type="file" id="import" accept="application/json,.json" hidden><script>
 'use strict';const $=s=>document.querySelector(s), E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), key='meu-inventario-v01', families=['Capilares','Perfumaria','Corpo e pele','Higiene pessoal','Farmacinha','Uso geral'], statuses=['Estoque','Em uso','Para doação','Para descarte','Finalizado','Doado','Descartado'];let db={schemaVersion:1,items:[],generalNotes:[],shopping:[],settings:{lowThreshold:20}},view='Início',filter='',family='',query='',listMode='lotes';try{const saved=localStorage.getItem(key);if(saved)db=JSON.parse(saved)}catch(e){}const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),today=()=>new Date().toLocaleDateString('sv-SE'),active=a=>!['Finalizado','Doado','Descartado'].includes(a.status),sum=a=>a.reduce((s,x)=>s+x.quantity,0),name=a=>cleanTitle(a),norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,''),pid=a=>[a.brand,a.name,a.size,a.category].map(norm).join('|'),expLegacy=a=>{if(!a.expiry)return null;let [y,m,d]=a.expiry.split('-').map(Number);return d?new Date(y,m-1,d,23,59,59):new Date(y,m,0,23,59,59)},fmt=a=>a.expiry?a.expiry.split('-').reverse().join('/'):'Pendente',sort=(a,b)=>(exp(a)?.getTime()??Infinity)-(exp(b)?.getTime()??Infinity)||name(a).localeCompare(name(b),'pt-BR');function save(){try{localStorage.setItem(key,JSON.stringify(db));return true}catch(e){alert('Não foi possível salvar no navegador. Exporte um backup antes de fechar.');return false}}function event(a,action,detail=''){(a.history??=[]).push({date:today(),action,detail})}function change(){save();render()}function thresholds(a){if(a.family==='Farmacinha')return[6,1];if(a.category==='Perfume')return[12,6];if(['Body splash','Ativador de cachos','Creme de pentear'].includes(a.category))return[9,3];if(['Shampoo','Condicionador','Ampola capilar','Perfume miniatura'].includes(a.category))return[a.category==='Shampoo'||a.category==='Condicionador'?6:4,2];if(a.category==='Desodorante')return[4,1];if(a.category==='Hidratante corporal'&&a.size==='50 ml')return[3,1];return[6,3]}function alertFor(a){let d=exp(a);if(!d)return'Validade pendente';if(d<new Date())return'Vencido';let [p,u]=thresholds(a),now=new Date(),limit=n=>{let x=new Date(now);let day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+n);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));x.setHours(23,59,59);return x};return d<=limit(u)?(a.family==='Farmacinha'?'Revisão urgente':'Urgente'):d<=limit(p)?'Preventivo':'Vigente'}function percent(a){if(a.unitsOriginal&&a.unitsRemaining!=null)return 100*a.unitsRemaining/a.unitsOriginal;let s=String(a.remaining);if(/menos|mais|pouco/i.test(s))return null;let nums=s.match(/\d+(?:[.,]\d+)?/g);return s.includes('%')&&nums?(nums.map(Number).reduce((a,b)=>a+b,0)/nums.length):null}function low(a){let p=percent(a);return p!==null&&p<=(db.settings?.lowThreshold??20)||/acabando/i.test(a.remaining)}function product(a){return db.items.filter(x=>x.productId===a.productId)}function go(v,f='',fam=''){view=v;filter=f;family=fam;query='';render();scrollTo(0,0)}function counts(){return db.items.filter(active)}function filtered(){let base=statuses.slice(4).includes(filter)?db.items:counts();if(!filter||filter==='Favoritos')base=[...base,...catalog().filter(x=>!product(x).some(active))];return base.filter(a=>(!filter||filter===a.status||filter==='Favoritos'&&a.favorite||filter==='Alertas'&&alertFor(a)!=='Vigente'||filter==='Reposição'&&a.favorite&&low(a)&&a.status==='Em uso')&&(!family||a.family===family)&&(!query||norm(name(a)+' '+a.category+' '+a.size+' '+a.location).includes(norm(query)))).sort(sort)}function thumb(a){return a.image&&/^data:image\/(png|jpeg|webp|gif);base64,/.test(a.image)?`<img alt="" src="${E(a.image)}">`:`<span class="thumb">${a.family==='Farmacinha'?'✚':a.family==='Perfumaria'?'♢':'▤'}</span>`}function item(a){let p=percent(a),al=alertFor(a);return `<article class="item" tabindex="0" role="button" onclick="detail('${E(a.productId)}')" onkeydown="if(event.key==='Enter')this.click()">${thumb(a)}<div><strong>${E(name(a))} ${a.favorite?'♥':''}</strong><small>${E(a.size)} · ${E(a.category)} · ${E(a.status)}</small>${p!==null?`<div class="bar"><b style="width:${Math.max(0,Math.min(100,p))}%"></b></div>`:''}<small>${E(a.remaining)}${a.unitsRemaining!=null?' · '+a.unitsRemaining+' unidades internas':''}</small></div><div class="right"><strong>${E(fmt(a))}</strong><small>${a.quantity} un.</small><br><small class="${al==='Vencido'||al.includes('rgente')?'danger':al==='Preventivo'?'warning':''}">${E(al)}</small></div></article>`}function showList(){let arr=filtered(),h='',last='';if(listMode==='produtos'){let seen=new Set();arr=arr.filter(a=>!seen.has(a.productId)&&seen.add(a.productId))}for(let a of arr){let month=a.expiry?a.expiry.slice(0,7).split('-').reverse().join('/'):'Sem validade informada';if(month!==last){h+=`<div class="month">${month}</div>`;last=month}h+=item(a)}$('#results').innerHTML=`<small>${sum(filtered())} unidades · ${filtered().length} grupos</small>`+(h||'<div class="empty">Nenhum produto nesta visualização.</div>')}function legacyRender(){let a=counts();$('#nav').innerHTML=['Início','Produtos','Alertas','Ajustes'].map(v=>`<button class="${view===v?'active':''}" onclick="go('${v}')">${v}</button>`).join('');if(view==='Início'){$('#main').innerHTML=`<h2>Visão geral</h2>${!a.length?'<div class="notice">Comece importando o arquivo <b>inventario_inicial.json</b> da pasta privado. Nenhum dado pessoal está incluído no código.</div>':''}<div class="stats">${[['Estoque',sum(a.filter(x=>x.status==='Estoque')),'Produtos'],['Em uso',sum(a.filter(x=>x.status==='Em uso')),'Produtos'],['Vencimentos',sum(a.filter(x=>alertFor(x)!=='Vigente')),'Alertas'],['Reposição',a.filter(x=>x.favorite&&low(x)&&x.status==='Em uso').length,'Reposição']].map(([t,n,v])=>`<button class="stat" onclick="go('${v}','${v==='Produtos'?t:''}')"><small>${t}</small><strong>${n}</strong></button>`).join('')}</div><h2>Minhas categorias</h2><div class="familygrid">${families.map(f=>`<button onclick="go('Produtos','','${f}')"><b>${f}</b><br><small>${sum(a.filter(x=>x.family===f))} unidades</small></button>`).join('')}</div><div class="card" style="margin-top:18px"><div class="actions"><button class="primary" onclick="addForm()">＋ Adicionar produto</button><button onclick="go('Produtos','Favoritos')">♥ Favoritos</button><button onclick="go('Histórico')">Histórico</button><button onclick="$('#import').click()">Importar backup</button></div></div><h3>Próximos vencimentos</h3>${a.filter(x=>x.expiry).sort(sort).slice(0,5).map(item).join('')||'<p class="muted">Nenhum produto cadastrado.</p>'}`;return}if(view==='Ajustes'){$('#main').innerHTML=`<h2>Ajustes e backup</h2><div class="card"><h3>Seus dados</h3><p>Armazenamento local neste navegador. Faça backups regularmente. Não publique a pasta privado no GitHub.</p><div class="actions"><button class="primary" onclick="backup()">Exportar backup JSON</button><button onclick="$('#import').click()">Restaurar backup</button><button onclick="csv()">Exportar CSV</button></div><label>Alerta de pouco conteúdo (%)</label><input type="number" min="0" max="100" value="${db.settings?.lowThreshold??20}" onchange="db.settings={...db.settings,lowThreshold:Math.max(0,Math.min(100,Number(this.value)))};save()"></div><div class="card"><h3>Notas iniciais</h3>${(db.generalNotes||[]).map(x=>`<p>${E(x)}</p>`).join('')}<small>Protótipo: pesquisa externa, IA, OCR, voz interpretada, sincronização e notificações externas ainda não integradas.</small></div>`;return}if(view==='Histórico'){$('#main').innerHTML=`<h2>Histórico</h2>${db.items.flatMap(a=>(a.history||[]).map(h=>({...h,a}))).sort((a,b)=>b.date.localeCompare(a.date)).map(h=>`<div class="card"><small>${E(h.date)}</small><br><b>${E(name(h.a))}</b><br>${E(h.action)} · ${E(h.detail)}</div>`).join('')}`;return}if(view==='Reposição'){$('#main').innerHTML=`<h2>Reposição</h2><div class="notice">Favoritos próximos do fim. Medicamentos: consultar necessidade e orientação; não é recomendação de compra.</div>${(db.shopping||[]).map(x=>`<div class="card">${E(x)}</div>`).join('')}${a.filter(x=>x.favorite&&low(x)&&x.status==='Em uso').map(x=>`<div class="card">${item(x)}<small>${a.some(y=>y.productId===x.productId&&y.status==='Estoque'&&alertFor(y)!=='Vencido'&&y.expiry)?'Há reserva válida: verificar transferência.':'Sem reserva válida registrada: revisar reposição.'}</small></div>`).join('')}`;return}if(view==='Alertas')filter='Alertas';$('#main').innerHTML=`<h2>${view==='Alertas'?'Alertas de validade':'Produtos'}</h2><div class="toolbar"><input placeholder="Pesquisar nome, marca, local..." value="${E(query)}" oninput="query=this.value;showList()"><select onchange="family=this.value;showList()"><option value="">Todas as famílias</option>${families.map(f=>`<option ${family===f?'selected':''}>${f}</option>`).join('')}</select><select onchange="filter=this.value;showList()"><option value="">Todas as situações</option>${[...statuses.slice(0,4),'Favoritos','Alertas'].map(f=>`<option ${filter===f?'selected':''}>${f}</option>`).join('')}</select><select onchange="listMode=this.value;showList()"><option value="lotes" ${listMode==='lotes'?'selected':''}>Por vencimento</option><option value="produtos" ${listMode==='produtos'?'selected':''}>Por produto (primeira validade)</option></select></div><div class="actions" style="margin:12px 0"><button class="primary" onclick="addForm()">＋ Adicionar</button><button onclick="png()">Exportar imagem</button><button onclick="csv()">CSV</button><button onclick="print()">Imprimir</button></div><div id="results"></div>`;showList()}
@@ -1310,7 +1324,7 @@ submitAdd=async function(e,id){let before=new Set(db.items.map(x=>x.id));await s
 // v0.6 — versão para o site (GitHub Pages): backup em ZIP numa pasta,
 // mais fontes de pesquisa, foto do Google, espaços da tela redistribuídos
 // =====================================================================
-const VER06='0.6.10';
+const VER06='0.6.11';
 Object.assign(paths,{
   folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
@@ -2358,7 +2372,7 @@ detail=function(id){
 // ===== v0.6.10 — ler a etiqueta pela foto (OCR.space com chave; sem chave, no próprio aparelho) =====
 LIM06.ocr=500;
 const TESS0610='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-let ocr0610={big:'',small:'',lines:[],text:'',q:'',size:'',val:'',via:'',at:0,st:'',msg:''},ocrW0610=null;
+let ocr0610={pics:[],lines:[],text:'',q:'',size:'',val:'',via:'',note:'',at:0,st:'',msg:''},ocrW0610=null;
 
 // palavras de rótulo que não ajudam a achar o produto
 const NO0610=/\b(ingredientes?|modo de (usar|uso)|como usar|composi[cç][aã]o|ind[uú]stria brasileira|fabricado|fabrica[cç][aã]o|fab|lote|validade|val|venc|cnpj|sac|atendimento|consumidor|conserve|mantenha|aten[cç][aã]o|cuidado|precau[cç][oõ]es|registro|anvisa|farmac[eê]utico|crf|venda sob|uso adulto|uso pedi[aá]trico|uso externo|informa[cç][aã]o nutricional|cont[eé]m|peso l[ií]quido|conte[uú]do|www|com\.br|importado|distribu[ií]do|tel|ligue|reciclavel|recicl[aá]vel)\b/i;
@@ -2388,73 +2402,91 @@ function ocrVal0610(text){
 }
 function resize0610(src,max,q){return new Promise((res,rej)=>{let im=new Image();im.onload=()=>{let s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*s));c.height=Math.max(1,Math.round(im.height*s));let g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.onerror=()=>rej(Error('foto'));im.src=src})}
 
+// ===== v0.6.11 — várias fotos do mesmo produto, lidas juntas =====
+const MAXF0611=6;
 function cameraPage(){
-  selecting=true;captured='';
-  open(`${backBtn('chooseAdd()')}<div class="pt05">${chip05('camera','#a855f7',52,28)}<div><h2>Ler a etiqueta pela foto</h2><p>Fotografe bem de frente, com o nome do produto aparecendo. O app lê o texto e já pesquisa.</p></div></div><div class="g2_05"><label class="primary file0610">${ico('camera')} Tirar foto<input type="file" accept="image/*" capture="environment" hidden onchange="ocrFile0610(this.files[0])"></label><label class="btn05 file0610">${ico('image')} Escolher da galeria<input type="file" accept="image/*" hidden onchange="ocrFile0610(this.files[0])"></label></div><div id="ocr0610"></div>`);
+  selecting=true;captured=ocr0610.pics?.[0]?.small||'';
+  open(`${backBtn('chooseAdd()')}<div class="pt05">${chip05('camera','#a855f7',52,28)}<div><h2>Ler a etiqueta pela foto</h2><p>Tire uma foto de cada lado que tem informação (frente, lados, tampa, fundo). Quando terminar, toque em <b>Ler as fotos</b>: o app junta tudo.</p></div></div><div id="ocr0610"></div>`);
   noClose05();
-  if(ocr0610.big&&Date.now()-ocr0610.at<30*60000)ocrDraw0610()
+  if(ocr0610.pics?.length&&Date.now()-ocr0610.at>60*60000)ocrNew0610(false);
+  ocrDraw0610()
 }
-function ocrFile0610(f){
-  if(!f)return;let r=new FileReader();
-  r.onload=async()=>{try{
-    ocr0610={big:await resize0610(r.result,1600,.85),small:await resize0610(r.result,600,.82),lines:[],text:'',q:'',size:'',val:'',via:'',at:Date.now(),st:'lendo',msg:'Lendo a etiqueta…'};
-    captured=ocr0610.small;ocrDraw0610();await ocrRun0610()
-  }catch(e){alert('Não foi possível abrir a foto.')}};
-  r.readAsDataURL(f)
+function ocrNew0610(draw=true){ocr0610={pics:[],lines:[],text:'',q:'',size:'',val:'',via:'',note:'',at:Date.now(),st:'',msg:''};captured='';if(draw)ocrDraw0610()}
+function ocrFile0610(fs){
+  fs=[...(fs||[])].filter(Boolean);if(!fs.length)return;
+  if(!ocr0610.pics)ocr0610.pics=[];
+  let room=MAXF0611-ocr0610.pics.length;if(room<=0)return alert(`Até ${MAXF0611} fotos por produto.`);
+  if(fs.length>room)toast06(`Só cabem mais ${room} ${room===1?'foto':'fotos'}.`);
+  Promise.all(fs.slice(0,room).map(f=>new Promise(res=>{let r=new FileReader();r.onload=async()=>{try{res({big:await resize0610(r.result,1600,.85),small:await resize0610(r.result,600,.82)})}catch(e){res(null)}};r.onerror=()=>res(null);r.readAsDataURL(f)}))).then(L=>{
+    L=L.filter(Boolean);if(!L.length)return alert('Não foi possível abrir a foto.');
+    ocr0610.pics.push(...L);ocr0610.at=Date.now();
+    if(['ok','vazio','erro'].includes(ocr0610.st))ocr0610.st='fotos';else if(!ocr0610.st)ocr0610.st='fotos';
+    captured=ocr0610.pics[0].small;ocrDraw0610()
+  })
 }
+function ocrDel0610(i){ocr0610.pics.splice(i,1);captured=ocr0610.pics[0]?.small||'';if(!ocr0610.pics.length)ocr0610.st='';else if(ocr0610.st!=='lendo')ocr0610.st='fotos';ocrDraw0610()}
+function ocrMain0610(i){let [x]=ocr0610.pics.splice(i,1);ocr0610.pics.unshift(x);captured=x.small;ocrDraw0610()}
 async function ocrRun0610(){
-  let T=tok06(),done=false;
-  if(T.ocr&&navigator.onLine!==false&&left06('ocr')>0){
-    try{ocr0610.msg='Lendo pelo OCR.space…';ocrDraw0610();await ocrSpace0610(T.ocr);ocr0610.via=`OCR.space · usadas hoje: ${used06('ocr')} de ${LIM06.ocr}`;done=true}
-    catch(e){ocr0610.note='O OCR.space não respondeu ('+(e.message||e)+'). Li no próprio aparelho.'}
+  let P=ocr0610.pics||[];if(!P.length)return;
+  let T=tok06(),useNet=T.ocr&&navigator.onLine!==false&&left06('ocr')>=P.length,res=[],note='';
+  ocr0610.st='lendo';ocr0610.note='';ocrDraw0610();
+  for(let k=0;k<P.length;k++){
+    let r=null;
+    if(useNet){try{ocr0610.msg=`Lendo a foto ${k+1} de ${P.length} pelo OCR.space…`;ocrMsg0610();r=await ocrSpace0610(T.ocr,P[k].big)}catch(e){useNet=false;note='O OCR.space não respondeu ('+(e.message||e)+'). Li no próprio aparelho.'}}
+    if(!r){try{r=await ocrDevice0610(P[k].big,k,P.length)}catch(e){ocr0610.st='erro';ocr0610.msg=navigator.onLine===false?'Sem internet: na primeira vez a leitura precisa baixar uns 5 MB. Conecte e tente de novo, ou escreva o nome abaixo.':'Não consegui ler as fotos. Escreva o nome do produto abaixo.';ocrDraw0610();return}}
+    res.push(r)
   }
-  if(!done){
-    try{await ocrDevice0610();ocr0610.via='Lido no próprio aparelho'+(T.ocr?'':' · com a chave grátis do OCR.space (Ajustes → Pesquisa) a leitura fica melhor')}
-    catch(e){ocr0610.st='erro';ocr0610.msg=navigator.onLine===false?'Sem internet: na primeira vez a leitura precisa baixar uns 5 MB. Conecte e tente de novo, ou escreva o nome abaixo.':'Não consegui ler a foto. Escreva o nome do produto abaixo.';ocrDraw0610();return}
-  }
-  let {q,size}=ocrQuery0610(ocr0610.lines,ocr0610.text);
-  ocr0610.q=q;ocr0610.size=size;ocr0610.val=ocrVal0610(ocr0610.text);ocr0610.st=q?'ok':'vazio';ocr0610.at=Date.now();ocrDraw0610()
+  // altura relativa em cada foto (a maior letra da foto vale 1); a 1ª foto (frente) ganha um pouco de preferência
+  let lines=[];res.forEach((r,k)=>{let mx=Math.max(1,...r.lines.map(l=>l.h||0));r.lines.forEach(l=>lines.push({t:l.t,h:(l.h||0)/mx+(k===0?.15:0)}))});
+  let text=res.map(r=>r.text).join('\n');
+  ocr0610.lines=lines;ocr0610.text=res.map((r,k)=>(res.length>1?`— Foto ${k+1} —\n`:'')+r.text.trim()).join('\n\n');
+  let {q,size}=ocrQuery0610(lines,text);
+  ocr0610.q=q;ocr0610.size=size;ocr0610.val=ocrVal0610(text);ocr0610.st=q?'ok':'vazio';ocr0610.at=Date.now();ocr0610.note=note;
+  ocr0610.via=useNet?`OCR.space · usadas hoje: ${used06('ocr')} de ${LIM06.ocr}`:'Lido no próprio aparelho'+(T.ocr?(left06('ocr')<P.length?' · cota do OCR.space acabou hoje':''):' · com a chave grátis do OCR.space (Ajustes → Pesquisa) a leitura fica melhor');
+  ocrDraw0610()
 }
-async function ocrSpace0610(key){
+async function ocrSpace0610(key,img){
   let fd=new FormData();
-  fd.append('apikey',key);fd.append('language','por');fd.append('OCREngine','2');fd.append('scale','true');fd.append('detectOrientation','true');fd.append('isOverlayRequired','true');fd.append('base64Image',ocr0610.big);
+  fd.append('apikey',key);fd.append('language','por');fd.append('OCREngine','2');fd.append('scale','true');fd.append('detectOrientation','true');fd.append('isOverlayRequired','true');fd.append('base64Image',img);
   let r=await fetch('https://api.ocr.space/parse/image',{method:'POST',body:fd,signal:AbortSignal.timeout(30000)});
   if(r.status===403||r.status===401)throw Error('chave recusada');
   if(!r.ok)throw Error('erro '+r.status);
   let j=await r.json();spend06('ocr');
   if(j.IsErroredOnProcessing)throw Error([].concat(j.ErrorMessage||'erro').join(' '));
-  let p=(j.ParsedResults||[])[0]||{},lines=(p.TextOverlay?.Lines||[]).map(l=>({t:l.LineText||'',h:l.MaxHeight||0}));
-  ocr0610.text=p.ParsedText||lines.map(l=>l.t).join('\n');
-  ocr0610.lines=lines.length?lines:ocr0610.text.split(/\r?\n/).map(t=>({t,h:0}))
+  let p=(j.ParsedResults||[])[0]||{},lines=(p.TextOverlay?.Lines||[]).map(l=>({t:l.LineText||'',h:l.MaxHeight||0})),text=p.ParsedText||lines.map(l=>l.t).join('\n');
+  return {text,lines:lines.length?lines:text.split(/\r?\n/).map(t=>({t,h:0}))}
 }
 function tessLoad0610(){
   if(window.Tesseract)return Promise.resolve();
   return new Promise((res,rej)=>{let s=document.createElement('script');s.src=TESS0610;s.onload=res;s.onerror=()=>rej(Error('baixar'));document.head.appendChild(s)})
 }
-async function ocrDevice0610(){
-  ocr0610.msg='Preparando a leitura no aparelho (na primeira vez baixa uns 5 MB)…';ocrDraw0610();
+function ocrMsg0610(){let el=$('#ocrmsg0610');if(el)el.textContent=ocr0610.msg}
+async function ocrDevice0610(img,k=0,n=1){
+  ocr0610.msg='Preparando a leitura no aparelho (na primeira vez baixa uns 5 MB)…';ocrMsg0610();
   await tessLoad0610();
-  if(!ocrW0610)ocrW0610=Tesseract.createWorker('por',1,{logger:m=>{if(ocr0610.st!=='lendo')return;let p=Math.round((m.progress||0)*100);ocr0610.msg=(/recogniz/.test(m.status)?'Lendo a etiqueta… ':'Preparando a leitura (só na primeira vez)… ')+p+'%';let el=$('#ocrmsg0610');if(el)el.textContent=ocr0610.msg}}).catch(e=>{ocrW0610=null;throw e});
-  let w=await ocrW0610,{data}=await w.recognize(ocr0610.big);
-  ocr0610.text=data.text||'';
-  ocr0610.lines=(data.lines||[]).filter(l=>(l.confidence??100)>=45).map(l=>({t:l.text||'',h:l.bbox?l.bbox.y1-l.bbox.y0:0}))
+  if(!ocrW0610)ocrW0610=Tesseract.createWorker('por',1,{logger:m=>{if(ocr0610.st!=='lendo')return;let p=Math.round((m.progress||0)*100);ocr0610.msg=/recogniz/.test(m.status)?`Lendo a foto ${ocr0610._k+1} de ${ocr0610._n}… ${p}%`:`Preparando a leitura (só na primeira vez)… ${p}%`;ocrMsg0610()}}).catch(e=>{ocrW0610=null;throw e});
+  ocr0610._k=k;ocr0610._n=n;
+  let w=await ocrW0610,{data}=await w.recognize(img);
+  return {text:data.text||'',lines:(data.lines||[]).filter(l=>(l.confidence??100)>=45).map(l=>({t:l.text||'',h:l.bbox?l.bbox.y1-l.bbox.y0:0}))}
 }
 function ocrDraw0610(){
-  let el=$('#ocr0610');if(!el)return;let o=ocr0610,h='';
-  let pic=o.small?`<div class="ocrpic0610"><img src="${E(o.small)}" alt="Foto da etiqueta"></div>`:'';
+  let el=$('#ocr0610');if(!el)return;let o=ocr0610,P=o.pics||[],n=P.length,h='';
+  let pics=`<div class="ocrpics0611">${P.map((x,i)=>`<div class="ocrth0611${i===0?' main0611':''}"><img src="${E(x.small)}" alt="Foto ${i+1}" onclick="${i?`ocrMain0610(${i})`:''}">${i===0?'<span class="ocrtag0611">Foto do produto</span>':`<button class="ocrstar0611" onclick="ocrMain0610(${i})" aria-label="Usar como foto do produto" title="Usar como foto do produto">${ico('image')}</button>`}<button class="ocrx0611" onclick="ocrDel0610(${i})" aria-label="Tirar a foto ${i+1}">${ico('x')}</button></div>`).join('')}${n<MAXF0611&&o.st!=='lendo'?`<label class="ocradd0611">${ico('camera')}<span>${n?'Mais uma foto':'Tirar foto'}</span><input type="file" accept="image/*" capture="environment" hidden onchange="ocrFile0610(this.files)"></label><label class="ocradd0611 gal0611">${ico('image')}<span>Galeria</span><input type="file" accept="image/*" multiple hidden onchange="ocrFile0610(this.files)"></label>`:''}</div>`;
+  if(!n){el.innerHTML=pics+`<p class="muted small05">A primeira foto (de preferência a frente) é a que fica no cadastro. Até ${MAXF0611} fotos.</p>`;return}
   if(o.st==='lendo')h=`<div class="status05"><span class="spin05"></span><span id="ocrmsg0610">${E(o.msg)}</span></div>`;
+  else if(o.st==='fotos')h=`<button class="primary full ocrgo0611" onclick="ocrRun0610()">${ico('wand')} Ler ${n===1?'a foto':'as '+n+' fotos'}</button><p class="muted small05">Toque na foto para escolher a que fica no cadastro. Pode tirar mais fotos antes de ler.</p>`;
   else{
-    let warn=o.st==='erro'?`<p class="warn05">${E(o.msg)}</p>`:o.st==='vazio'?`<p class="warn05">Não achei o nome do produto na foto. Tente mais de perto, com boa luz, ou escreva abaixo.</p>`:'';
+    let warn=o.st==='erro'?`<p class="warn05">${E(o.msg)}</p>`:o.st==='vazio'?`<p class="warn05">Não achei o nome do produto nas fotos. Tente mais de perto, com boa luz, ou escreva abaixo.</p>`:'';
     h=`${warn}${o.note?`<p class="muted small05">${E(o.note)}</p>`:''}${lbl05('Vou pesquisar')}<div class="search05">${ico('search')}<input id="ocrq0610" value="${E(o.q)}" placeholder="Ex.: Sabonete Dove 90 g" autocomplete="off" oninput="ocr0610.q=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();ocrSearch0610()}"></div>`+
-      (o.val?`<p class="ocrval0610">${ico('calendarClock')} Validade na etiqueta: <b>${brDate(o.val)}</b> · já vai preenchida no cadastro (confira)</p>`:'')+
-      `<div class="g2_05"><button class="primary span2_05" onclick="ocrSearch0610()">${ico('search')} Pesquisar este produto</button><button class="btn05" onclick="ocrManual0610()">${ico('edit')} Cadastro manual com a foto</button><label class="btn05 file0610">${ico('camera')} Tirar outra foto<input type="file" accept="image/*" capture="environment" hidden onchange="ocrFile0610(this.files[0])"></label></div>`+
-      (o.text.trim()?`<details class="how06"><summary>Texto lido na foto</summary><pre class="ocrtxt0610">${E(o.text.trim())}</pre></details>`:'')+(o.via?`<p class="src06">${E(o.via)}</p>`:'')
+      (o.val?`<p class="ocrval0610">${ico('calendarClock')} Validade nas fotos: <b>${brDate(o.val)}</b> · já vai preenchida no cadastro (confira)</p>`:'')+
+      `<div class="g2_05"><button class="primary span2_05" onclick="ocrSearch0610()">${ico('search')} Pesquisar este produto</button><button class="btn05" onclick="ocrManual0610()">${ico('edit')} Cadastro manual com a foto</button><button class="btn05" onclick="ocrNew0610()">${ico('refresh')} Começar outro produto</button></div>`+
+      (o.text.trim()?`<details class="how06"><summary>Texto lido nas fotos</summary><pre class="ocrtxt0610">${E(o.text.trim())}</pre></details>`:'')+(o.via?`<p class="src06">${E(o.via)}</p>`:'')
   }
-  el.innerHTML=pic+h
+  el.innerHTML=pics+h
 }
 function ocrSearch0610(){let q=($('#ocrq0610')?.value||ocr0610.q).trim();if(!q)return alert('Escreva o nome do produto.');ocr0610.q=q;searchAdd(q,'cameraPage()')}
 function ocrManual0610(){
-  let q=($('#ocrq0610')?.value||ocr0610.q).trim(),sz=ocr0610.size;captured=ocr0610.small;addForm();
+  let q=($('#ocrq0610')?.value||ocr0610.q).trim(),sz=ocr0610.size;captured=ocr0610.pics?.[0]?.small||'';addForm();
   let f=$('#addf');if(!f)return;
   if(f.elements.name&&q)f.elements.name.value=sz?q.replace(new RegExp('\\s*'+sz.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*$','i'),''):q;
   if(f.elements.size&&sz&&!f.elements.size.value)f.elements.size.value=sz
