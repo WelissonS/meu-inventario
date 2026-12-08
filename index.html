@@ -486,6 +486,137 @@ header .brand .logo06{width:32px;height:32px}
  header .brand .logo06{width:28px;height:28px}
  .subbar06 h2{font-size:19px}
 }
+/* v0.6.8 — layout F "foto em destaque" */
+.pgF06{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pkF06{display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;background:var(--card05);border:1px solid var(--cardb05);border-radius:14px;color:var(--ink);min-height:0}
+.pkpic06{position:relative;display:block;aspect-ratio:16/11;background:#fff;overflow:hidden}
+.pkpic06>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:38px 10px 38px;box-sizing:border-box}
+.pkpic06 .pkic06{display:none}
+.pkpic06.noimg06{background:color-mix(in srgb,var(--f) 18%,#141414)}
+.pkpic06.noimg06 .pkic06{display:grid;place-items:center;position:absolute;inset:0}
+.pkpic06.noimg06 .pkic06 svg{width:44%;height:44%;max-width:72px;max-height:72px;stroke-width:1.6}
+.pkvl06,.pkvr06{position:absolute;display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:13px;font-size:13px;font-weight:700;white-space:nowrap;box-sizing:border-box}
+.pkvl06{top:8px;left:8px;max-width:calc(100% - 16px);background:color-mix(in srgb,var(--c) 22%,#121212);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.pkvl06>span{overflow:hidden;text-overflow:ellipsis}
+.pkvr06{left:8px;bottom:8px;background:rgba(18,18,18,.82);color:#e8e8e8;font-weight:600}
+.pkvl06 svg.ico,.pkvr06 svg.ico{width:15px;height:15px;flex:none;color:currentColor}
+.pkfav06{position:absolute;right:8px;bottom:8px;width:26px;height:26px;display:grid;place-items:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+.pkfav06 svg{width:24px;height:24px}
+.pkbd06{display:flex;flex-direction:column;gap:6px;padding:10px 12px 12px;flex:1}
+.pkF06 .pkn06{font-size:17px;font-weight:800;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:0}
+.pkF06 .pkm06,.pkl06{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);min-width:0}
+.pkF06 .pkm06>span,.pkl06>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkF06 .pkm06 svg.ico,.pkl06 svg.ico{width:15px;height:15px;flex:none;color:var(--muted)}
+.pkst06{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;font-size:14px;font-weight:700;color:color-mix(in srgb,var(--c) 70%,#fff);background:color-mix(in srgb,var(--c) 20%,transparent);max-width:100%;box-sizing:border-box}
+.pkst06>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkst06 svg.ico{width:15px;height:15px;flex:none;color:currentColor}
+.pkbar06{display:flex;align-items:center;gap:10px;margin-top:auto;padding-top:2px}
+.pkbar06 .meter05{flex:1;margin:0}
+.pkbar06 b{font-size:13px;font-weight:600;color:var(--muted);min-width:34px;text-align:right}
+body.light .pkvr06{background:rgba(255,255,255,.92);color:#222;border:1px solid #ddd}
+body.light .pkpic06.noimg06{background:color-mix(in srgb,var(--f) 14%,#fff)}
+@media (max-width:520px){
+ .pgF06{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .pkpic06{aspect-ratio:1/1}
+ .pkpic06>img{padding:30px 6px 30px}
+ .pkvl06,.pkvr06{height:22px;padding:0 7px;font-size:11.5px;gap:4px}
+ .pkvl06{top:6px;left:6px;max-width:calc(100% - 12px)}.pkvr06{left:6px;bottom:6px}
+ .pkfav06{right:6px;bottom:5px}
+ .pkvl06 svg.ico,.pkvr06 svg.ico{width:12px;height:12px}
+ .pkbd06{padding:8px 9px 10px;gap:5px}
+ .pkF06 .pkn06{font-size:15px}
+ .pkF06 .pkm06,.pkl06{font-size:12.5px;gap:5px}
+ .pkst06{height:24px;padding:0 7px;font-size:12px;gap:5px}
+ .pkbar06 b{font-size:12px;min-width:30px}
+}
+/* v0.6.8 — card "foto em destaque" (um por produto) */
+.gg068{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:4px}
+@media (min-width:1100px){.gg068{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.gk068{display:flex;flex-direction:column;aspect-ratio:4/5;padding:0;margin:0;min-height:0;overflow:hidden;text-align:left;background:var(--card05);border:1px solid var(--cardb05);border-radius:14px;color:var(--ink);font:inherit;cursor:pointer}
+.gph068{position:relative;display:block;flex:1;min-height:0;background:#fff;overflow:hidden}
+.gph068>img{position:absolute;inset:36px 10px 4px;width:calc(100% - 20px);height:calc(100% - 40px);object-fit:contain}
+.gic068{display:none}
+.noimg068{background:color-mix(in srgb,var(--f) 16%,#161616)}
+.noimg068 .gic068{display:grid;place-items:center;position:absolute;inset:30px 0 0}
+.noimg068 .gic068 svg{width:52px;height:52px;stroke-width:1.6}
+.gv068,.gd068{position:absolute;top:8px;height:26px;display:inline-flex;align-items:center;gap:5px;padding:0 9px;border-radius:7px;font-size:13px;font-weight:700;white-space:nowrap;box-sizing:border-box;line-height:1}
+.gv068{left:8px;background:var(--b);color:#fff;max-width:calc(100% - 16px)}
+.gv068>span{overflow:hidden;text-overflow:ellipsis}
+.gd068{right:8px;background:rgba(20,20,20,.86);color:#f2f2f2;font-weight:600}
+.gv068 svg.ico{width:15px;height:15px;flex:none;color:#fff}
+.gfav068{position:absolute;right:8px;bottom:6px;display:flex}
+.gbd068{display:flex;flex-direction:column;gap:7px;padding:9px 12px 11px;flex:none;min-width:0}
+.gn068{font-size:16px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gchs068{display:flex;gap:6px;overflow:hidden;min-width:0}
+.gch068{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 9px;border-radius:8px;font-size:13px;font-weight:700;white-space:nowrap;color:color-mix(in srgb,var(--c) 72%,#fff);background:color-mix(in srgb,var(--c) 20%,transparent);box-sizing:border-box;flex:none;max-width:100%}
+.gch068>span{overflow:hidden;text-overflow:ellipsis}
+.gch068 svg.ico{width:14px;height:14px;flex:none;color:currentColor}
+.gtag068{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px 0 8px;border-radius:13px;font-size:13px;font-weight:600;color:#b4b9be;border:1px solid #3c4045;white-space:nowrap;box-sizing:border-box;max-width:100%}
+.gtag068>span{overflow:hidden;text-overflow:ellipsis}
+.gtag068 svg.ico{width:14px;height:14px;flex:none;color:#b4b9be}
+.gf068{display:flex;align-items:center;gap:7px;font-size:14px;color:#c9ced3;min-width:0}
+.gf068 svg.ico{width:16px;height:16px;flex:none;color:#a8adb2}
+.gf068>span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gf068>b{font-weight:500;font-size:13px;color:#a8adb2}
+.gbar068{display:block;height:6px;border-radius:9px;background:#2c2f33;overflow:hidden}
+.gbar068>i{display:block;height:100%}
+.gbar068.none068{background:transparent}
+body.light .gk068{background:#fff}
+body.light .gtag068{color:#5b6168;border-color:#d0d4d8}body.light .gtag068 svg.ico{color:#5b6168}
+body.light .gf068{color:#40454a}body.light .gbar068{background:#e3e6e9}body.light .gbar068.none068{background:transparent}
+body.light .gch068{color:color-mix(in srgb,var(--c) 80%,#000)}
+@media (max-width:520px){
+ .gg068{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .gk068{aspect-ratio:5/7}
+ .gph068>img{inset:30px 6px 3px;width:calc(100% - 12px);height:calc(100% - 33px)}
+ .noimg068 .gic068{inset:26px 0 0}.noimg068 .gic068 svg{width:40px;height:40px}
+ .gv068,.gd068{top:6px;height:22px;padding:0 6px;gap:3px;font-size:10.5px;border-radius:6px}
+ .gv068{left:6px;max-width:calc(100% - 12px)}.gd068{right:6px}
+ .gv068 svg.ico{width:10px;height:10px}
+ .gfav068{right:6px;bottom:5px}.gfav068 svg{width:20px;height:20px}
+ .gbd068{gap:5px;padding:7px 8px 9px}
+ .gn068{font-size:14px}
+ .gchs068{gap:5px}.gch068{height:24px;padding:0 6px;font-size:11px;gap:4px}.gch068 svg.ico{width:12px;height:12px}
+ .gtag068{height:22px;padding:0 8px 0 6px;font-size:11.5px;gap:5px}.gtag068 svg.ico{width:12px;height:12px}
+ .gf068{font-size:12px;gap:5px}.gf068 svg.ico{width:14px;height:14px}.gf068>b{font-size:11.5px}
+ .gbar068{height:5px}
+}
+/* ficha */
+.fh068{display:flex;gap:22px;align-items:stretch;margin:4px 0 14px}
+.fph068{position:relative;display:block;width:300px;aspect-ratio:1/1;flex:none;background:#fff;border-radius:14px;overflow:hidden;cursor:pointer}
+.fph068>img{position:absolute;inset:44px 12px 8px;width:calc(100% - 24px);height:calc(100% - 52px);object-fit:contain}
+.fph068.noimg068 .gic068 svg{width:72px;height:72px}
+.fph068 .gv068,.fph068 .gd068{top:12px;height:30px;font-size:14px;padding:0 11px}
+.fph068 .gv068{left:12px}.fph068 .gd068{right:12px}
+.fcam068{position:absolute;right:12px;bottom:12px;width:42px;height:42px;min-height:0;padding:0;border:0;border-radius:9px;background:rgba(20,20,20,.86);color:#f2f2f2;display:grid;place-items:center}
+.fcam068 svg.ico{width:21px;height:21px}
+.ftx068{display:flex;flex-direction:column;gap:10px;min-width:0;flex:1}
+.fnm068{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.fnm068 h2{margin:0;font-size:26px;line-height:1.15;font-weight:800}
+.ffav068{width:44px;height:44px;min-height:0;padding:0;border:0;background:transparent;color:#9aa4ae;display:grid;place-items:center;flex:none;margin:-6px -8px 0 0}
+.frow068{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fsub068{font-size:14px;color:#c9ced3}
+.ff068{font-size:15px}.ff068>span{white-space:normal}
+.frow068 .gch068{height:28px;font-size:14px}
+.fcat068{display:flex;gap:7px;align-items:flex-start;font-size:12.5px;color:#8b9298;line-height:1.35}
+.fcat068 svg.ico{width:14px;height:14px;flex:none;margin-top:1px}
+body.light .fsub068,body.light .ff068{color:#40454a}
+@media (max-width:620px){
+ .fh068{flex-direction:column;gap:14px}
+ .fph068{width:100%;aspect-ratio:auto;height:260px}
+ .fph068>img{inset:40px 8px 6px;width:calc(100% - 16px);height:calc(100% - 46px)}
+ .fph068 .gv068,.fph068 .gd068{top:8px;height:26px;font-size:13px}
+ .fph068 .gv068{left:8px}.fph068 .gd068{right:8px}
+ .fnm068 h2{font-size:22px}
+}
+/* foto em tela cheia */
+.pv068{display:flex;flex-direction:column;gap:12px}
+.pvtop068{display:flex;align-items:center;gap:12px}
+.pvtop068 strong{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvimg068{background:#fff;border-radius:14px;height:min(68vh,760px);display:grid;place-items:center;overflow:hidden}
+.pvimg068 img{width:100%;height:100%;object-fit:contain}
+.fph068.noimg068{background:color-mix(in srgb,var(--f) 16%,#161616)}
+body.light .noimg068,body.light .fph068.noimg068{background:color-mix(in srgb,var(--f) 14%,#fff)}
 
 </style></head><body><header><div style="font-size:30px">▣</div><div><h1>Meu Inventário</h1><small style="color:white">Organize. Consuma. Reponha.</small></div></header><main id="main"></main><nav class="bottom" id="nav"></nav><dialog id="dlg"></dialog><input type="file" id="import" accept="application/json,.json" hidden><script>
 'use strict';const $=s=>document.querySelector(s), E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), key='meu-inventario-v01', families=['Capilares','Perfumaria','Corpo e pele','Higiene pessoal','Farmacinha','Uso geral'], statuses=['Estoque','Em uso','Para doação','Para descarte','Finalizado','Doado','Descartado'];let db={schemaVersion:1,items:[],generalNotes:[],shopping:[],settings:{lowThreshold:20}},view='Início',filter='',family='',query='',listMode='lotes';try{const saved=localStorage.getItem(key);if(saved)db=JSON.parse(saved)}catch(e){}const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),today=()=>new Date().toLocaleDateString('sv-SE'),active=a=>!['Finalizado','Doado','Descartado'].includes(a.status),sum=a=>a.reduce((s,x)=>s+x.quantity,0),name=a=>cleanTitle(a),norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,''),pid=a=>[a.brand,a.name,a.size,a.category].map(norm).join('|'),expLegacy=a=>{if(!a.expiry)return null;let [y,m,d]=a.expiry.split('-').map(Number);return d?new Date(y,m-1,d,23,59,59):new Date(y,m,0,23,59,59)},fmt=a=>a.expiry?a.expiry.split('-').reverse().join('/'):'Pendente',sort=(a,b)=>(exp(a)?.getTime()??Infinity)-(exp(b)?.getTime()??Infinity)||name(a).localeCompare(name(b),'pt-BR');function save(){try{localStorage.setItem(key,JSON.stringify(db));return true}catch(e){alert('Não foi possível salvar no navegador. Exporte um backup antes de fechar.');return false}}function event(a,action,detail=''){(a.history??=[]).push({date:today(),action,detail})}function change(){save();render()}function thresholds(a){if(a.family==='Farmacinha')return[6,1];if(a.category==='Perfume')return[12,6];if(['Body splash','Ativador de cachos','Creme de pentear'].includes(a.category))return[9,3];if(['Shampoo','Condicionador','Ampola capilar','Perfume miniatura'].includes(a.category))return[a.category==='Shampoo'||a.category==='Condicionador'?6:4,2];if(a.category==='Desodorante')return[4,1];if(a.category==='Hidratante corporal'&&a.size==='50 ml')return[3,1];return[6,3]}function alertFor(a){let d=exp(a);if(!d)return'Validade pendente';if(d<new Date())return'Vencido';let [p,u]=thresholds(a),now=new Date(),limit=n=>{let x=new Date(now);let day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+n);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));x.setHours(23,59,59);return x};return d<=limit(u)?(a.family==='Farmacinha'?'Revisão urgente':'Urgente'):d<=limit(p)?'Preventivo':'Vigente'}function percent(a){if(a.unitsOriginal&&a.unitsRemaining!=null)return 100*a.unitsRemaining/a.unitsOriginal;let s=String(a.remaining);if(/menos|mais|pouco/i.test(s))return null;let nums=s.match(/\d+(?:[.,]\d+)?/g);return s.includes('%')&&nums?(nums.map(Number).reduce((a,b)=>a+b,0)/nums.length):null}function low(a){let p=percent(a);return p!==null&&p<=(db.settings?.lowThreshold??20)||/acabando/i.test(a.remaining)}function product(a){return db.items.filter(x=>x.productId===a.productId)}function go(v,f='',fam=''){view=v;filter=f;family=fam;query='';render();scrollTo(0,0)}function counts(){return db.items.filter(active)}function filtered(){let base=statuses.slice(4).includes(filter)?db.items:counts();if(!filter||filter==='Favoritos')base=[...base,...catalog().filter(x=>!product(x).some(active))];return base.filter(a=>(!filter||filter===a.status||filter==='Favoritos'&&a.favorite||filter==='Alertas'&&alertFor(a)!=='Vigente'||filter==='Reposição'&&a.favorite&&low(a)&&a.status==='Em uso')&&(!family||a.family===family)&&(!query||norm(name(a)+' '+a.category+' '+a.size+' '+a.location).includes(norm(query)))).sort(sort)}function thumb(a){return a.image&&/^data:image\/(png|jpeg|webp|gif);base64,/.test(a.image)?`<img alt="" src="${E(a.image)}">`:`<span class="thumb">${a.family==='Farmacinha'?'✚':a.family==='Perfumaria'?'♢':'▤'}</span>`}function item(a){let p=percent(a),al=alertFor(a);return `<article class="item" tabindex="0" role="button" onclick="detail('${E(a.productId)}')" onkeydown="if(event.key==='Enter')this.click()">${thumb(a)}<div><strong>${E(name(a))} ${a.favorite?'♥':''}</strong><small>${E(a.size)} · ${E(a.category)} · ${E(a.status)}</small>${p!==null?`<div class="bar"><b style="width:${Math.max(0,Math.min(100,p))}%"></b></div>`:''}<small>${E(a.remaining)}${a.unitsRemaining!=null?' · '+a.unitsRemaining+' unidades internas':''}</small></div><div class="right"><strong>${E(fmt(a))}</strong><small>${a.quantity} un.</small><br><small class="${al==='Vencido'||al.includes('rgente')?'danger':al==='Preventivo'?'warning':''}">${E(al)}</small></div></article>`}function showList(){let arr=filtered(),h='',last='';if(listMode==='produtos'){let seen=new Set();arr=arr.filter(a=>!seen.has(a.productId)&&seen.add(a.productId))}for(let a of arr){let month=a.expiry?a.expiry.slice(0,7).split('-').reverse().join('/'):'Sem validade informada';if(month!==last){h+=`<div class="month">${month}</div>`;last=month}h+=item(a)}$('#results').innerHTML=`<small>${sum(filtered())} unidades · ${filtered().length} grupos</small>`+(h||'<div class="empty">Nenhum produto nesta visualização.</div>')}function legacyRender(){let a=counts();$('#nav').innerHTML=['Início','Produtos','Alertas','Ajustes'].map(v=>`<button class="${view===v?'active':''}" onclick="go('${v}')">${v}</button>`).join('');if(view==='Início'){$('#main').innerHTML=`<h2>Visão geral</h2>${!a.length?'<div class="notice">Comece importando o arquivo <b>inventario_inicial.json</b> da pasta privado. Nenhum dado pessoal está incluído no código.</div>':''}<div class="stats">${[['Estoque',sum(a.filter(x=>x.status==='Estoque')),'Produtos'],['Em uso',sum(a.filter(x=>x.status==='Em uso')),'Produtos'],['Vencimentos',sum(a.filter(x=>alertFor(x)!=='Vigente')),'Alertas'],['Reposição',a.filter(x=>x.favorite&&low(x)&&x.status==='Em uso').length,'Reposição']].map(([t,n,v])=>`<button class="stat" onclick="go('${v}','${v==='Produtos'?t:''}')"><small>${t}</small><strong>${n}</strong></button>`).join('')}</div><h2>Minhas categorias</h2><div class="familygrid">${families.map(f=>`<button onclick="go('Produtos','','${f}')"><b>${f}</b><br><small>${sum(a.filter(x=>x.family===f))} unidades</small></button>`).join('')}</div><div class="card" style="margin-top:18px"><div class="actions"><button class="primary" onclick="addForm()">＋ Adicionar produto</button><button onclick="go('Produtos','Favoritos')">♥ Favoritos</button><button onclick="go('Histórico')">Histórico</button><button onclick="$('#import').click()">Importar backup</button></div></div><h3>Próximos vencimentos</h3>${a.filter(x=>x.expiry).sort(sort).slice(0,5).map(item).join('')||'<p class="muted">Nenhum produto cadastrado.</p>'}`;return}if(view==='Ajustes'){$('#main').innerHTML=`<h2>Ajustes e backup</h2><div class="card"><h3>Seus dados</h3><p>Armazenamento local neste navegador. Faça backups regularmente. Não publique a pasta privado no GitHub.</p><div class="actions"><button class="primary" onclick="backup()">Exportar backup JSON</button><button onclick="$('#import').click()">Restaurar backup</button><button onclick="csv()">Exportar CSV</button></div><label>Alerta de pouco conteúdo (%)</label><input type="number" min="0" max="100" value="${db.settings?.lowThreshold??20}" onchange="db.settings={...db.settings,lowThreshold:Math.max(0,Math.min(100,Number(this.value)))};save()"></div><div class="card"><h3>Notas iniciais</h3>${(db.generalNotes||[]).map(x=>`<p>${E(x)}</p>`).join('')}<small>Protótipo: pesquisa externa, IA, OCR, voz interpretada, sincronização e notificações externas ainda não integradas.</small></div>`;return}if(view==='Histórico'){$('#main').innerHTML=`<h2>Histórico</h2>${db.items.flatMap(a=>(a.history||[]).map(h=>({...h,a}))).sort((a,b)=>b.date.localeCompare(a.date)).map(h=>`<div class="card"><small>${E(h.date)}</small><br><b>${E(name(h.a))}</b><br>${E(h.action)} · ${E(h.detail)}</div>`).join('')}`;return}if(view==='Reposição'){$('#main').innerHTML=`<h2>Reposição</h2><div class="notice">Favoritos próximos do fim. Medicamentos: consultar necessidade e orientação; não é recomendação de compra.</div>${(db.shopping||[]).map(x=>`<div class="card">${E(x)}</div>`).join('')}${a.filter(x=>x.favorite&&low(x)&&x.status==='Em uso').map(x=>`<div class="card">${item(x)}<small>${a.some(y=>y.productId===x.productId&&y.status==='Estoque'&&alertFor(y)!=='Vencido'&&y.expiry)?'Há reserva válida: verificar transferência.':'Sem reserva válida registrada: revisar reposição.'}</small></div>`).join('')}`;return}if(view==='Alertas')filter='Alertas';$('#main').innerHTML=`<h2>${view==='Alertas'?'Alertas de validade':'Produtos'}</h2><div class="toolbar"><input placeholder="Pesquisar nome, marca, local..." value="${E(query)}" oninput="query=this.value;showList()"><select onchange="family=this.value;showList()"><option value="">Todas as famílias</option>${families.map(f=>`<option ${family===f?'selected':''}>${f}</option>`).join('')}</select><select onchange="filter=this.value;showList()"><option value="">Todas as situações</option>${[...statuses.slice(0,4),'Favoritos','Alertas'].map(f=>`<option ${filter===f?'selected':''}>${f}</option>`).join('')}</select><select onchange="listMode=this.value;showList()"><option value="lotes" ${listMode==='lotes'?'selected':''}>Por vencimento</option><option value="produtos" ${listMode==='produtos'?'selected':''}>Por produto (primeira validade)</option></select></div><div class="actions" style="margin:12px 0"><button class="primary" onclick="addForm()">＋ Adicionar</button><button onclick="png()">Exportar imagem</button><button onclick="csv()">CSV</button><button onclick="print()">Imprimir</button></div><div id="results"></div>`;showList()}
@@ -1151,7 +1282,7 @@ submitAdd=async function(e,id){let before=new Set(db.items.map(x=>x.id));await s
 // v0.6 — versão para o site (GitHub Pages): backup em ZIP numa pasta,
 // mais fontes de pesquisa, foto do Google, espaços da tela redistribuídos
 // =====================================================================
-const VER06='0.6.7';
+const VER06='0.6.8';
 Object.assign(paths,{
   folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
@@ -1798,7 +1929,7 @@ function showList(){
   if(listMode==='produtos'){let seen=new Set();arr=arr.filter(a=>!seen.has(a.productId)&&seen.add(a.productId))}
   let u=sum(all.filter(active)),p=new Set(all.map(x=>x.productId)).size,info=`${u} ${u===1?'unidade ativa':'unidades ativas'} · ${p} ${p===1?'produto':'produtos'}`,sub=$('#prodSub05'),last=null;
   if(sub)sub.textContent='Catálogo geral · '+info;
-  const L=['A','B','E','lista'].includes(opt06('prodLayout','E'))?opt06('prodLayout','E'):'E';
+  const L=['A','B','E','F','lista'].includes(opt06('prodLayout','F'))?opt06('prodLayout','F'):'E';
   if(L!=='lista'){$('#results').innerHTML=(sub?'':`<p class="muted">${info}</p>`)+(arr.length?`<div class="pgrid06 pg${L}06">${arr.map(a=>pcard06(a,L)).join('')}</div>`:'<div class="empty">Nenhum produto encontrado.</div>');return}
   grouped06=true;
   $('#results').innerHTML=(sub?'':`<p class="muted">${info}</p>`)+arr.map(a=>{let m=a.expiry?.slice(0,7)||'',h=m!==last?`<h3 class="section03">${m?brDate(m):'Sem validade informada'}</h3>`:'';last=m;return h+card03(a)}).join('')+(arr.length?'':'<div class="empty">Nenhum produto encontrado.</div>');
@@ -1838,7 +1969,7 @@ function settings05(){
   const S6={};S6.backup=`<p class="note05">Os dados ficam só neste aparelho e neste navegador. O backup guarda tudo num arquivo ZIP: produtos, histórico, configurações, chaves e fotos.</p>`+
   `<div class="list05">${row('folder','#8795a6','Pasta de backup',dir06?E(dirName06):fs?'Nenhuma pasta escolhida. Escolha uma pasta e o app salva os backups lá sozinho.':'Este navegador não deixa escolher pasta: os backups vão para Downloads.',fs?`<span class="rbtns06">${dir06?`<button class="btn05 sm06" onclick="pickDir06()">Trocar</button><button class="btn05 sm06" onclick="forgetDir06()" aria-label="Parar de usar a pasta">${ico('x')}</button>`:`<button class="primary sm06" onclick="pickDir06()">Escolher pasta</button>`}</span>`:'')}${dir06?row('refresh','#5085ee','Backup automático','Depois de cada alteração, um ZIP novo com data e hora. Guarda os 10 mais recentes.',sw6('autoBackup',true,'Backup automático')):''}${row('history','#8795a6','Último backup',lb?`${when06(lb.at)} · ${lb.where==='pasta'?'na pasta':'baixado'}${lb.kind==='auto'?' · automático':''}`:'Nenhum backup feito neste aparelho ainda.','')}</div>`+
   `<div class="g2_05 gtop06">${b('Fazer backup agora','archive','backupNow06()','primary')}${b('Restaurar backup','upload',"$('#import').click()")}${dir06?b('Restaurar da pasta','folder','restoreDir06()'):''}${b('Exportar JSON (arquivo único)','download','backupJson06()')}${b('Exportar tabela CSV','sheet','csv()')}${b('Exportar imagem','imageDown','png()')}</div>`;
-  S6.aparencia=`${logoCard06()}<div class="list05 mt06">${row('moon','#a8a8a8','Tema','',sel05('aria-label="Tema" onchange="db.settings={...db.settings,theme:this.value};change()"',`<option value="dark">Escuro</option><option value="light" ${db.settings?.theme==='light'?'selected':''}>Claro</option>`,true))}${row('layout','#38bdf8','Layout da tela inicial','Escolha entre os layouts salvos',sel05(`aria-label="Layout da tela inicial" onchange="setPref05('homeLayout',this.value)"`,Object.entries(LAYOUTS05).map(([k,v])=>`<option value="${k}" ${k===L?'selected':''}>${v}</option>`).join(''),true))}${row('layers','#5085ee','Layout dos produtos','Como os produtos aparecem na aba Produtos',sel05(`aria-label="Layout dos produtos" onchange="setOpt06('prodLayout',this.value);render()"`,[['E','Cards · 3 por linha, faixa de validade'],['B','Cards · 3 por linha, validade no canto'],['A','Cards · 2 por linha, completo'],['lista','Lista (como antes)']].map(([k,t])=>`<option value="${k}" ${k===opt06('prodLayout','E')?'selected':''}>${t}</option>`).join(''),true))}${row('shapes','#8795a6','Ícones com fundo','Fundo escuro no tom de cada ícone',sw('iconBg','Ícones com fundo'))}${row('blend','#5085ee','Degradê nos cartões','Cartões de situação e resumos',sw('gradient','Degradê nos cartões'))}</div>`;
+  S6.aparencia=`${logoCard06()}<div class="list05 mt06">${row('moon','#a8a8a8','Tema','',sel05('aria-label="Tema" onchange="db.settings={...db.settings,theme:this.value};change()"',`<option value="dark">Escuro</option><option value="light" ${db.settings?.theme==='light'?'selected':''}>Claro</option>`,true))}${row('layout','#38bdf8','Layout da tela inicial','Escolha entre os layouts salvos',sel05(`aria-label="Layout da tela inicial" onchange="setPref05('homeLayout',this.value)"`,Object.entries(LAYOUTS05).map(([k,v])=>`<option value="${k}" ${k===L?'selected':''}>${v}</option>`).join(''),true))}${row('layers','#5085ee','Layout dos produtos','Como os produtos aparecem na aba Produtos',sel05(`aria-label="Layout dos produtos" onchange="setOpt06('prodLayout',this.value);render()"`,[['F','Cards · foto em destaque'],['E','Cards · 3 por linha, faixa de validade'],['B','Cards · 3 por linha, validade no canto'],['A','Cards · 2 por linha, completo'],['lista','Lista (como antes)']].map(([k,t])=>`<option value="${k}" ${k===opt06('prodLayout','F')?'selected':''}>${t}</option>`).join(''),true))}${row('shapes','#8795a6','Ícones com fundo','Fundo escuro no tom de cada ícone',sw('iconBg','Ícones com fundo'))}${row('blend','#5085ee','Degradê nos cartões','Cartões de situação e resumos',sw('gradient','Degradê nos cartões'))}</div>`;
   S6.alertas=`<div class="list05">${row('percent','#ed8b38','Alerta de pouco conteúdo','Avisa quando o restante fica abaixo deste valor',`<span class="pct05"><input type="number" min="0" max="100" aria-label="Alerta de pouco conteúdo em porcentagem" value="${db.settings?.lowThreshold??20}" onchange="db.settings={...db.settings,lowThreshold:Math.max(0,Math.min(100,+this.value))};save()"><i>%</i></span>`)}<button class="srow05 btnrow05" onclick="categorySettings()">${chip05('tags','#a855f7',40,22)}<span class="tx"><strong>Gerenciar categorias</strong></span>${ico('chev')}</button></div>`;
   S6.pesquisa=`<p class="note05">Ordem da pesquisa: seu inventário → lista da Anvisa → bases abertas → SI5 e Cosmos (só quando as anteriores não acham). As chaves ficam só neste aparelho e no backup ZIP.</p>`+
   `<div class="list05">${row('globe','#24b66d','Bases abertas (sem cadastro)','Open Food Facts, Open Beauty Facts e Open Products Facts · grátis, cerca de 10 pesquisas por minuto','')}${tokRow('si5','SI5 Global','Catálogo brasileiro · 30 consultas grátis por dia','https://global.si5.com.br/','Cole aqui a chave (token) do SI5')}${tokRow('cosmos','Cosmos (Bluesoft)','Catálogo brasileiro · 25 consultas grátis por dia (a confirmar)','https://cosmos.bluesoft.com.br/','Cole aqui o token do Cosmos')}${row('wand','#5085ee','Usar SI5 e Cosmos automaticamente','Só quando as bases abertas não acharem um produto claro, para poupar a cota',sw6('paidAuto',true,'Usar SI5 e Cosmos automaticamente'))}${row('globe','#8795a6','Base internacional (UPCitemdb)','Botão manual na pesquisa · 20 buscas grátis por dia · usadas hoje: '+used06('upc'),'')}</div>`+
@@ -1939,6 +2070,27 @@ function catCreate06(n){
 }
 function catSkip06(n){let c=catCands06().find(x=>x.T.n===n);db.settings={...db.settings,catSkip06:{...(db.settings?.catSkip06||{}),[n]:c?c.ids.size:3}};change()}
 
+// ===== v0.6.8 — layout F "Foto em destaque" (foto grande, faixa de validade sobre a foto) =====
+Object.assign(paths,{pill06:'<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',tag06:'<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',box06:'<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 7.703 4.734a2 2 0 0 0 2.004 0L20.7 7"/>',trash06:'<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>'});
+function formText06(a){
+  if(a.unitsOriginal)return `${a.unitsOriginal} ${unitName04(a,a.unitsOriginal)}`;
+  let s=String(a.size||'').trim();if(s&&!/^não informado$/i.test(s))return s;
+  return a.category||''
+}
+function pcardF06(a){
+  let sc=ST05[a.status]||'#9a9a9a',st=stockState(a),v=vinfo06(a),nm=E(cleanTitle(a)),fn=`detail(${enc(a.productId)})`,p=percent(a),f=famInfo[a.family]||['tag','#8795a6'];
+  let src=a.image&&/^data:image\/(png|jpeg|webp|gif);base64,/.test(a.image)?a.image:externalImage04(a.image);
+  let exp=alertFor(a)==='Vencido',vt=exp&&a.expiry?'Venceu em '+v.s:v.t,ya=vt.match(/^Vence em (\d+) anos? e /);if(ya)vt=`Mais de ${ya[1]} ${+ya[1]>1?'anos':'ano'}`;
+  let pic=src?`<img alt="Foto de ${E(a.name)}" src="${E(src)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.closest('.pkpic06').classList.add('noimg06');this.remove()">`:'';
+  let line=amountText(a),pc=p===null?'':Math.round(p)+'%',showLine=line&&line!==pc&&!/^restante não informado$/i.test(line);
+  return `<button class="pk06 pkF06" onclick="${fn}"><span class="pkpic06${src?'':' noimg06'}" style="--f:${f[1]}">${pic}<span class="pkic06">${ico(f[0],f[1])}</span><span class="pkvl06" style="--c:${v.c}">${ico(exp?'trash06':'calendarClock')}<span>${E(vt)}</span></span>${exp||!a.expiry?'':`<span class="pkvr06">${ico('calendarClock')}<span>${E(v.s)}</span></span>`}${a.favorite?`<span class="pkfav06" aria-label="Favorito">${heart04(true)}</span>`:''}</span>`+
+   `<span class="pkbd06"><strong class="pkn06">${nm}</strong><small class="pkm06">${ico('tag06')}<span>${E([a.family,formText06(a)].filter(Boolean).join(' · '))}</span></small><span class="pkst06" style="--c:${sc}">${ico(a.status==='Para descarte'?'trash06':'box06')}<span>${E(st)} · ${a.quantity} un.</span></span>`+
+   (showLine?`<small class="pkl06">${ico('pill06')}<span>${E(line)}</span></small>`:'')+
+   (p===null?'':`<span class="pkbar06"><span class="meter05" style="--c:${sc}"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></span><b>${pc}</b></span>`)+`</span></button>`
+}
+const _pcard06=pcard06;
+pcard06=function(a,L){return L==='F'?pcardF06(a):_pcard06(a,L)};
+
 
 // ===== v0.6.7 — Ajustes em menu (5 páginas) e barra do app separada =====
 Object.assign(paths,{
@@ -1956,7 +2108,7 @@ function openSet06(k){set06=k;render();scrollTo(0,0)}
 function closeSet06(){set06=null;render();scrollTo(0,0)}
 function setSum06(k){
   if(k==='backup'){let lb=lastBk06();return (lb?`Último backup ${when06(lb.at)}`:'Nenhum backup feito ainda')+(dir06?(opt06('autoBackup',true)?' · automático ligado':' · automático desligado'):' · sem pasta escolhida')}
-  if(k==='aparencia'){let L=opt06('prodLayout','E'),lay=opt06('logoLayout','lupa');return `${db.settings?.theme==='light'?'Claro':'Escuro'} · Produtos ${L==='lista'?'em lista':'em cards '+L} · ${LOGOLAY06[lay]||'Caixa com lupa'}`}
+  if(k==='aparencia'){let L=opt06('prodLayout','F'),lay=opt06('logoLayout','lupa');return `${db.settings?.theme==='light'?'Claro':'Escuro'} · Produtos ${L==='lista'?'em lista':L==='F'?'foto em destaque':'em cards '+L} · ${LOGOLAY06[lay]||'Caixa com lupa'}`}
   if(k==='alertas')return `Pouco conteúdo abaixo de ${db.settings?.lowThreshold??20}% · ${families.length} categorias`;
   if(k==='pesquisa'){let T=tok06();return `Bases abertas · SI5 ${T.si5?'com chave':'sem chave'} · Cosmos ${T.cosmos?'com chave':'sem chave'}`}
   return `Versão ${VER06} · notas e ajuda`;
@@ -1971,6 +2123,119 @@ function settings06(S){
   $('#main').innerHTML=pageTitle05('Ajustes','',chip05('settings','#8795a6',52,28))+
     `<div class="list05 setm06">${SETP06.map(([k,i,c,t])=>`<button class="srow05 btnrow05 setr06" onclick="openSet06('${k}')">${chip05(i,c,40,22)}<span class="tx"><strong>${E(t)}</strong><small>${E(setSum06(k))}</small></span>${ico('chev')}</button>`).join('')}</div>`+
     `<button class="primary setbk06" onclick="backupNow06()">${ico('archive')} Fazer backup agora</button>`;
+}
+
+
+// ===== v0.6.8 — card "Foto em destaque" (um card por produto) e ficha nova =====
+Object.assign(paths,{
+  drop068:'<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  weight068:'<circle cx="12" cy="5" r="3"/><path d="M6.5 8a2 2 0 0 0-1.905 1.46L2.1 18.5A2 2 0 0 0 4 21h16a2 2 0 0 0 1.92-2.54L19.4 9.5A2 2 0 0 0 17.48 8Z"/>',
+  heart068:'<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>',
+  info068:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
+});
+function lay068(){let L=opt06('prodLayout','F');return ['A','B','E','F','lista'].includes(L)?L:'F'}
+function heart068(on,s=24){return `<svg class="hrt068" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" fill="${on?'#ef4444':'none'}" stroke="${on?'#ef4444':'currentColor'}" stroke-width="1.7" stroke-linejoin="round">${paths.heart068}</svg>`}
+function img068(a){return a&&a.image&&/^data:image\/(png|jpeg|webp|gif);base64,/.test(a.image)?a.image:externalImage04(a&&a.image)}
+// validade: texto, cor de fundo e data curta
+function val068(a){
+  let v=vinfo06(a),al=alertFor(a),exp=al==='Vencido';
+  let bg=exp?'#c9362c':['Urgente','Revisão urgente'].includes(al)?'#c98a12':al==='Vigente'?'#4b5563':'#d96b1a';
+  let t=exp&&a.expiry?'Venceu em '+v.s:v.t,ya=t.match(/^Vence em (\d+) anos?/);if(ya)t=`Mais de ${ya[1]} ${+ya[1]>1?'anos':'ano'}`;
+  if(!a.expiry)t='Sem validade';
+  return {t,bg,s:a.expiry?v.s:'',exp}
+}
+// forma do produto: comprimido, líquido ou peso
+function form068(u){
+  let s=String(u.size||'').trim();if(/^não informado$/i.test(s))s='';
+  if(u.unitsOriginal||u.unitsRemaining!=null)return ['pill',amountText(u)];
+  let i=/\d\s*(ml|l|litros?|doses?)\b/i.test(s)?'drop068':/\d\s*(g|kg)\b/i.test(s)?'weight068':u.family==='Farmacinha'?'pill':'box';
+  return [i,s||u.category||'']
+}
+const SICO068={Estoque:'box','Em uso':'packageOpen','Para descarte':'trash','Para doação':'gift'};
+const SLBL068={Estoque:'estoque','Em uso':'em uso','Para descarte':'para descarte','Para doação':'para doação'};
+function chip068(t,c,i){return `<span class="gch068" style="--c:${c}">${ico(i)}<span>${E(t)}</span></span>`}
+// card de um produto, juntando as unidades recebidas (us = unidades da tela)
+function gcard068(us,o={}){
+  let all=us.slice().sort(sort),act=all.filter(active),a=act[0]||all[0],f=famInfo[a.family]||['tag','#8795a6'];
+  let d=act.find(x=>x.status==='Em uso')||act[0]||a,src=img068(a)||img068(product(a).find(x=>x.image)),v=val068(act[0]||a),p=percent(d);
+  let chips=o.chips||(act.length?[...new Set(act.map(x=>x.status))].sort((x,y)=>['Estoque','Em uso','Para descarte','Para doação'].indexOf(x)-['Estoque','Em uso','Para descarte','Para doação'].indexOf(y)).map(s=>chip068(`${sum(act.filter(x=>x.status===s))} ${SLBL068[s]||s.toLowerCase()}`,ST05[s]||'#9a9a9a',SICO068[s]||'box')):[chip068('Sem unidades ativas','#9a9a9a','box')]);
+  let [fi,ft]=form068(d),pc=p===null?'':Math.round(p)+'%',fav=!o.noFav&&product(a).some(x=>x.favorite);
+  let pic=src?`<img src="${E(src)}" alt="Foto de ${E(a.name)}" referrerpolicy="no-referrer" loading="lazy" onerror="this.parentNode.classList.add('noimg068');this.remove()">`:'';
+  return `<button class="gk068" onclick="detail(${enc(a.productId)})"><span class="gph068${src?'':' noimg068'}" style="--f:${f[1]}">${pic}<span class="gic068">${ico(f[0],f[1])}</span><span class="gv068" style="--b:${v.bg}">${ico(v.exp?'trash':'calendarClock')}<span>${E(v.t)}</span></span>${v.s&&!v.exp?`<span class="gd068">${E(v.s)}</span>`:''}${fav?`<span class="gfav068">${heart068(true)}</span>`:''}</span>`+
+   `<span class="gbd068"><strong class="gn068">${E(cleanTitle(a))}</strong><span class="gchs068">${chips.join('')}</span><span class="gtag068">${ico(f[0])}<span>${E(a.family)}</span></span><span class="gf068">${ico(fi)}<span>${E(ft)}</span>${pc?`<b>${pc}</b>`:''}</span>`+
+   (p===null?'<span class="gbar068 none068"></span>':`<span class="gbar068"><i style="width:${Math.max(0,Math.min(100,p))}%;background:${ST05[d.status]||'#5085ee'}"></i></span>`)+`</span></button>`
+}
+function groups068(arr){let m=new Map();for(const x of arr){if(!m.has(x.productId))m.set(x.productId,[]);m.get(x.productId).push(x)}return [...m.values()]}
+function ggrid068(arr,o){return `<div class="gg068">${groups068(arr).map(g=>gcard068(g,o)).join('')}</div>`}
+// o layout F antigo (por unidade) passa a usar o card novo
+pcardF06=function(a){return gcard068([a])};
+
+// ---------- aba Produtos ----------
+function showList(){
+  let arr=filtered(),all=arr;
+  if(listMode==='produtos'){let seen=new Set();arr=arr.filter(a=>!seen.has(a.productId)&&seen.add(a.productId))}
+  let u=sum(all.filter(active)),p=new Set(all.map(x=>x.productId)).size,info=`${u} ${u===1?'unidade ativa':'unidades ativas'} · ${p} ${p===1?'produto':'produtos'}`,sub=$('#prodSub05'),last=null;
+  if(sub)sub.textContent='Catálogo geral · '+info;
+  const L=lay068();
+  if(L==='F'){$('#results').innerHTML=(sub?'':`<p class="muted">${info}</p>`)+(all.length?ggrid068(all):'<div class="empty">Nenhum produto encontrado.</div>');return}
+  if(L!=='lista'){$('#results').innerHTML=(sub?'':`<p class="muted">${info}</p>`)+(arr.length?`<div class="pgrid06 pg${L}06">${arr.map(a=>pcard06(a,L)).join('')}</div>`:'<div class="empty">Nenhum produto encontrado.</div>');return}
+  grouped06=true;
+  $('#results').innerHTML=(sub?'':`<p class="muted">${info}</p>`)+arr.map(a=>{let m=a.expiry?.slice(0,7)||'',h=m!==last?`<h3 class="section03">${m?brDate(m):'Sem validade informada'}</h3>`:'';last=m;return h+card03(a)}).join('')+(arr.length?'':'<div class="empty">Nenhum produto encontrado.</div>');
+  grouped06=false
+}
+// ---------- Estoque, Em uso, Vencimentos e categorias ----------
+function dedicatedBody(){
+  let el=$('#dedicatedResults');if(!el)return;
+  let a=dedicatedRows(),mode=view==='Estoque'?'stock':view==='Em uso'?'use':'general',L=lay068();
+  const body=arr=>L==='F'?ggrid068(arr):L!=='lista'?`<div class="pgrid06 pg${L}06">${arr.map(x=>pcard06(x,L)).join('')}</div>`:arr.map(x=>card03(x,mode)).join('');
+  if(view==='Vencimentos'||view==='Alertas'){
+    let sec=[['Vencidos',a.filter(x=>alertFor(x)==='Vencido')],['Próximos do vencimento',a.filter(x=>['Urgente','Revisão urgente'].includes(alertFor(x)))],['Planejar / conferir',a.filter(x=>['Preventivo','Validade pendente'].includes(alertFor(x)))]];
+    grouped06=false;el.innerHTML=sec.map(([t,arr])=>`<h3 class="section03">${t} · ${sum(arr)}</h3>${arr.length?body(arr):'<div class="empty05">Nenhum item.</div>'}`).join('');return
+  }
+  if(L!=='lista'){el.innerHTML=a.length?body(a):'<div class="empty">Nenhum produto nesta área.</div>';return}
+  let last=null;grouped06=true;
+  el.innerHTML=a.map(x=>{let m=x.expiry?.slice(0,7)||'',h=m!==last?`<h3 class="section03">${m?brDate(m):'Sem validade informada'}</h3>`:'';last=m;return h+card03(x,mode)}).join('')||'<div class="empty">Nenhum produto nesta área.</div>';
+  grouped06=false
+}
+// ---------- Favoritos e Reposição ----------
+function favPage05(){
+  let fav=view==='Favoritos',arr=favorites03(),need=arr.filter(needs04),L=lay068();
+  if(!fav)arr=need.sort((a,b)=>['danger','warning','positive','muted'].indexOf(replenishState(a)[1])-['danger','warning','positive','muted'].indexOf(replenishState(b)[1]));
+  const RC={danger:'#ee5a4f',warning:'#ed8b38',positive:'#24b66d',muted:'#9a9a9a'};
+  let cards=L!=='F'?arr.map(x=>favoriteCard(x,!fav)).join(''):`<div class="gg068">${arr.map(x=>{let us=product(x),act=us.filter(active);
+    if(fav)return gcard068(us,{noFav:true});
+    let s=replenishState(x),ch=[chip068(s[0]==='Revisar necessidade com profissional'?'Revisar com profissional':s[0],RC[s[1]]||'#9a9a9a','cart')],nu=sum(act.filter(y=>y.status==='Em uso'));
+    if(nu)ch.push(chip068(`${nu} em uso`,ST05['Em uso'],'packageOpen'));
+    return gcard068(us,{noFav:true,chips:ch})}).join('')}</div>`;
+  $('#main').innerHTML=pageTitle05(fav?'Meus favoritos':'Reposição',fav?'Produtos que você deseja continuar comprando.':'Favoritos que precisam de reposição. Medicamentos: conferir necessidade e orientação.')+resumo05(fav?'#e51624':'#ee5a4f',fav?'heart':'cart',fav?[['Produtos',arr.length],['A repor',need.length]]:[['Precisam de atenção',arr.length]])+(arr.length?cards:`<div class="empty">${fav?'Nenhum favorito cadastrado.':'Nenhum favorito precisa de reposição agora.'}</div>`)
+}
+
+// ---------- ficha do produto: foto grande, coração ao lado do nome ----------
+function fhead068(id){
+  let all=product({productId:id}),act=all.filter(active).sort(sort),a=act[0]||all[0],f=famInfo[a.family]||['tag','#8795a6'];
+  let src=img068(a)||img068(all.find(x=>x.image)),v=val068(a),d=act.find(x=>x.status==='Em uso')||a,[fi,ft]=form068(d),fav=all.some(x=>x.favorite);
+  let sub=[...new Set([a.category,a.size].filter(x=>x&&x!==a.family&&!/^não informado$/i.test(x)))].map(E).join(' · ');
+  let chips=[...new Set(act.map(x=>x.status))].map(s=>chip068(`${SLBL068[s]?s:s} · ${sum(act.filter(x=>x.status===s))} un.`,ST05[s]||'#9a9a9a',SICO068[s]||'box')).join('');
+  let pic=src?`<img src="${E(src)}" alt="Foto de ${E(a.name)}" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg068');this.remove()">`:'';
+  return `<div class="fh068"><span class="fph068${src?'':' noimg068'}" style="--f:${f[1]}" role="button" tabindex="0" aria-label="${src?'Ver foto grande':'Adicionar foto'}" onclick="${src?`viewPhoto068(${enc(id)})`:`photoMenu06(${enc(id)})`}">${pic}<span class="gic068">${ico(f[0],f[1])}</span>${act.length?`<span class="gv068" style="--b:${v.bg}">${ico(v.exp?'trash':'calendarClock')}<span>${E(v.t)}</span></span>${v.s&&!v.exp?`<span class="gd068">${E(v.s)}</span>`:''}`:''}<button class="fcam068" aria-label="Trocar foto" onclick="event.stopPropagation();photoMenu06(${enc(id)})">${ico('camera')}</button></span>`+
+   `<div class="ftx068"><div class="fnm068"><h2>${E(name(a))}</h2><button class="ffav068${fav?' on068':''}" aria-label="${fav?'Desfavoritar':'Favoritar'}" title="${fav?'Desfavoritar':'Favoritar'}" onclick="toggleFav03(${enc(id)})">${heart068(fav,28)}</button></div>`+
+   `<div class="frow068"><span class="gtag068">${ico(f[0])}<span>${E(a.family)}</span></span>${sub?`<span class="fsub068">${sub}</span>`:''}</div>`+
+   `<div class="gf068 ff068">${ico(fi)}<span>${E(ft)}</span></div>`+
+   (chips?`<div class="frow068">${chips}${a.expiry?`<span class="fsub068">Vencimento ${fmt(a)}</span>`:''}</div>`:'')+
+   (a.catalogStatus?`<small class="fcat068">${ico('info068')}<span>${E(a.catalogStatus)}</span></small>`:'')+`</div></div>`
+}
+const detail068b=detail;
+detail=function(id){
+  detail068b(id);
+  let d=$('#dlg'),h=d&&d.querySelector('.fhead05');if(!h)return;
+  h.outerHTML=fhead068(id);
+  let b=[...d.querySelectorAll('.g2_05 > button')].find(x=>/photoMenu06/.test(x.getAttribute('onclick')||''));
+  if(b){let g=b.parentNode;b.remove();let last=g.lastElementChild;if(g.children.length%2&&last)last.classList.add('span2_05')}
+};
+function viewPhoto068(id){
+  let a=product({productId:id})[0];if(!a)return;let src=img068(a)||img068(product(a).find(x=>x.image));if(!src)return photoMenu06(id);
+  let q=(cleanTitle(a)+' '+(a.size||'')).trim();
+  open(`<div class="pv068"><div class="pvtop068"><button class="back05" aria-label="Fechar foto" onclick="detail(${enc(id)})">${ico('x')}</button><strong>${E(cleanTitle(a))}</strong></div><div class="pvimg068"><img src="${E(src)}" alt="Foto de ${E(a.name)}" referrerpolicy="no-referrer"></div><div class="g2_05"><button class="btn05" onclick="photoMenu06(${enc(id)})">${ico('camera')} Trocar foto</button><a class="btn05" href="${E(gImg05(q))}" target="_blank" rel="noopener noreferrer">${ico('globe')} Pesquisar no Google</a></div></div>`);noClose05()
 }
 
 
