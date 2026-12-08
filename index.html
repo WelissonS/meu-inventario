@@ -2145,7 +2145,8 @@ function val068(a){
   let t=exp&&a.expiry?'Venceu em '+v.s:v.t,ya=t.match(/^Vence em (\d+) anos?/);if(ya)t=`Mais de ${ya[1]} ${+ya[1]>1?'anos':'ano'}`;
   if(!a.expiry)t='Sem validade';
   let tm=t.match(/^Vence em (\d+) m[eê]s/);if(tm)m=+tm[1];else if(/neste m[eê]s/i.test(t))m=0;else if(/^Mais de/.test(t))m=99;
-  let bg=exp?'#c9362c':m===null?'#4b5563':m<=0?'#e0531b':m<=3?'#ec8a2c':m<=6?'#e3b11c':'#4b5563',fg=bg==='#e3b11c'?'#1c1c1c':'#fff';
+  const ESC=['#dc4420','#e45c22','#ea7424','#ee8c22','#eca21f','#e9b423','#e6c229'];// 0 (este mês) a 6 meses: do laranja forte ao amarelo
+  let bg=exp?'#c9362c':m===null||m>6?'#4b5563':ESC[Math.max(0,m)],fg=m!==null&&m>=4&&m<=6&&!exp?'#1c1c1c':'#fff';
   return {t,bg,fg,s:a.expiry?v.s:'',exp}
 }
 // forma do produto: comprimido, líquido ou peso
