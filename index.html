@@ -748,6 +748,10 @@ label.btn05.file0610{margin:0}
 #undo0613 button{border:0;background:#1f7a45;color:#fff;font:inherit;font-weight:800;padding:8px 14px;border-radius:8px;cursor:pointer}
 #dup0613a .dup0613{margin:10px 0}
 
+/* v0.6.14 — palpites na leitura de página */
+.pgguess0614{display:flex;align-items:flex-start;gap:8px;margin:4px 0 2px;font-size:13.5px;color:var(--sub05);line-height:1.4}
+.pgguess0614 .ico{width:17px;height:17px;flex:none;margin-top:1px}
+
 </style></head><body><header><div style="font-size:30px">▣</div><div><h1>Meu Inventário</h1><small style="color:white">Organize. Consuma. Reponha.</small></div></header><main id="main"></main><nav class="bottom" id="nav"></nav><dialog id="dlg"></dialog><input type="file" id="import" accept="application/json,.json" hidden><script>
 'use strict';const $=s=>document.querySelector(s), E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), key='meu-inventario-v01', families=['Capilares','Perfumaria','Corpo e pele','Higiene pessoal','Farmacinha','Uso geral'], statuses=['Estoque','Em uso','Para doação','Para descarte','Finalizado','Doado','Descartado'];let db={schemaVersion:1,items:[],generalNotes:[],shopping:[],settings:{lowThreshold:20}},view='Início',filter='',family='',query='',listMode='lotes';try{const saved=localStorage.getItem(key);if(saved)db=JSON.parse(saved)}catch(e){}const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),today=()=>new Date().toLocaleDateString('sv-SE'),active=a=>!['Finalizado','Doado','Descartado'].includes(a.status),sum=a=>a.reduce((s,x)=>s+x.quantity,0),name=a=>cleanTitle(a),norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,''),pid=a=>[a.brand,a.name,a.size,a.category].map(norm).join('|'),expLegacy=a=>{if(!a.expiry)return null;let [y,m,d]=a.expiry.split('-').map(Number);return d?new Date(y,m-1,d,23,59,59):new Date(y,m,0,23,59,59)},fmt=a=>a.expiry?a.expiry.split('-').reverse().join('/'):'Pendente',sort=(a,b)=>(exp(a)?.getTime()??Infinity)-(exp(b)?.getTime()??Infinity)||name(a).localeCompare(name(b),'pt-BR');function save(){try{localStorage.setItem(key,JSON.stringify(db));return true}catch(e){alert('Não foi possível salvar no navegador. Exporte um backup antes de fechar.');return false}}function event(a,action,detail=''){(a.history??=[]).push({date:today(),action,detail})}function change(){save();render()}function thresholds(a){if(a.family==='Farmacinha')return[6,1];if(a.category==='Perfume')return[12,6];if(['Body splash','Ativador de cachos','Creme de pentear'].includes(a.category))return[9,3];if(['Shampoo','Condicionador','Ampola capilar','Perfume miniatura'].includes(a.category))return[a.category==='Shampoo'||a.category==='Condicionador'?6:4,2];if(a.category==='Desodorante')return[4,1];if(a.category==='Hidratante corporal'&&a.size==='50 ml')return[3,1];return[6,3]}function alertFor(a){let d=exp(a);if(!d)return'Validade pendente';if(d<new Date())return'Vencido';let [p,u]=thresholds(a),now=new Date(),limit=n=>{let x=new Date(now);let day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+n);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));x.setHours(23,59,59);return x};return d<=limit(u)?(a.family==='Farmacinha'?'Revisão urgente':'Urgente'):d<=limit(p)?'Preventivo':'Vigente'}function percent(a){if(a.unitsOriginal&&a.unitsRemaining!=null)return 100*a.unitsRemaining/a.unitsOriginal;let s=String(a.remaining);if(/menos|mais|pouco/i.test(s))return null;let nums=s.match(/\d+(?:[.,]\d+)?/g);return s.includes('%')&&nums?(nums.map(Number).reduce((a,b)=>a+b,0)/nums.length):null}function low(a){let p=percent(a);return p!==null&&p<=(db.settings?.lowThreshold??20)||/acabando/i.test(a.remaining)}function product(a){return db.items.filter(x=>x.productId===a.productId)}function go(v,f='',fam=''){view=v;filter=f;family=fam;query='';render();scrollTo(0,0)}function counts(){return db.items.filter(active)}function filtered(){let base=statuses.slice(4).includes(filter)?db.items:counts();if(!filter||filter==='Favoritos')base=[...base,...catalog().filter(x=>!product(x).some(active))];return base.filter(a=>(!filter||filter===a.status||filter==='Favoritos'&&a.favorite||filter==='Alertas'&&alertFor(a)!=='Vigente'||filter==='Reposição'&&a.favorite&&low(a)&&a.status==='Em uso')&&(!family||a.family===family)&&(!query||norm(name(a)+' '+a.category+' '+a.size+' '+a.location).includes(norm(query)))).sort(sort)}function thumb(a){return a.image&&/^data:image\/(png|jpeg|webp|gif);base64,/.test(a.image)?`<img alt="" src="${E(a.image)}">`:`<span class="thumb">${a.family==='Farmacinha'?'✚':a.family==='Perfumaria'?'♢':'▤'}</span>`}function item(a){let p=percent(a),al=alertFor(a);return `<article class="item" tabindex="0" role="button" onclick="detail('${E(a.productId)}')" onkeydown="if(event.key==='Enter')this.click()">${thumb(a)}<div><strong>${E(name(a))} ${a.favorite?'♥':''}</strong><small>${E(a.size)} · ${E(a.category)} · ${E(a.status)}</small>${p!==null?`<div class="bar"><b style="width:${Math.max(0,Math.min(100,p))}%"></b></div>`:''}<small>${E(a.remaining)}${a.unitsRemaining!=null?' · '+a.unitsRemaining+' unidades internas':''}</small></div><div class="right"><strong>${E(fmt(a))}</strong><small>${a.quantity} un.</small><br><small class="${al==='Vencido'||al.includes('rgente')?'danger':al==='Preventivo'?'warning':''}">${E(al)}</small></div></article>`}function showList(){let arr=filtered(),h='',last='';if(listMode==='produtos'){let seen=new Set();arr=arr.filter(a=>!seen.has(a.productId)&&seen.add(a.productId))}for(let a of arr){let month=a.expiry?a.expiry.slice(0,7).split('-').reverse().join('/'):'Sem validade informada';if(month!==last){h+=`<div class="month">${month}</div>`;last=month}h+=item(a)}$('#results').innerHTML=`<small>${sum(filtered())} unidades · ${filtered().length} grupos</small>`+(h||'<div class="empty">Nenhum produto nesta visualização.</div>')}function legacyRender(){let a=counts();$('#nav').innerHTML=['Início','Produtos','Alertas','Ajustes'].map(v=>`<button class="${view===v?'active':''}" onclick="go('${v}')">${v}</button>`).join('');if(view==='Início'){$('#main').innerHTML=`<h2>Visão geral</h2>${!a.length?'<div class="notice">Comece importando o arquivo <b>inventario_inicial.json</b> da pasta privado. Nenhum dado pessoal está incluído no código.</div>':''}<div class="stats">${[['Estoque',sum(a.filter(x=>x.status==='Estoque')),'Produtos'],['Em uso',sum(a.filter(x=>x.status==='Em uso')),'Produtos'],['Vencimentos',sum(a.filter(x=>alertFor(x)!=='Vigente')),'Alertas'],['Reposição',a.filter(x=>x.favorite&&low(x)&&x.status==='Em uso').length,'Reposição']].map(([t,n,v])=>`<button class="stat" onclick="go('${v}','${v==='Produtos'?t:''}')"><small>${t}</small><strong>${n}</strong></button>`).join('')}</div><h2>Minhas categorias</h2><div class="familygrid">${families.map(f=>`<button onclick="go('Produtos','','${f}')"><b>${f}</b><br><small>${sum(a.filter(x=>x.family===f))} unidades</small></button>`).join('')}</div><div class="card" style="margin-top:18px"><div class="actions"><button class="primary" onclick="addForm()">＋ Adicionar produto</button><button onclick="go('Produtos','Favoritos')">♥ Favoritos</button><button onclick="go('Histórico')">Histórico</button><button onclick="$('#import').click()">Importar backup</button></div></div><h3>Próximos vencimentos</h3>${a.filter(x=>x.expiry).sort(sort).slice(0,5).map(item).join('')||'<p class="muted">Nenhum produto cadastrado.</p>'}`;return}if(view==='Ajustes'){$('#main').innerHTML=`<h2>Ajustes e backup</h2><div class="card"><h3>Seus dados</h3><p>Armazenamento local neste navegador. Faça backups regularmente. Não publique a pasta privado no GitHub.</p><div class="actions"><button class="primary" onclick="backup()">Exportar backup JSON</button><button onclick="$('#import').click()">Restaurar backup</button><button onclick="csv()">Exportar CSV</button></div><label>Alerta de pouco conteúdo (%)</label><input type="number" min="0" max="100" value="${db.settings?.lowThreshold??20}" onchange="db.settings={...db.settings,lowThreshold:Math.max(0,Math.min(100,Number(this.value)))};save()"></div><div class="card"><h3>Notas iniciais</h3>${(db.generalNotes||[]).map(x=>`<p>${E(x)}</p>`).join('')}<small>Protótipo: pesquisa externa, IA, OCR, voz interpretada, sincronização e notificações externas ainda não integradas.</small></div>`;return}if(view==='Histórico'){$('#main').innerHTML=`<h2>Histórico</h2>${db.items.flatMap(a=>(a.history||[]).map(h=>({...h,a}))).sort((a,b)=>b.date.localeCompare(a.date)).map(h=>`<div class="card"><small>${E(h.date)}</small><br><b>${E(name(h.a))}</b><br>${E(h.action)} · ${E(h.detail)}</div>`).join('')}`;return}if(view==='Reposição'){$('#main').innerHTML=`<h2>Reposição</h2><div class="notice">Favoritos próximos do fim. Medicamentos: consultar necessidade e orientação; não é recomendação de compra.</div>${(db.shopping||[]).map(x=>`<div class="card">${E(x)}</div>`).join('')}${a.filter(x=>x.favorite&&low(x)&&x.status==='Em uso').map(x=>`<div class="card">${item(x)}<small>${a.some(y=>y.productId===x.productId&&y.status==='Estoque'&&alertFor(y)!=='Vencido'&&y.expiry)?'Há reserva válida: verificar transferência.':'Sem reserva válida registrada: revisar reposição.'}</small></div>`).join('')}`;return}if(view==='Alertas')filter='Alertas';$('#main').innerHTML=`<h2>${view==='Alertas'?'Alertas de validade':'Produtos'}</h2><div class="toolbar"><input placeholder="Pesquisar nome, marca, local..." value="${E(query)}" oninput="query=this.value;showList()"><select onchange="family=this.value;showList()"><option value="">Todas as famílias</option>${families.map(f=>`<option ${family===f?'selected':''}>${f}</option>`).join('')}</select><select onchange="filter=this.value;showList()"><option value="">Todas as situações</option>${[...statuses.slice(0,4),'Favoritos','Alertas'].map(f=>`<option ${filter===f?'selected':''}>${f}</option>`).join('')}</select><select onchange="listMode=this.value;showList()"><option value="lotes" ${listMode==='lotes'?'selected':''}>Por vencimento</option><option value="produtos" ${listMode==='produtos'?'selected':''}>Por produto (primeira validade)</option></select></div><div class="actions" style="margin:12px 0"><button class="primary" onclick="addForm()">＋ Adicionar</button><button onclick="png()">Exportar imagem</button><button onclick="csv()">CSV</button><button onclick="print()">Imprimir</button></div><div id="results"></div>`;showList()}
 function open(html){let d=$('#dlg');d.innerHTML='<button class="close" onclick="$(\'#dlg\').close()">✕</button>'+html;if(!d.open)d.showModal()}function detail(id){let all=db.items.filter(a=>a.productId===id),a=all[0];if(!a)return;let act=all.filter(active).sort(sort);open(`<div style="display:flex;gap:12px;align-items:center">${thumb(a)}<div><h3>${E(name(a))}</h3><small>${E(a.size)} · ${E(a.family)} / ${E(a.category)}</small></div></div><p>${E(a.description||'')}</p><div class="actions"><button onclick="favorite('${E(id)}')">${a.favorite?'♥ Favoritado':'♡ Favoritar'}</button><button class="primary" onclick="addForm('${E(id)}')">＋ Adicionar unidades</button><button onclick="photo('${E(id)}')">Foto da embalagem</button></div><div class="stats" style="grid-template-columns:repeat(3,1fr);margin:12px 0"><div class="card"><small>Total ativo</small><h3>${sum(act)}</h3></div><div class="card"><small>Estoque</small><h3>${sum(act.filter(x=>x.status==='Estoque'))}</h3></div><div class="card"><small>Em uso</small><h3>${sum(act.filter(x=>x.status==='Em uso'))}</h3></div></div><h3>Lotes e unidades</h3>${act.map(x=>`<div class="card"><b>${fmt(x)} · ${x.quantity} un.</b> <span class="pill">${E(x.status)}</span><p>${E(x.remaining)}${x.unitsRemaining!=null?' · '+x.unitsRemaining+' unidades internas':''}<br><small>${E(x.location)} · cadastro ${E(x.created)}${x.purchase?' · compra '+E(x.purchase):''}${x.lot?' · lote '+E(x.lot):''}</small></p><small>${E(x.notes)}</small><p class="${alertFor(x)==='Vencido'?'danger':'muted'}">${E(alertFor(x))}</p><div class="actions"><button onclick="edit('${E(x.id)}')">Editar</button>${x.status==='Estoque'&&alertFor(x)!=='Vencido'&&x.expiry?`<button onclick="move('${E(x.id)}','Em uso')">Iniciar uso</button>`:''}${x.status==='Em uso'?`<button onclick="move('${E(x.id)}','Estoque')">Voltar ao estoque</button>`:''}<button onclick="finish('${E(x.id)}')">Retirar unidade</button></div></div>`).join('')||'<p>Sem unidades ativas.</p>'}<h3>Histórico</h3>${all.flatMap(x=>(x.history||[])).sort((a,b)=>b.date.localeCompare(a.date)).map(h=>`<div class="history">${E(h.date)} · ${E(h.action)} · ${E(h.detail)}</div>`).join('')}`)}function favorite(id){let a=db.items.find(x=>x.productId===id);let v=!a.favorite;db.items.filter(x=>x.productId===id).forEach(x=>x.favorite=v);change();detail(id)}
@@ -1412,7 +1416,7 @@ submitAdd=async function(e,id){let before=new Set(db.items.map(x=>x.id));await s
 // v0.6 — versão para o site (GitHub Pages): backup em ZIP numa pasta,
 // mais fontes de pesquisa, foto do Google, espaços da tela redistribuídos
 // =====================================================================
-const VER06='0.6.13';
+const VER06='0.6.14';
 Object.assign(paths,{
   folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
@@ -2711,7 +2715,7 @@ function linkPage0612(u='',back,auto=false){
   `<div class="card05 how0612"><strong>${ico('share')} Jeito mais fácil: compartilhar</strong><ol class="steps06"><li>No Chrome (ou no app da loja), abra a página do produto.</li><li>Toque em <b>Compartilhar</b>.</li><li>Escolha <b>Meu Inventário</b>. O app abre aqui e já lê a página.</li></ol></div>`+
   `${lbl05('Ou cole o link da página')}<div class="search05">${ico('link')}<input id="pgu0612" value="${E(pg0612.url)}" placeholder="https://www.site.com.br/produto" inputmode="url" autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter'){event.preventDefault();pagGo0612()}"><button class="sq05" aria-label="Colar o link" onclick="pagPaste0612()">${ico('clipboard')}</button></div>`+
   `<button class="primary full" id="pggo0612" onclick="pagGo0612()">${ico('wand')} Ler a página</button><div id="pg0612"></div>`+
-  `<details class="how06"><summary>Como funciona e limites</summary><p>O navegador não deixa um app ler outro site direto. Por isso o endereço da página passa por leitores grátis: <b>AllOrigins</b> (cerca de 20 páginas por minuto), <b>CodeTabs</b> (5 por segundo) e <b>Jina Reader</b> (20 por minuto). Nenhum precisa de cadastro.</p><p>Alguns sites bloqueiam esses leitores. Aí o app tenta montar o nome pelo próprio endereço e você pesquisa ou preenche à mão.</p><p>Se o celular abrir o app da loja em vez do site, tudo bem: compartilhe de dentro do app da loja.</p></details>`);
+  `<details class="how06"><summary>Como funciona e limites</summary><p>O navegador não deixa um app ler outro site direto. Por isso o endereço da página passa por leitores grátis: <b>AllOrigins</b> (cerca de 20 páginas por minuto), <b>CodeTabs</b> (5 por segundo) e <b>Jina Reader</b> (20 por minuto). Nenhum precisa de cadastro.</p><p>Em lojas que usam a plataforma VTEX (o endereço termina em <b>/p</b>, como a Pague Menos), o app também consulta o catálogo público da própria loja, que traz nome, marca, código de barras e foto do cadastro da loja.</p><p>Quando um dado é palpite do app (por exemplo, a marca deduzida pelo nome), a tela de confirmação avisa.</p><p>Alguns sites bloqueiam esses leitores. Aí o app tenta montar o nome pelo próprio endereço e você pesquisa ou preenche à mão.</p><p>Se o celular abrir o app da loja em vez do site, tudo bem: compartilhe de dentro do app da loja.</p></details>`);
   noClose05();
   if(auto&&pg0612.url)pagGo0612()
 }
@@ -3002,6 +3006,253 @@ const submitAdd0613b=submitAdd;
 submitAdd=async function(e,id){
   let x=externalPick04;await submitAdd0613b(e,id);
   if(x&&x.svc==='pag'){let L=db.items.filter(a=>a.catalogUrl===x.url&&/catálogo comunitário/.test(a.catalogStatus||''));L.forEach(a=>a.catalogStatus='Dados lidos da página do site. Conferir embalagem.');if(L.length)save()}
+};
+
+// ===== v0.6.14 — leitura de página mais certeira =====
+// Exemplo real que motivou (um antiácido numa farmácia online): o app pegava o título feito para o Google
+// em vez do nome que aparece na página, deixava a marca vazia, chamava o remédio de "Cosmético",
+// escolhia uma ilustração do menu como foto e não lia "2 comprimidos".
+// O que mudou:
+//  · o nome é escolhido entre todos os nomes da página (dados do produto, título visível, linhas do texto,
+//    título do Google e o próprio endereço): vence o que mais combina com o endereço da página;
+//  · a Jina sublinha os títulos com "=====" em vez de "#": agora o app entende os dois jeitos;
+//  · marca: dados do produto → site da própria marca → "Marca: X" na página → link da marca que está no nome →
+//    palpite pela primeira palavra do nome (avisado na tela de confirmação);
+//  · remédio vira Farmacinha com o tipo (Antiácido, Analgésico…) e a apresentação em comprimidos;
+//  · foto: a do cadastro da página (og:image) ou, na Jina, a imagem que combina com o produto (nunca a do menu);
+//  · lojas VTEX (endereço termina em /p): o app também consulta o catálogo público da loja, que traz
+//    nome, marca, código de barras e foto do próprio cadastro da loja.
+
+// palavras de tipo de produto: não servem como marca
+const GEN0614=new Set(('kit combo pack leve pague promocao oferta novo nova original tradicional classico classica produto linha edicao especial limitada mini travel size refil '+
+ 'creme cremes shampoo xampu condicionador sabonete hidratante locao oleo perfume colonia desodorante antitranspirante protetor solar mascara gel serum tonico leite po liquido liquida spray frasco pote bisnaga caixa pacote lata garrafa unidade unidades '+
+ 'comprimido comprimidos capsula capsulas acido agua body splash deo parfum eau toilette batom base esmalte escova pasta fio dental enxaguante bucal absorvente fralda lenco umedecido suplemento vitamina cha cafe biscoito bolacha chocolate achocolatado bebida suco refrigerante molho tempero arroz feijao macarrao farinha acucar sal azeite vinagre '+
+ 'detergente sabao amaciante desinfetante alvejante limpador esponja papel saco pilha lampada vela talco repelente pomada xarope colirio soro pastilha gotas antisseptico alcool algodao cotonete haste lamina aparelho barbeador espuma balsamo manteiga esfoliante demaquilante micelar primer corretivo blush rimel delineador lapis tintura coloracao descolorante tonalizante ativador finalizador reparador ampola leave fluido mousse bruma '+
+ 'efervescente analgesico antiacido antigripal antialergico medicamento remedio generico similar referencia dermatologico infantil adulto kids baby bebe masculino feminino unissex corporal facial capilar labial maos pes corpo rosto cabelo intensivo intensiva hidratacao nutricao reparacao natural '+
+ 'dipirona paracetamol ibuprofeno diclofenaco omeprazol azitromicina cetoconazol dexametasona prednisona losartana sinvastatina metformina').split(' ').map(w=>tok05(w)[0]||w));
+const MED0614=/\b(comprimidos?|capsulas?|drageas?|efervescentes?|antiacidos?|analgesicos?|antitermicos?|antigripa(l|is)|antialergicos?|anti inflamatorios?|antiinflamatorios?|relaxante muscular|descongestionantes?|expectorantes?|xaropes?|suspensao oral|solucao oral|gotas orais|pomadas?|colirios?|soro fisiologico|spray nasal|dipirona|paracetamol|ibuprofeno|diclofenaco|omeprazol|azitromicina|cetoconazol|dorflex|neosaldina|novalgina|tylenol|buscopan|estomazil|engov|epocler|benegrip|resfenol|medicamentos?|remedios?)\b/;
+const NOTMED0614=/\b(capilar|cabelos?|modeladora|barba|pet|caes|gatos)\b/;
+// tipo do remédio: vale o primeiro que aparece no nome
+const MEDT0614=[[/antiacid|\bazia\b|ma digestao|estomaca|sal de fruta|gastrite|omeprazol|pantoprazol/,'Antiácido'],[/analgesic|antitermic|\bdor(es)?\b|febre|dipirona|paracetamol|novalgina|tylenol/,'Analgésico'],[/antigrip|\bgripe\b|resfriado/,'Antigripal'],[/antialerg|alergia/,'Antialérgico'],[/anti ?inflamator|ibuprofeno|diclofenaco/,'Anti-inflamatório'],[/relaxante muscular|dorflex|miosan/,'Relaxante muscular'],[/xarope|\btosse\b|expectorante/,'Xarope'],[/descongestionante|spray nasal|soro nasal/,'Descongestionante nasal'],[/colirio/,'Colírio'],[/pomada|dermatolog/,'Pomada'],[/soro fisiologico/,'Soro fisiológico'],[/antibiotic|azitromicina/,'Antibiótico'],[/vitamina|multivitaminico|suplemento/,'Vitamina']];
+function medCat0614(t){t=plain05(t);let b=null;for(const [r,v] of MEDT0614){let i=t.search(r);if(i>=0&&(!b||i<b.i))b={i,v}}return b?b.v:'Medicamento'}
+// remédio nunca mais vira "Cosmético" (vale para todas as fontes, inclusive a Anvisa)
+const catGuess0614b=catGuess05;
+catGuess05=function(nm,cats,fam){return fam==='Farmacinha'?medCat0614(nm+' '+(cats||'')):catGuess0614b(nm,cats,fam)};
+// apresentação de remédio: "2 comprimidos efervescentes", "20 cápsulas"…
+const PRES0614=/(\d+)\s*(comprimidos?|c[aá]psulas?|dr[aá]geas?|pastilhas?|sach[eê]s?|envelopes?|ampolas?|flaconetes?|tabletes?)(\s+(?:efervescentes?|revestidos?|mastig[aá]veis|gelatinosas?|moles|sublinguais?|orodispers[ií]veis))?(?![a-zà-ú])/i;
+// títulos de seção e textos de loja que nunca são o nome do produto (a linha inteira, ou o começo dela)
+const NOHEAD0614=/^((descri[cç][aã]o|detalhes|caracter[ií]sticas|especifica[cç][oõ]es|informa[cç][oõ]es|avalia[cç][oõ]es|modo de usar|como usar|composi[cç][aã]o|advert[eê]ncias)( [a-zà-ú]+){0,3}\s*:?|(carrinho|minha conta|entrar|login|menu|categorias|departamentos|ofertas|home|in[ií]cio|frete|newsletter|atendimento|compartilhar)\s*:?|(produtos? (relacionados|similares)|quem (viu|comprou)|voc[eê] (tamb[eé]m|pode)|formas de pagamento|calcul(e|ar) o frete|insira seu cep|vendido (e entregue )?por|adicionar (ao|à) |comprar agora|sobre (o|a|n[oó]s)\b|central de|baixe o app|siga[- ]nos|cadastre[- ]se|copyright|todos os direitos)[^\n]*)$/i;
+const SHELF0614=/^(quem (viu|comprou)|produtos? (relacionados|similares|parecidos)|voc[eê] (tamb[eé]m )?(pode|vai) gostar|compre junto|compre tamb[eé]m|aproveite tamb[eé]m|recomendad|veja tamb[eé]m|confira tamb[eé]m|outros produtos|clientes que|quem gostou)/i;
+const BADIMG0614=/(^|[\/_\-.\s:])(logos?|icons?|icones?|sprites?|banners?|selos?|bandeiras?|avatar|placeholder|pixel|1x1|loading|payment|pagamentos?|cartao|cartoes|whatsapp|facebook|instagram|youtube|tiktok|twitter|pinterest|app-?store|google-?play|seguranca|ssl|reclame)([\/_\-.\s:]|$)|\.svg(\?|$)|^data:/i;
+
+// texto limpo de uma linha em markdown
+function mdTxt0614(s){return String(s||'').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/\\([\\`*_{}\[\]()#+\-.!|>~])/g,'$1').replace(/^\s*#{1,6}\s+/,'').replace(/[*_`|>]+/g,' ').replace(/\s+/g,' ').trim()}
+function clean0614(t){
+  t=mdTxt0614(t).replace(/^(compre|comprar)\s+/i,'').replace(/\s+(com|em)\s+(o\s+)?(melhor\s+pre[cç]o|frete gr[aá]tis|oferta|desconto).*$/i,'').replace(/\s*[|–—-]\s*$/,'').replace(/\s+/g,' ').trim();
+  if(t&&t===t.toUpperCase()&&/[A-Z]/.test(t))t=titleCase05(t.toLowerCase());
+  return t
+}
+// "Marca: X" escrito na página (tabela de especificações, ficha técnica…)
+function brandLabel0614(s){
+  s=String(s||'');
+  const P=[/^\s*\|?\s*\**marca\**\s*\|\s*([^|\n]{2,60}?)\s*\|/im,/\bmarca\s*:\s*\**\s*([^\n|*]{2,60})/i,/^\s*\**marca\**\s*:?\s*\n+\s*([^\n]{2,60})$/im];
+  for(const p of P){let m=s.match(p);if(!m)continue;let v=mdTxt0614(m[1]).replace(/^[:\-–\s]+|[\s.;,]+$/g,'');if(v&&v.split(' ').length<=4&&/[a-zà-ú]/i.test(v)&&!/a confirmar|n[aã]o informad|selecione|escolha|ver tod|todas as|^marcas?$/i.test(v))return cut0612(v,60)}
+  return ''
+}
+
+// ---------- Jina: títulos com "#" ou sublinhados, linhas, links, imagens ----------
+fromMd0612=function(md){
+  let t=String(md||''),o={},m=t.match(/^Title:\s*(.+)$/m);if(m)o.title=cut0612(m[1]);
+  if(/^Warning:\s*Target URL returned error\s*(4\d\d|5\d\d)/mi.test(t))o.warn=true;
+  let body=t.split(/Markdown Content:/)[1]||t,L=body.split(/\r?\n/),at=0;o.lines=[];o.h1at=-1;o.shelf=[];
+  let src=(t.match(/^URL Source:\s*(\S+)/m)||[])[1]||'',pp='';try{pp=new URL(src).pathname.replace(/\/+$/,'')}catch(e){}
+  for(let i=0;i<L.length;i++){
+    let raw=L[i],a=raw.trim(),nx=(L[i+1]||'').trim(),h=a.match(/^#\s+(.+)$/)?.[1]||(a&&!/^[=\-\s]+$/.test(a)&&/^={3,}$/.test(nx)?a:'');
+    if(h&&!o.h1){let x=cut0612(mdTxt0614(h));if(x&&!NOHEAD0614.test(x)){o.h1=x;o.h1at=at}}
+    // a linha inteira e, se tiver links (ex.: trilha "Início > Categoria > Nome"), cada pedaço dela
+    let segs=[mdTxt0614(a)];if(/\]\(/.test(a))for(const q of a.replace(/!\[[^\]]*\]\([^)]*\)/g,' ').split(/\[([^\]]*)\]\([^)]*\)/))segs.push(mdTxt0614(q));
+    for(const s of segs){if(s.length>=6&&s.length<=160&&o.lines.length<1500){let w=s.split(' ').length;if(w>=2&&w<=22)o.lines.push({t:s,at})}}
+    if(SHELF0614.test(segs[0])&&segs[0].split(' ').length<=8)o.shelf.push(at);
+    at+=raw.length+1
+  }
+  o.links=[...body.matchAll(/(?<!!)\[([^\]\n]{2,40})\]\((https?:\/\/[^)\s]+)\)/g)].slice(0,1500).map(x=>({t:x[1].trim(),u:x[2]}));
+  o.lbrand=brandLabel0614(body);
+  // imagem dentro de link para OUTRA página (vitrine de outros produtos, menu) não é a foto deste produto
+  const lk=new Map();for(const x of body.matchAll(/\[!\[[^\]]*\]\((https:\/\/[^)\s]+)\)\]\((https?:\/\/[^)\s]+)\)/g))lk.set(x.index+1,x[2]);
+  const other=h=>{if(!h||/\.(jpe?g|png|webp|gif|avif)(\?|$)/i.test(h))return false;try{let q=new URL(h).pathname.replace(/\/+$/,'');return q!==pp}catch(e){return false}};
+  o.imgs=[...body.matchAll(/!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)/g)].map(x=>({alt:String(x[1]).replace(/^image\s*\d+\s*:\s*/i,''),u:x[2],at:x.index,other:other(lk.get(x.index))})).filter(x=>!BADIMG0614.test(x.u)&&!BADIMG0614.test(x.alt)).slice(0,150);
+  o.image=imgPick0614(o,tok05((o.h1||'')+' '+(o.title||'')),'');
+  o.text=cut0612(body.replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[#*_>`|]/g,' '),20000);
+  return o
+};
+// escolhe a foto do produto entre as imagens do texto (sem dados do produto não dá para ter certeza)
+function imgPick0614(x,toks,bc,pos){
+  let T=[...new Set(toks.filter(w=>w.length>2&&!/^\d+$/.test(w)))],best=null;
+  if(pos==null||pos<0)pos=x.h1at??-1;
+  (x.imgs||[]).forEach((g,i)=>{
+    let p='';try{p=decodeURIComponent(new URL(g.u).pathname)}catch(e){p=g.u}
+    let U=new Set(tok05(p.replace(/[-_./]+/g,' '))),A=new Set(tok05(g.alt)),s=0,su=0,sa=0;
+    for(const w of T){let gen=GEN0614.has(w);if(U.has(w))su+=gen?.5:1.5;if(A.has(w))sa+=gen?.3:1}
+    s=Math.min(su,6)+Math.min(sa,5);
+    if(bc&&g.u.includes(bc))s+=4;
+    if(/\/arquivos\/ids\/|media-amazon\.com\/images\/I\/|mlstatic\.com\/D_|\/products?\/|\/produtos?\//i.test(g.u))s+=1;
+    if(/file-manager|\/menu|\/banners?\/|\/icons?\/|\/icones?\/|\/categorias?\/|\/marcas?\/|\/brands?\//i.test(g.u))s-=3;
+    if(g.other)s-=3;
+    if(pos>=0&&g.at!=null){let d=g.at-pos;if(Math.abs(d)<6000)s+=1;else if(d>20000)s-=1;if((x.shelf||[]).some(h=>h>pos&&h<g.at))s-=3}
+    s-=i*.01;
+    if(!best||s>best.s)best={u:g.u,s}
+  });
+  return best&&best.s>=1.5?best.u:''
+}
+
+// ---------- HTML: título visível, marca escrita na página, imagens ----------
+const fromHtml0612b=fromHtml0612;
+fromHtml0612=function(html,base){
+  let o=fromHtml0612b(html,base);o.imgSure=!!o.image;
+  try{
+    let d=new DOMParser().parseFromString(String(html||''),'text/html');
+    o.pnames=[...d.querySelectorAll('[class*="productName"],[class*="product-name"],[class*="product__name"],[class*="productTitle"],[class*="product-title"],[class*="product__title"],[data-testid*="product-name"],[data-testid*="product-title"],[itemprop="name"]')].map(x=>cut0612(x.textContent)).filter(Boolean).slice(0,12);
+    if(!o.brand){let b=d.querySelector('[itemprop="brand"]');let v=b?(b.getAttribute('content')||b.querySelector('[itemprop="name"]')?.textContent||b.textContent):'';v=cut0612(v,60);if(v&&v.split(' ').length<=4)o.brand=v}
+    let lb='';for(const el of d.querySelectorAll('th,td,dt,dd,li,span,strong,b,label,p')){let tx=el.textContent.replace(/\s+/g,' ').trim();if(/^marca:?$/i.test(tx)){let n=el.nextElementSibling;let v=n?n.textContent.replace(/\s+/g,' ').trim():'';if(v){lb=brandLabel0614('Marca: '+v);if(lb)break}}else if(/^marca:\s*\S/i.test(tx)&&tx.length<70){lb=brandLabel0614(tx);if(lb)break}}
+    o.lbrand=lb;
+    if(!o.cat){let bc=[...d.querySelectorAll('[class*="breadcrumb"] a,[class*="Breadcrumb"] a,nav[aria-label*="readcrumb"] a')].map(x=>x.textContent.trim()).filter(Boolean);if(bc.length>1)o.cat=cut0612(bc.slice(1).join(' > '),120)}
+    if(!o.image)o.imgs=[...d.querySelectorAll('img')].map(x=>({alt:x.getAttribute('alt')||'',u:(()=>{try{return new URL(x.getAttribute('src')||x.getAttribute('data-src')||'',base).href}catch(e){return ''}})()})).filter(x=>/^https:/.test(x.u)&&!BADIMG0614.test(x.u)&&!BADIMG0614.test(x.alt)).slice(0,150)
+  }catch(e){}
+  return o
+};
+
+// ---------- lojas VTEX: catálogo público da loja (nome, marca, código de barras e foto) ----------
+function vtexApi0614(url){try{let g=new URL(url),m=g.pathname.match(/^\/([^/]+)\/p\/?$/);return m&&/[a-z]/i.test(m[1])?g.origin+'/api/catalog_system/pub/products/search/'+m[1]+'/p':''}catch(e){return ''}}
+function fromVtex0614(t){
+  let s=String(t||''),i=s.indexOf('[{'),j=s.lastIndexOf('}]');if(i<0||j<i)return null;
+  let raw=s.slice(i,j+2),arr=null;
+  try{arr=JSON.parse(raw)}catch(e){try{arr=JSON.parse(raw.replace(/\\([`*_{}\[\]()#+\-.!|>~])/g,'$1'))}catch(e2){}}
+  let P=Array.isArray(arr)&&arr[0];if(!P||!P.productName)return null;
+  let it=[].concat(P.items||[])[0]||{},im=[].concat(it.images||[])[0]||{},cat=String([].concat(P.categories||[])[0]||'').split('/').map(x=>x.trim()).filter(Boolean);
+  let img=externalImage04(String(im.imageUrl||'').replace(/^http:/,'https:'));
+  return {vtex:true,ld:true,name:cut0612(P.productName),brand:cut0612(P.brand,60),image:img,imgSure:!!img,barcode:String(it.ean||'').replace(/\D/g,''),cat:cut0612(cat.join(' > '),120),desc:cut0612(String(P.metaTagDescription||P.description||'').replace(/<[^>]+>/g,' '),600),title:cut0612(P.productTitle||'')}
+}
+function vtexFetch0614(url){
+  let api=vtexApi0614(url);if(!api)return Promise.reject(Error('não é loja VTEX'));
+  return new Promise((res,rej)=>{
+    let left=PAGSRC0612.length,ok=false;
+    for(const s of PAGSRC0612)fetch(s.u(api),{signal:AbortSignal.timeout(20000),credentials:'omit',referrerPolicy:'no-referrer'})
+      .then(r=>{if(!r.ok)throw Error('erro '+r.status);return r.text()})
+      .then(t=>{let o=fromVtex0614(t);if(o&&!ok){ok=true;res(o)}})
+      .catch(()=>{})
+      .finally(()=>{if(--left===0&&!ok)rej(Error('o catálogo da loja não respondeu'))})
+  })
+}
+
+// ---------- busca: leitores da página + catálogo da loja, todos ao mesmo tempo ----------
+const bad0612b=bad0612;
+bad0612=function(o){return !!o.warn&&!o.ld||bad0612b(o)};
+pagFetch0612=function(url){
+  return new Promise((res,rej)=>{
+    let jobs=PAGSRC0612.map(s=>({k:s.k,go:()=>fetch(s.u(url),{signal:AbortSignal.timeout(25000),credentials:'omit',referrerPolicy:'no-referrer'})
+      .then(r=>{if(!r.ok)throw Error('erro '+r.status);return r.text()})
+      .then(t=>{let o=s.html?fromHtml0612(t,url):fromMd0612(t);if(bad0612(o))throw Error('página bloqueada ou vazia');return o})}));
+    if(vtexApi0614(url))jobs.push({k:'Catálogo da loja',go:()=>vtexFetch0614(url)});
+    let left=jobs.length,got=[],errs=[],done=false;
+    const merge=()=>{let L=got.slice().sort((a,b)=>(b.vtex?1:0)-(a.vtex?1:0)||score0612(b)-score0612(a)),o={...L[0]};for(const x of L.slice(1))for(const k of ['name','brand','image','barcode','size','cat','desc','site','h1','title'])if(!o[k]&&x[k])o[k]=x[k];o.via=L.map(x=>x.k);o.all=L;return o};
+    for(const j of jobs)j.go()
+      .then(o=>{o.k=j.k;got.push(o);if(!done&&(o.vtex&&o.name&&o.image||score0612(o)>=6)){done=true;res(merge())}})
+      .catch(e=>errs.push(j.k+': '+(e.name==='TimeoutError'?'demorou demais':e.message||e)))
+      .finally(()=>{if(--left===0&&!done){done=true;got.length?res(merge()):rej(Error(errs.join(' · ')))}})
+  })
+};
+
+// ---------- monta o produto ----------
+cand0612=function(o,url){
+  let A=(o.all&&o.all.length?o.all:[o]),host='';try{host=new URL(url).hostname.replace(/^www\./,'')}catch(e){}
+  const sq=x=>plain05(x).replace(/\s/g,''),h0=sq(host.split('.')[0]),siteN=A.map(x=>x.site).find(Boolean)||'';
+  const site=s=>!!s&&(h0.length>2&&sq(s).includes(h0)||sq(s).length>2&&sq(host).includes(sq(s))||!!siteN&&sq(s)===sq(siteN));
+  const siteLike=s=>{let q=sq(s);return !!q&&(q===h0||!!siteN&&q===sq(siteN)||h0.length>2&&q.includes(h0)&&q.length<=h0.length+14)};
+  const slug=slug0612(url),ST=[...new Set(tok05(slug))];
+  const cov=t=>{let T=tok05(t);return ST.filter(w=>T.includes(w)).length/ST.length};
+  // 1) nome: todos os candidatos; vence o que mais combina com o endereço
+  let C=[];
+  const add=(t,w,src,x,at)=>{t=clean0614(t);if(!t||t.length<4||t.length>160||(t.match(/[a-zà-ú]/gi)||[]).length<4||BLOCK0612.test(t)||NOHEAD0614.test(t)||/R\$\s?\d/.test(t)||siteLike(t))return;C.push({t,w,src,x,at})};
+  for(const x of A){
+    if(x.name)add(x.name,x.vtex?4:3,x.vtex?'vtex':'ld',x);
+    if(x.h1)add(x.h1,2.2,'h1',x,x.h1at);
+    (x.pnames||[]).forEach(t=>add(t,2,'pn',x));
+    String(x.title||'').split(/\s+[|–—]\s+|\s+-\s+(?=[^-]*$)/).forEach(t=>add(t,1,'title',x));
+    if(ST.length)(x.lines||[]).forEach(l=>add(l.t,1.5,'line',x,l.at));
+  }
+  if(slug)add(slug,.5,'slug');
+  const TT=tok05(A.map(x=>(x.title||'')+' '+(x.desc||'')).join(' ')).filter(w=>w.length>3&&!GEN0614.has(w));
+  let best=null;
+  for(const c of C){
+    let s=c.w;
+    if(ST.length){s+=cov(c.t)*10;if(c.src==='line'){let n=c.t.split(' ').length;if(/[.!?:]$/.test(c.t)||n>14||/(^|\s)(é|são|indicad[oa]s?|cont[eé]m|veja|confira)(\s|$)/i.test(c.t))s-=2;s-=n*.02}}
+    else if((c.src==='h1'||c.src==='pn')&&TT.length&&!tok05(c.t).some(w=>TT.includes(w)))s-=2;
+    if(!best||s>best.s+1e-9)best={...c,s}
+  }
+  let nm=best?.t||'';
+  // título visível mais completo que contém o nome escolhido
+  for(const c of C)if((c.src==='h1'||c.src==='pn')&&c.t.length>nm.length&&c.t.length<160&&hasAll05(c.t,nm)){nm=c.t;best={...c,s:best?.s||0}}
+  // 2) tipo e família (remédio vira Farmacinha)
+  let catTxt=A.map(x=>x.cat||'').find(Boolean)||'',catLast=catTxt.split(/\s*(?:>|\/|»|›)\s*/).filter(Boolean).pop()||'';
+  let pn=plain05(nm),med=(MED0614.test(pn)&&!NOTMED0614.test(pn))||/\bmedicamentos?\b/.test(plain05(catTxt));
+  // 3) apresentação / tamanho
+  let size='',pres=null;
+  if(med){for(const t of [nm,...C.map(c=>c.t),slug]){let m=String(t||'').match(PRES0614);if(m){pres={m,src:t};break}}}
+  if(pres){
+    let m=pres.m;size=(m[1]+' '+m[2]+(m[3]?' '+m[3].trim():'')).toLowerCase();
+    let mm=nm.match(PRES0614);if(mm)nm=nm.replace(mm[0],' ').replace(/\s+(com|c\/|contendo|cont[eé]m|de)\s*$/i,'').replace(/\s+/g,' ').replace(/[\s,–-]+$/,'').trim()
+  }else{
+    let lab=A.map(x=>String(x.text||'').match(/(?:conte[uú]do|volume|peso(?:\s+l[ií]quido)?|tamanho)\s*:?\s*(\d+(?:[.,]\d+)?\s?(?:ml|l|g|kg|mg))\b/i)).find(Boolean);
+    size=sizeOf06(A.map(x=>x.size).find(Boolean)||'',nm,...A.map(x=>x.h1||''),...A.map(x=>x.title||''),lab?lab[1]:'');
+    if(size&&sizeOf06(nm))nm=nm.replace(/\s*[-–,]?\s*\d+(?:[.,]\d+)?\s?(ml|l|g|kg|mg)\b\.?/gi,' ').replace(/\s+/g,' ').replace(/[\s,–-]+$/,'').trim()
+  }
+  // 4) código de barras: só de dados do produto ou "EAN: …" escrito na página
+  let bc=A.map(x=>x.barcode).find(v=>/^(\d{8}|\d{12,14})$/.test(String(v||'')))||'';
+  if(!bc)for(const x of A){let m=String(x.text||'').match(/(?:\bEAN(?:\s?13)?|\bGTIN|c[oó]digo de barras)\s*:?\s*(\d{8,14})\b/i);if(m&&/^(\d{8}|\d{12,14})$/.test(m[1])){bc=m[1];break}}
+  // 5) marca
+  let brand='',bsrc='';
+  const pick=(v,src)=>{if(brand)return;v=cut0612(mdTxt0614(v),60);if(!v||/a confirmar|n[aã]o informad/i.test(v))return;if((src==='link'||src==='palpite')&&siteLike(v))return;brand=v;bsrc=src};
+  for(const x of A)if(x.vtex&&x.brand)pick(x.brand,'loja');
+  for(const x of A)if(x.brand)pick(x.brand,'página');
+  if(!brand&&!RET0612.test(host)){let sp=A.map(x=>String(x.title||'').split(/\s+[|–—]\s+|\s+-\s+(?=[^-]*$)/).map(s=>s.trim()).find(s=>s&&s!==nm&&site(s)&&s.length<=40)).find(Boolean)||'';pick(siteN||sp,'site')}
+  for(const x of A)if(x.lbrand)pick(x.lbrand,'texto');
+  if(!brand){
+    let NT=tok05(nm);
+    for(const x of A){for(const l of (x.links||[])){
+      let t=mdTxt0614(l.t),T=tok05(t);if(!T.length||T.length>3||T.every(w=>GEN0614.has(w)||/^\d/.test(w))||!T.every(w=>NT.includes(w)))continue;
+      let seg='';try{seg=new URL(l.u).pathname.split('/').filter(s=>s.length>1).pop()||''}catch(e){}
+      if(sq(decodeURIComponent(seg).replace(/[-_+]+/g,' '))!==sq(t))continue;
+      pick(t,'link');break}if(brand)break}
+  }
+  if(!brand){
+    let w=(nm.match(/^[A-ZÀ-Ú][A-Za-zÀ-ú0-9'’&.\-]{2,}/)||[''])[0],k=plain05(w).trim();
+    if(k&&!/\s/.test(k)&&!/^\d/.test(k)&&!GEN0614.has(tok05(k)[0]||k)){
+      let all=plain05(A.map(x=>(x.text||'')+' '+(x.title||'')).join(' ')),n=(all.match(new RegExp('\\b'+k+'\\b','g'))||[]).length;
+      if(n>=3&&(!ST.length||ST.includes(tok05(k)[0])))pick(w,'palpite')
+    }
+  }
+  if(brand&&brand===brand.toUpperCase()&&/[A-Z]{2}/.test(brand))brand=titleCase05(brand.toLowerCase());
+  // 6) família e tipo
+  let fam=famGuess06(nm+' '+catTxt);if(med)fam='Farmacinha';
+  let cat=catGuess05(nm,catLast,fam);
+  if(!med&&/\b(corporal|loção|locao|body lotion|hidratante)\b/i.test(pn)&&!/\b(capilar|cabelo|labial|facial|rosto|maos)\b/.test(pn)){fam='Corpo e pele';cat='Hidratante corporal'}
+  // 7) foto: a do cadastro da página; senão a imagem do texto que combina com o produto
+  let img='',isure=false;
+  for(const x of A)if(x.imgSure&&x.image){img=x.image;isure=true;break}
+  if(!img){let toks=tok05(nm+' '+slug+' '+brand);for(const x of A){if(!x.imgs?.length)continue;let pos=best&&best.x===x&&best.at!=null?best.at:-1,u=imgPick0614(x,toks,bc,pos);if(u){img=u;break}}}
+  img=externalImage04(img);
+  let desc=A.map(x=>x.desc).find(Boolean)||'';
+  return {name:nm,brand,size,barcode:bc,image:img,imageBig:img,category:cat,family:fam,source:'Página de '+(host||'site'),url,title:size&&!hasAll05(nm,size)?nm+' '+size:nm,svc:'pag',desc,guess:{brand:bsrc==='palpite',image:!!img&&!isure},bsrc}
+};
+
+// ---------- tela de confirmação: avisa o que foi palpite ----------
+const pagNote0612b=pagNote0612;
+pagNote0612=function(x){
+  pagNote0612b(x);
+  let g=x.guess||{},it=[];
+  if(g.brand&&x.brand){it.push(`marca <b>${E(x.brand)}</b> deduzida pelo nome`);let m=$('#dlg .ctitle05')?.nextElementSibling;if(m)m.innerHTML=m.innerHTML.replace(E(x.brand),E(x.brand)+' <i>(palpite)</i>')}
+  if(g.image)it.push('foto escolhida entre as imagens da página');
+  if(it.length)$('#dlg .pgok0612')?.insertAdjacentHTML('afterend',`<p class="pgguess0614">${ico('info','#e0a63a')}<span>Palpite do app, confira: ${it.join(' · ')}.</span></p>`)
 };
 
 
