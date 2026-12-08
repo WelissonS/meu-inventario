@@ -2144,9 +2144,10 @@ function val068(a){
   let m=null;if(a.expiry){let [y,mo]=a.expiry.split('-').map(Number),n=new Date();m=(y*12+mo)-(n.getFullYear()*12+n.getMonth()+1)}
   let t=exp&&a.expiry?'Venceu em '+v.s:v.t,ya=t.match(/^Vence em (\d+) anos?/);if(ya)t=`Mais de ${ya[1]} ${+ya[1]>1?'anos':'ano'}`;
   if(!a.expiry)t='Sem validade';
-  let tm=t.match(/^Vence em (\d+) m[eê]s/);if(tm)m=+tm[1];else if(/neste m[eê]s/i.test(t))m=0;else if(/^Mais de/.test(t))m=99;
-  const ESC=['#dc4420','#e45c22','#ea7424','#ee8c22','#eca21f','#e9b423','#e6c229'];// 0 (este mês) a 6 meses: do laranja forte ao amarelo
-  let bg=exp?'#c9362c':m===null||m>6?'#4b5563':ESC[Math.max(0,m)],fg=m!==null&&m>=4&&m<=6&&!exp?'#1c1c1c':'#fff';
+  let tm=t.match(/^Vence em (\d+) m[eê]s/),td=t.match(/^Vence em (\d+) dias?/);if(tm)m=+tm[1];else if(td)m=Math.max(1,Math.round(+td[1]/30));else if(/neste m[eê]s/i.test(t))m=0;else if(/^Mais de/.test(t))m=99;
+  // 6 amarelo clarinho, 5 amarelo, 4 amarelo-alaranjado, 3 laranja, 2 laranja forte, 1 e este mês laranja quase vermelho; vencido vermelho
+  const ESC={0:'#de4a1f',1:'#de4a1f',2:'#ee7621',3:'#f08a22',4:'#f2a81f',5:'#f2c624',6:'#ecdc8a'};
+  let bg=exp?'#c62828':m===null||m>6?'#4b5563':ESC[Math.max(0,m)],fg=!exp&&m!==null&&m>=4&&m<=6?'#1c1c1c':'#fff';
   return {t,bg,fg,s:a.expiry?v.s:'',exp}
 }
 // forma do produto: comprimido, líquido ou peso
