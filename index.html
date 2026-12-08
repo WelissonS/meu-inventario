@@ -2146,7 +2146,7 @@ function val068(a){
   if(!a.expiry)t='Sem validade';
   let tm=t.match(/^Vence em (\d+) m[eê]s/),td=t.match(/^Vence em (\d+) dias?/);if(tm)m=+tm[1];else if(td)m=Math.max(1,Math.round(+td[1]/30));else if(/neste m[eê]s/i.test(t))m=0;else if(/^Mais de/.test(t))m=99;
   // paleta escolhida pelo Well: acima de 6 cinza; 6 amarelo suave; 5 amarelo; 4 amarelo alaranjado; 3 laranja; 2 laranja avermelhado; 1 mês ou menos vermelho vivo; vencido vermelho escuro
-  const ESC={0:'#EF3838',1:'#EF3838',2:'#F56332',3:'#FF9024',4:'#FFB52E',5:'#FACC15',6:'#FDE68A'};
+  const ESC={0:'#EF3838',1:'#EF3838',2:'#F56332',3:'#FF9024',4:'#FFB52E',5:'#FCD34D',6:'#FDE68A'};
   let bg=exp?'#991B1B':m===null||m>6?'#9CA3AF':ESC[Math.max(0,m)],fg=exp||(m!==null&&m<=2)?'#fff':'#1c1c1c';
   return {t,bg,fg,s:a.expiry?v.s:'',exp}
 }
