@@ -43,6 +43,9 @@ function compareWrite(db,device,expected,replacement){
   }catch(e){stop(e)}};
  });
 }
+export function matchesMovementSnapshot(record,guard,requiredStatus){
+ return !!guard&&["uncertain","accepted"].includes(requiredStatus)&&record?.generation===guard.generation&&record.queue?.revision===guard.revision&&record.queue.entries.some(e=>e.operation.id===guard.id&&e.hash===guard.hash&&e.status===requiredStatus);
+}
 export async function openMovementStore(device,{initialize=false}={}){
  if(!validDevice(device))fail('invalid_device');
  const db=await openDb();let closed=false;
@@ -57,9 +60,9 @@ export async function openMovementStore(device,{initialize=false}={}){
   }
   await loadRecord();
  }catch(e){db.close();throw e}
- async function apply(fn,args,send=false,guard=null){
+ async function apply(fn,args,send=false,guard=null,requiredStatus='uncertain'){
   const {raw,record}=await loadRecord();
-  if(guard&&(record.generation!==guard.generation||record.queue.revision!==guard.revision||!record.queue.entries.some(e=>e.operation.id===guard.id&&e.hash===guard.hash&&e.status==='uncertain')))fail('receipt_snapshot_changed');
+  if(guard&&!matchesMovementSnapshot(record,guard,requiredStatus))fail('receipt_snapshot_changed');
   const out=await fn(record.queue,...args),candidate=send?out.queue:out,q=await validateQueue(candidate);
   if(q.device!==device||q.revision!==record.queue.revision+1)fail('invalid_transition_revision');
   const replacement={...record,queue:q};
@@ -80,6 +83,12 @@ export async function openMovementStore(device,{initialize=false}={}){
   prepareManualSend:id=>apply(prepareManualSend,[id],true),
   reconcile:(id,evidence)=>apply(reconcileReceipt,[id,evidence]),
   resolveAbsence:(id,evidence,manualRetry=false)=>apply(resolveAuthoritativeAbsence,[id,evidence,manualRetry]),
+  pullSnapshot:async id=>{
+   const {record}=await loadRecord(),e=record.queue.entries.find(x=>x.operation.id===id);
+   if(!e||e.status!=='accepted')fail('not_accepted');
+   return {generation:record.generation,revision:record.queue.revision,id,hash:e.hash,operation:e.operation};
+  },
+  confirmPullSnapshot:(guard,target)=>apply(confirmPulledUnit,[guard.id,target],false,guard,'accepted'),
   confirmPull:(id,target)=>apply(confirmPulledUnit,[id,target]),
   discardUnsent:id=>apply(discardUnsent,[id]),
   pruneCompleted:id=>apply(pruneCompleted,[id]),
