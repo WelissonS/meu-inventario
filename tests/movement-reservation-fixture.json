@@ -1,0 +1,585 @@
+{
+  "scope": "local synthetic only; production schema definitions read without rows",
+  "sourceVersion": "0.7-infra.144",
+  "stamp": "2026-12-11T17:00:00.000Z",
+  "schema": [
+    {
+      "type": "table",
+      "name": "acquisitions",
+      "sql": "CREATE TABLE acquisitions (id TEXT PRIMARY KEY NOT NULL, product_id TEXT NOT NULL REFERENCES products(id), purchased_on TEXT, acquired_quantity INTEGER NOT NULL CHECK(acquired_quantity>0), notes TEXT, version INTEGER NOT NULL DEFAULT 1 CHECK(version>0), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "assets",
+      "sql": "CREATE TABLE assets (id TEXT PRIMARY KEY NOT NULL, object_key TEXT NOT NULL UNIQUE, sha256 TEXT NOT NULL UNIQUE CHECK(length(sha256)=64 AND sha256 NOT GLOB '*[^0-9a-f]*'), bytes INTEGER NOT NULL CHECK(bytes>0), mime_type TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN('cover','backup','archive')), created_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1 CHECK(version>0), deleted_at TEXT) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "categories",
+      "sql": "CREATE TABLE categories (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL UNIQUE, sort_order INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1 CHECK(version>0), updated_at TEXT NOT NULL, deleted_at TEXT) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "devices",
+      "sql": "CREATE TABLE devices (id TEXT PRIMARY KEY NOT NULL, label TEXT NOT NULL, last_seen_at TEXT, last_cursor INTEGER NOT NULL DEFAULT 0 CHECK(last_cursor>=0), version INTEGER NOT NULL DEFAULT 1 CHECK(version>0), deleted_at TEXT) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "inventory_control",
+      "sql": "CREATE TABLE inventory_control (id INTEGER PRIMARY KEY CHECK(id=1), writes_enabled INTEGER NOT NULL DEFAULT 0 CHECK(writes_enabled IN(0,1)), d1_budget_bytes INTEGER NOT NULL CHECK(d1_budget_bytes>0), r2_budget_bytes INTEGER NOT NULL CHECK(r2_budget_bytes>0), schema_version INTEGER NOT NULL, updated_at TEXT NOT NULL) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "inventory_write_intent",
+      "sql": "CREATE TABLE inventory_write_intent (operation_id TEXT PRIMARY KEY NOT NULL REFERENCES storage_write_slot(operation_id) ON DELETE CASCADE, request_hash TEXT NOT NULL CHECK(length(request_hash)=64 AND request_hash NOT GLOB '*[^0-9a-f]*'), device_id TEXT NOT NULL REFERENCES devices(id), kind TEXT NOT NULL CHECK(kind IN ('product_create','purchase','transfer','return','cover_link')), canonical_json TEXT NOT NULL CHECK(json_valid(canonical_json) AND length(CAST(canonical_json AS BLOB)) BETWEEN 2 AND 32768 AND json_type(canonical_json)='object' AND json_extract(canonical_json,'$.id') IS operation_id AND json_extract(canonical_json,'$.device') IS device_id AND json_extract(canonical_json,'$.kind') IS kind), created_at TEXT NOT NULL) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "lot_groups",
+      "sql": "CREATE TABLE lot_groups (id TEXT PRIMARY KEY NOT NULL, acquisition_id TEXT NOT NULL REFERENCES acquisitions(id), group_quantity INTEGER NOT NULL CHECK(group_quantity>0), manufacturer_lot TEXT, expiry_iso TEXT, expiry_precision TEXT NOT NULL DEFAULT 'unknown' CHECK(expiry_precision IN('unknown','month','day')), manufactured_iso TEXT, manufactured_precision TEXT NOT NULL DEFAULT 'unknown' CHECK(manufactured_precision IN('unknown','month','day')), shelf_life_months INTEGER CHECK(shelf_life_months IS NULL OR shelf_life_months>0), expiry_basis TEXT NOT NULL DEFAULT 'unknown' CHECK(expiry_basis IN('unknown','printed','calculated','confirmed')), version INTEGER NOT NULL DEFAULT 1 CHECK(version>0), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT, CHECK((expiry_precision='unknown' AND expiry_iso IS NULL) OR (expiry_precision='month' AND expiry_iso IS NOT NULL AND expiry_iso GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]' AND substr(expiry_iso,6,2) BETWEEN '01' AND '12') OR (expiry_precision='day' AND expiry_iso IS NOT NULL AND expiry_iso GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' AND substr(expiry_iso,6,2) BETWEEN '01' AND '12' AND substr(expiry_iso,9,2) BETWEEN '01' AND '31')), CHECK((manufactured_precision='unknown' AND manufactured_iso IS NULL) OR (manufactured_precision='month' AND manufactured_iso IS NOT NULL AND length(manufactured_iso)=7) OR (manufactured_precision='day' AND manufactured_iso IS NOT NULL AND length(manufactured_iso)=10))) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "mutation_receipts",
+      "sql": "CREATE TABLE mutation_receipts (operation_id TEXT PRIMARY KEY NOT NULL, device_id TEXT NOT NULL REFERENCES devices(id), request_hash TEXT NOT NULL CHECK(length(request_hash)=64), result_json TEXT NOT NULL CHECK(json_valid(result_json)), created_at TEXT NOT NULL) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "products",
+      "sql": "CREATE TABLE products (id TEXT PRIMARY KEY NOT NULL, canonical_name TEXT NOT NULL CHECK(length(trim(canonical_name))>0), identity_key TEXT UNIQUE, brand TEXT, manufacturer TEXT, variant TEXT, presentation TEXT, formula TEXT, category_id TEXT REFERENCES categories(id), subcategory TEXT, gtin TEXT, gtin_verified INTEGER NOT NULL DEFAULT 0 CHECK(gtin_verified IN(0,1)), purpose TEXT, composition TEXT, commercial_source_url TEXT, verified_at TEXT, cover_asset_id TEXT REFERENCES assets(id), favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN(0,1)), package_structure_json TEXT CHECK(package_structure_json IS NULL OR json_valid(package_structure_json)), version INTEGER NOT NULL DEFAULT 1 CHECK(version>0), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT, CHECK(gtin_verified=0 OR (gtin IS NOT NULL AND length(gtin) IN(8,12,13,14) AND gtin NOT GLOB '*[^0-9]*'))) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "storage_write_slot",
+      "sql": "CREATE TABLE storage_write_slot (slot INTEGER PRIMARY KEY CHECK(slot=1), operation_id TEXT NOT NULL UNIQUE CHECK(length(operation_id)=36), request_hash TEXT NOT NULL CHECK(length(request_hash)=64 AND request_hash NOT GLOB '*[^0-9a-f]*'), phase TEXT NOT NULL CHECK(phase IN ('measuring','reserved','uncertain','reconciled')), d1_base INTEGER, r2_base INTEGER, d1_reserve INTEGER, r2_reserve INTEGER, created_at TEXT NOT NULL, CHECK((phase='measuring' AND d1_base IS NULL AND r2_base IS NULL AND d1_reserve IS NULL AND r2_reserve IS NULL) OR (phase IN ('reserved','uncertain','reconciled') AND d1_base IS NOT NULL AND r2_base IS NOT NULL AND d1_reserve IS NOT NULL AND r2_reserve IS NOT NULL AND d1_base>=0 AND r2_base>=0 AND d1_reserve>=0 AND r2_reserve>=0))) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "sync_changes",
+      "sql": "CREATE TABLE sync_changes (seq INTEGER PRIMARY KEY AUTOINCREMENT, entity_type TEXT NOT NULL CHECK(entity_type IN('assets','categories','products','acquisitions','lot_groups','units','unit_events','research_sources','preferences')), entity_id TEXT NOT NULL, entity_version INTEGER NOT NULL CHECK(entity_version>0), action TEXT NOT NULL CHECK(action IN('upsert','tombstone')), changed_at TEXT NOT NULL, UNIQUE(entity_type,entity_id,entity_version)) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "unit_events",
+      "sql": "CREATE TABLE unit_events (id TEXT PRIMARY KEY NOT NULL, unit_id TEXT NOT NULL REFERENCES units(id), event_type TEXT NOT NULL CHECK(event_type IN('acquired','transfer','return','measurement','finish','mark_donation','donate','mark_disposal','discard','edit','delete','restore')), occurred_at TEXT NOT NULL, previous_json TEXT CHECK(previous_json IS NULL OR json_valid(previous_json)), new_json TEXT CHECK(new_json IS NULL OR json_valid(new_json)), reason TEXT, version INTEGER NOT NULL DEFAULT 1 CHECK(version>0), created_at TEXT NOT NULL, deleted_at TEXT) STRICT"
+    },
+    {
+      "type": "table",
+      "name": "units",
+      "sql": "CREATE TABLE units (id TEXT PRIMARY KEY NOT NULL, lot_group_id TEXT NOT NULL REFERENCES lot_groups(id), state TEXT NOT NULL CHECK(state IN('stock','in_use','for_donation','for_disposal','finished','donated','discarded')), location TEXT, opened_at TEXT, sealed INTEGER CHECK(sealed IN(0,1)), remaining_basis_points INTEGER CHECK(remaining_basis_points BETWEEN 0 AND 10000), content_initial INTEGER CHECK(content_initial>=0), content_remaining INTEGER CHECK(content_remaining>=0), content_unit TEXT, notes TEXT, version INTEGER NOT NULL DEFAULT 1 CHECK(version>0), created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT, CHECK(content_remaining IS NULL OR content_initial IS NULL OR content_remaining<=content_initial), CHECK(opened_at IS NULL OR sealed IS NULL OR sealed=0)) STRICT"
+    },
+    {
+      "type": "index",
+      "name": "idx_acquisitions_product",
+      "sql": "CREATE INDEX idx_acquisitions_product ON acquisitions(product_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_events_unit_time",
+      "sql": "CREATE INDEX idx_events_unit_time ON unit_events(unit_id,occurred_at)"
+    },
+    {
+      "type": "index",
+      "name": "idx_lots_acquisition",
+      "sql": "CREATE INDEX idx_lots_acquisition ON lot_groups(acquisition_id)"
+    },
+    {
+      "type": "index",
+      "name": "idx_products_gtin",
+      "sql": "CREATE INDEX idx_products_gtin ON products(gtin) WHERE gtin IS NOT NULL"
+    },
+    {
+      "type": "index",
+      "name": "idx_products_name",
+      "sql": "CREATE INDEX idx_products_name ON products(canonical_name COLLATE NOCASE)"
+    },
+    {
+      "type": "index",
+      "name": "idx_units_lot_state",
+      "sql": "CREATE INDEX idx_units_lot_state ON units(lot_group_id,state)"
+    },
+    {
+      "type": "trigger",
+      "name": "budget_assets_insert",
+      "sql": "CREATE TRIGGER budget_assets_insert BEFORE INSERT ON assets WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)=1 AND NEW.bytes>COALESCE((SELECT r2_budget_bytes FROM inventory_control WHERE id=1),0)-(SELECT COALESCE(SUM(bytes),0) FROM assets) BEGIN SELECT RAISE(ABORT,'registered_asset_budget_exceeded'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "budget_assets_update",
+      "sql": "CREATE TRIGGER budget_assets_update BEFORE UPDATE OF bytes ON assets WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)=1 AND NEW.bytes>OLD.bytes AND NEW.bytes-OLD.bytes>COALESCE((SELECT r2_budget_bytes FROM inventory_control WHERE id=1),0)-(SELECT COALESCE(SUM(bytes),0) FROM assets) BEGIN SELECT RAISE(ABORT,'registered_asset_budget_exceeded'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_acquisitions_delete",
+      "sql": "CREATE TRIGGER guard_acquisitions_delete BEFORE DELETE ON acquisitions WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_acquisitions_insert",
+      "sql": "CREATE TRIGGER guard_acquisitions_insert BEFORE INSERT ON acquisitions WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_acquisitions_update",
+      "sql": "CREATE TRIGGER guard_acquisitions_update BEFORE UPDATE ON acquisitions WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_assets_delete",
+      "sql": "CREATE TRIGGER guard_assets_delete BEFORE DELETE ON assets WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_assets_insert",
+      "sql": "CREATE TRIGGER guard_assets_insert BEFORE INSERT ON assets WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_assets_update",
+      "sql": "CREATE TRIGGER guard_assets_update BEFORE UPDATE ON assets WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_categories_delete",
+      "sql": "CREATE TRIGGER guard_categories_delete BEFORE DELETE ON categories WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_categories_insert",
+      "sql": "CREATE TRIGGER guard_categories_insert BEFORE INSERT ON categories WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_categories_update",
+      "sql": "CREATE TRIGGER guard_categories_update BEFORE UPDATE ON categories WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_devices_delete",
+      "sql": "CREATE TRIGGER guard_devices_delete BEFORE DELETE ON devices WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_devices_insert",
+      "sql": "CREATE TRIGGER guard_devices_insert BEFORE INSERT ON devices WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_devices_update",
+      "sql": "CREATE TRIGGER guard_devices_update BEFORE UPDATE ON devices WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_lot_groups_delete",
+      "sql": "CREATE TRIGGER guard_lot_groups_delete BEFORE DELETE ON lot_groups WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_lot_groups_insert",
+      "sql": "CREATE TRIGGER guard_lot_groups_insert BEFORE INSERT ON lot_groups WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_lot_groups_update",
+      "sql": "CREATE TRIGGER guard_lot_groups_update BEFORE UPDATE ON lot_groups WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_mutation_receipts_delete",
+      "sql": "CREATE TRIGGER guard_mutation_receipts_delete BEFORE DELETE ON mutation_receipts WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_mutation_receipts_insert",
+      "sql": "CREATE TRIGGER guard_mutation_receipts_insert BEFORE INSERT ON mutation_receipts WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_mutation_receipts_update",
+      "sql": "CREATE TRIGGER guard_mutation_receipts_update BEFORE UPDATE ON mutation_receipts WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_products_delete",
+      "sql": "CREATE TRIGGER guard_products_delete BEFORE DELETE ON products WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_products_insert",
+      "sql": "CREATE TRIGGER guard_products_insert BEFORE INSERT ON products WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_products_update",
+      "sql": "CREATE TRIGGER guard_products_update BEFORE UPDATE ON products WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_sync_changes_delete",
+      "sql": "CREATE TRIGGER guard_sync_changes_delete BEFORE DELETE ON sync_changes WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_sync_changes_insert",
+      "sql": "CREATE TRIGGER guard_sync_changes_insert BEFORE INSERT ON sync_changes WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_sync_changes_update",
+      "sql": "CREATE TRIGGER guard_sync_changes_update BEFORE UPDATE ON sync_changes WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_unit_events_delete",
+      "sql": "CREATE TRIGGER guard_unit_events_delete BEFORE DELETE ON unit_events WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_unit_events_insert",
+      "sql": "CREATE TRIGGER guard_unit_events_insert BEFORE INSERT ON unit_events WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_unit_events_update",
+      "sql": "CREATE TRIGGER guard_unit_events_update BEFORE UPDATE ON unit_events WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_units_delete",
+      "sql": "CREATE TRIGGER guard_units_delete BEFORE DELETE ON units WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_units_insert",
+      "sql": "CREATE TRIGGER guard_units_insert BEFORE INSERT ON units WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "guard_units_update",
+      "sql": "CREATE TRIGGER guard_units_update BEFORE UPDATE ON units WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 BEGIN SELECT RAISE(ABORT,'inventory_writes_locked'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "intent_delete",
+      "sql": "CREATE TRIGGER intent_delete BEFORE DELETE ON inventory_write_intent BEGIN SELECT CASE WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 THEN RAISE(ABORT,'inventory_writes_locked') WHEN EXISTS(SELECT 1 FROM storage_write_slot WHERE operation_id=OLD.operation_id) THEN RAISE(ABORT,'intent_slot_still_active') END; END"
+    },
+    {
+      "type": "trigger",
+      "name": "intent_insert",
+      "sql": "CREATE TRIGGER intent_insert BEFORE INSERT ON inventory_write_intent BEGIN SELECT CASE WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 THEN RAISE(ABORT,'inventory_writes_locked') WHEN EXISTS(SELECT 1 FROM inventory_write_intent) THEN RAISE(ABORT,'intent_exists') WHEN NOT EXISTS(SELECT 1 FROM storage_write_slot WHERE operation_id=NEW.operation_id AND request_hash=NEW.request_hash AND phase='measuring' AND created_at=NEW.created_at) THEN RAISE(ABORT,'intent_slot_mismatch') WHEN NOT EXISTS(SELECT 1 FROM devices WHERE id=NEW.device_id AND deleted_at IS NULL) THEN RAISE(ABORT,'intent_device_missing') END; END"
+    },
+    {
+      "type": "trigger",
+      "name": "intent_update",
+      "sql": "CREATE TRIGGER intent_update BEFORE UPDATE ON inventory_write_intent BEGIN SELECT RAISE(ABORT,'intent_immutable'); END"
+    },
+    {
+      "type": "trigger",
+      "name": "reservation_slot_delete",
+      "sql": "CREATE TRIGGER reservation_slot_delete BEFORE DELETE ON storage_write_slot BEGIN SELECT CASE WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 THEN RAISE(ABORT,'inventory_writes_locked') WHEN OLD.phase NOT IN ('measuring','reconciled') THEN RAISE(ABORT,'storage_slot_reconciliation_required') END; END"
+    },
+    {
+      "type": "trigger",
+      "name": "reservation_slot_insert",
+      "sql": "CREATE TRIGGER reservation_slot_insert BEFORE INSERT ON storage_write_slot BEGIN SELECT CASE WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 THEN RAISE(ABORT,'inventory_writes_locked') WHEN EXISTS(SELECT 1 FROM storage_write_slot) THEN RAISE(ABORT,'storage_slot_busy') WHEN NEW.phase<>'measuring' THEN RAISE(ABORT,'storage_slot_invalid_phase') END; END"
+    },
+    {
+      "type": "trigger",
+      "name": "reservation_slot_update",
+      "sql": "CREATE TRIGGER reservation_slot_update BEFORE UPDATE ON storage_write_slot BEGIN SELECT CASE WHEN COALESCE((SELECT writes_enabled FROM inventory_control WHERE id=1),0)<>1 THEN RAISE(ABORT,'inventory_writes_locked') WHEN NEW.slot<>OLD.slot OR NEW.operation_id<>OLD.operation_id OR NEW.request_hash<>OLD.request_hash OR NEW.created_at<>OLD.created_at THEN RAISE(ABORT,'storage_slot_identity_immutable') WHEN NOT ((OLD.phase='measuring' AND NEW.phase='reserved') OR (OLD.phase='reserved' AND NEW.phase IN ('uncertain','reconciled')) OR (OLD.phase='uncertain' AND NEW.phase='reconciled')) THEN RAISE(ABORT,'storage_slot_invalid_transition') WHEN OLD.phase='measuring' AND NOT EXISTS(SELECT 1 FROM inventory_write_intent WHERE operation_id=OLD.operation_id AND request_hash=OLD.request_hash AND created_at=OLD.created_at) THEN RAISE(ABORT,'intent_required') WHEN OLD.phase='measuring' AND (NEW.d1_base IS NULL OR NEW.r2_base IS NULL OR NEW.d1_reserve IS NULL OR NEW.r2_reserve IS NULL OR NEW.d1_base<0 OR NEW.r2_base<0 OR NEW.d1_reserve<0 OR NEW.r2_reserve<0 OR NEW.d1_base>(SELECT d1_budget_bytes FROM inventory_control WHERE id=1)-NEW.d1_reserve OR NEW.r2_base>(SELECT r2_budget_bytes FROM inventory_control WHERE id=1)-NEW.r2_reserve OR NEW.r2_base<>(SELECT COALESCE(SUM(bytes),0) FROM assets)) THEN RAISE(ABORT,'storage_slot_budget_or_measurement_invalid') WHEN OLD.phase<>'measuring' AND (NEW.d1_base IS NOT OLD.d1_base OR NEW.r2_base IS NOT OLD.r2_base OR NEW.d1_reserve IS NOT OLD.d1_reserve OR NEW.r2_reserve IS NOT OLD.r2_reserve) THEN RAISE(ABORT,'storage_slot_budget_immutable') END; END"
+    }
+  ],
+  "cases": [
+    {
+      "op": {
+        "id": "12345678-1234-4234-8234-123456789abc",
+        "device": "fixture-phone",
+        "kind": "transfer",
+        "unit": "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+        "expectedVersion": 1
+      },
+      "hash": "4c86bb6f4e79ce9d12a0ba3edd161707f31ba1008e29f46f1ae61cef17d3a96e",
+      "intent": [
+        {
+          "sql": "INSERT INTO storage_write_slot(slot,operation_id,request_hash,phase,created_at) VALUES(1,?,?,'measuring',?)",
+          "params": [
+            "12345678-1234-4234-8234-123456789abc",
+            "4c86bb6f4e79ce9d12a0ba3edd161707f31ba1008e29f46f1ae61cef17d3a96e",
+            "2026-12-11T17:00:00.000Z"
+          ]
+        },
+        {
+          "sql": "INSERT INTO inventory_write_intent(operation_id,request_hash,device_id,kind,canonical_json,created_at) VALUES(?,?,?,?,?,?)",
+          "params": [
+            "12345678-1234-4234-8234-123456789abc",
+            "4c86bb6f4e79ce9d12a0ba3edd161707f31ba1008e29f46f1ae61cef17d3a96e",
+            "fixture-phone",
+            "transfer",
+            "{\"id\":\"12345678-1234-4234-8234-123456789abc\",\"device\":\"fixture-phone\",\"kind\":\"transfer\",\"unit\":\"[\\\"legacy-v1\\\",\\\"unit\\\",\\\"fixture-a\\\",1]\",\"expectedVersion\":1}",
+            "2026-12-11T17:00:00.000Z"
+          ]
+        }
+      ],
+      "plan": {
+        "statements": [
+          {
+            "sql": "INSERT INTO mutation_receipts(operation_id,device_id,request_hash,result_json,created_at) VALUES(?,(SELECT id FROM devices WHERE id=? AND deleted_at IS NULL AND EXISTS(SELECT 1 FROM storage_write_slot WHERE slot=1 AND operation_id=? AND request_hash=? AND phase='reserved' AND r2_reserve=0 AND d1_reserve>0) AND EXISTS(SELECT 1 FROM units WHERE id=? AND version=? AND state=? AND deleted_at IS NULL)),?,?,?)",
+            "params": [
+              "12345678-1234-4234-8234-123456789abc",
+              "fixture-phone",
+              "12345678-1234-4234-8234-123456789abc",
+              "4c86bb6f4e79ce9d12a0ba3edd161707f31ba1008e29f46f1ae61cef17d3a96e",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+              1,
+              "stock",
+              "4c86bb6f4e79ce9d12a0ba3edd161707f31ba1008e29f46f1ae61cef17d3a96e",
+              "{\"operationId\":\"12345678-1234-4234-8234-123456789abc\",\"kind\":\"transfer\",\"unitId\":\"[\\\"legacy-v1\\\",\\\"unit\\\",\\\"fixture-a\\\",1]\",\"version\":2,\"state\":\"in_use\"}",
+              "2026-12-11T17:00:00.000Z"
+            ]
+          },
+          {
+            "sql": "UPDATE units SET state=CASE WHEN version=? AND state=? AND deleted_at IS NULL THEN ? ELSE NULL END,version=version+1,updated_at=? WHERE id=?",
+            "params": [
+              1,
+              "stock",
+              "in_use",
+              "2026-12-11T17:00:00.000Z",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]"
+            ]
+          },
+          {
+            "sql": "INSERT INTO unit_events(id,unit_id,event_type,occurred_at,previous_json,new_json,created_at) VALUES(?,?,?,?,?,?,?)",
+            "params": [
+              "e_12345678-1234-4234-8234-123456789abc",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+              "transfer",
+              "2026-12-11T17:00:00.000Z",
+              "{\"state\":\"stock\",\"version\":1}",
+              "{\"state\":\"in_use\",\"version\":2}",
+              "2026-12-11T17:00:00.000Z"
+            ]
+          },
+          {
+            "sql": "INSERT INTO sync_changes(entity_type,entity_id,entity_version,action,changed_at) VALUES(?,?,?,'upsert',?)",
+            "params": [
+              "units",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+              2,
+              "2026-12-11T17:00:00.000Z"
+            ]
+          },
+          {
+            "sql": "INSERT INTO sync_changes(entity_type,entity_id,entity_version,action,changed_at) VALUES(?,?,?,'upsert',?)",
+            "params": [
+              "unit_events",
+              "e_12345678-1234-4234-8234-123456789abc",
+              1,
+              "2026-12-11T17:00:00.000Z"
+            ]
+          }
+        ],
+        "result": {
+          "operationId": "12345678-1234-4234-8234-123456789abc",
+          "kind": "transfer",
+          "unitId": "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+          "version": 2,
+          "state": "in_use"
+        }
+      }
+    },
+    {
+      "op": {
+        "id": "22345678-1234-4234-8234-123456789abc",
+        "device": "fixture-tablet",
+        "kind": "transfer",
+        "unit": "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+        "expectedVersion": 1
+      },
+      "hash": "cc19175c290425badb59bdf53a80446237a41bb8d0a67da83430c1f831bc9c19",
+      "intent": [
+        {
+          "sql": "INSERT INTO storage_write_slot(slot,operation_id,request_hash,phase,created_at) VALUES(1,?,?,'measuring',?)",
+          "params": [
+            "22345678-1234-4234-8234-123456789abc",
+            "cc19175c290425badb59bdf53a80446237a41bb8d0a67da83430c1f831bc9c19",
+            "2026-12-11T17:00:00.000Z"
+          ]
+        },
+        {
+          "sql": "INSERT INTO inventory_write_intent(operation_id,request_hash,device_id,kind,canonical_json,created_at) VALUES(?,?,?,?,?,?)",
+          "params": [
+            "22345678-1234-4234-8234-123456789abc",
+            "cc19175c290425badb59bdf53a80446237a41bb8d0a67da83430c1f831bc9c19",
+            "fixture-tablet",
+            "transfer",
+            "{\"id\":\"22345678-1234-4234-8234-123456789abc\",\"device\":\"fixture-tablet\",\"kind\":\"transfer\",\"unit\":\"[\\\"legacy-v1\\\",\\\"unit\\\",\\\"fixture-a\\\",1]\",\"expectedVersion\":1}",
+            "2026-12-11T17:00:00.000Z"
+          ]
+        }
+      ],
+      "plan": {
+        "statements": [
+          {
+            "sql": "INSERT INTO mutation_receipts(operation_id,device_id,request_hash,result_json,created_at) VALUES(?,(SELECT id FROM devices WHERE id=? AND deleted_at IS NULL AND EXISTS(SELECT 1 FROM storage_write_slot WHERE slot=1 AND operation_id=? AND request_hash=? AND phase='reserved' AND r2_reserve=0 AND d1_reserve>0) AND EXISTS(SELECT 1 FROM units WHERE id=? AND version=? AND state=? AND deleted_at IS NULL)),?,?,?)",
+            "params": [
+              "22345678-1234-4234-8234-123456789abc",
+              "fixture-tablet",
+              "22345678-1234-4234-8234-123456789abc",
+              "cc19175c290425badb59bdf53a80446237a41bb8d0a67da83430c1f831bc9c19",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+              1,
+              "stock",
+              "cc19175c290425badb59bdf53a80446237a41bb8d0a67da83430c1f831bc9c19",
+              "{\"operationId\":\"22345678-1234-4234-8234-123456789abc\",\"kind\":\"transfer\",\"unitId\":\"[\\\"legacy-v1\\\",\\\"unit\\\",\\\"fixture-a\\\",1]\",\"version\":2,\"state\":\"in_use\"}",
+              "2026-12-11T17:00:00.000Z"
+            ]
+          },
+          {
+            "sql": "UPDATE units SET state=CASE WHEN version=? AND state=? AND deleted_at IS NULL THEN ? ELSE NULL END,version=version+1,updated_at=? WHERE id=?",
+            "params": [
+              1,
+              "stock",
+              "in_use",
+              "2026-12-11T17:00:00.000Z",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]"
+            ]
+          },
+          {
+            "sql": "INSERT INTO unit_events(id,unit_id,event_type,occurred_at,previous_json,new_json,created_at) VALUES(?,?,?,?,?,?,?)",
+            "params": [
+              "e_22345678-1234-4234-8234-123456789abc",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+              "transfer",
+              "2026-12-11T17:00:00.000Z",
+              "{\"state\":\"stock\",\"version\":1}",
+              "{\"state\":\"in_use\",\"version\":2}",
+              "2026-12-11T17:00:00.000Z"
+            ]
+          },
+          {
+            "sql": "INSERT INTO sync_changes(entity_type,entity_id,entity_version,action,changed_at) VALUES(?,?,?,'upsert',?)",
+            "params": [
+              "units",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+              2,
+              "2026-12-11T17:00:00.000Z"
+            ]
+          },
+          {
+            "sql": "INSERT INTO sync_changes(entity_type,entity_id,entity_version,action,changed_at) VALUES(?,?,?,'upsert',?)",
+            "params": [
+              "unit_events",
+              "e_22345678-1234-4234-8234-123456789abc",
+              1,
+              "2026-12-11T17:00:00.000Z"
+            ]
+          }
+        ],
+        "result": {
+          "operationId": "22345678-1234-4234-8234-123456789abc",
+          "kind": "transfer",
+          "unitId": "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+          "version": 2,
+          "state": "in_use"
+        }
+      }
+    },
+    {
+      "op": {
+        "id": "32345678-1234-4234-8234-123456789abc",
+        "device": "fixture-tablet",
+        "kind": "return",
+        "unit": "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+        "expectedVersion": 2
+      },
+      "hash": "a851a1a20a6bc5e045ba95b77d165acb4fa87572f846e7cc67c848eabb849c5b",
+      "intent": [
+        {
+          "sql": "INSERT INTO storage_write_slot(slot,operation_id,request_hash,phase,created_at) VALUES(1,?,?,'measuring',?)",
+          "params": [
+            "32345678-1234-4234-8234-123456789abc",
+            "a851a1a20a6bc5e045ba95b77d165acb4fa87572f846e7cc67c848eabb849c5b",
+            "2026-12-11T17:00:00.000Z"
+          ]
+        },
+        {
+          "sql": "INSERT INTO inventory_write_intent(operation_id,request_hash,device_id,kind,canonical_json,created_at) VALUES(?,?,?,?,?,?)",
+          "params": [
+            "32345678-1234-4234-8234-123456789abc",
+            "a851a1a20a6bc5e045ba95b77d165acb4fa87572f846e7cc67c848eabb849c5b",
+            "fixture-tablet",
+            "return",
+            "{\"id\":\"32345678-1234-4234-8234-123456789abc\",\"device\":\"fixture-tablet\",\"kind\":\"return\",\"unit\":\"[\\\"legacy-v1\\\",\\\"unit\\\",\\\"fixture-a\\\",1]\",\"expectedVersion\":2}",
+            "2026-12-11T17:00:00.000Z"
+          ]
+        }
+      ],
+      "plan": {
+        "statements": [
+          {
+            "sql": "INSERT INTO mutation_receipts(operation_id,device_id,request_hash,result_json,created_at) VALUES(?,(SELECT id FROM devices WHERE id=? AND deleted_at IS NULL AND EXISTS(SELECT 1 FROM storage_write_slot WHERE slot=1 AND operation_id=? AND request_hash=? AND phase='reserved' AND r2_reserve=0 AND d1_reserve>0) AND EXISTS(SELECT 1 FROM units WHERE id=? AND version=? AND state=? AND deleted_at IS NULL)),?,?,?)",
+            "params": [
+              "32345678-1234-4234-8234-123456789abc",
+              "fixture-tablet",
+              "32345678-1234-4234-8234-123456789abc",
+              "a851a1a20a6bc5e045ba95b77d165acb4fa87572f846e7cc67c848eabb849c5b",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+              2,
+              "in_use",
+              "a851a1a20a6bc5e045ba95b77d165acb4fa87572f846e7cc67c848eabb849c5b",
+              "{\"operationId\":\"32345678-1234-4234-8234-123456789abc\",\"kind\":\"return\",\"unitId\":\"[\\\"legacy-v1\\\",\\\"unit\\\",\\\"fixture-a\\\",1]\",\"version\":3,\"state\":\"stock\"}",
+              "2026-12-11T17:00:00.000Z"
+            ]
+          },
+          {
+            "sql": "UPDATE units SET state=CASE WHEN version=? AND state=? AND deleted_at IS NULL THEN ? ELSE NULL END,version=version+1,updated_at=? WHERE id=?",
+            "params": [
+              2,
+              "in_use",
+              "stock",
+              "2026-12-11T17:00:00.000Z",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]"
+            ]
+          },
+          {
+            "sql": "INSERT INTO unit_events(id,unit_id,event_type,occurred_at,previous_json,new_json,created_at) VALUES(?,?,?,?,?,?,?)",
+            "params": [
+              "e_32345678-1234-4234-8234-123456789abc",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+              "return",
+              "2026-12-11T17:00:00.000Z",
+              "{\"state\":\"in_use\",\"version\":2}",
+              "{\"state\":\"stock\",\"version\":3}",
+              "2026-12-11T17:00:00.000Z"
+            ]
+          },
+          {
+            "sql": "INSERT INTO sync_changes(entity_type,entity_id,entity_version,action,changed_at) VALUES(?,?,?,'upsert',?)",
+            "params": [
+              "units",
+              "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+              3,
+              "2026-12-11T17:00:00.000Z"
+            ]
+          },
+          {
+            "sql": "INSERT INTO sync_changes(entity_type,entity_id,entity_version,action,changed_at) VALUES(?,?,?,'upsert',?)",
+            "params": [
+              "unit_events",
+              "e_32345678-1234-4234-8234-123456789abc",
+              1,
+              "2026-12-11T17:00:00.000Z"
+            ]
+          }
+        ],
+        "result": {
+          "operationId": "32345678-1234-4234-8234-123456789abc",
+          "kind": "return",
+          "unitId": "[\"legacy-v1\",\"unit\",\"fixture-a\",1]",
+          "version": 3,
+          "state": "stock"
+        }
+      }
+    }
+  ]
+}
