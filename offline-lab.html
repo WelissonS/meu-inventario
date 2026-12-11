@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Meu Inventário — Laboratório offline</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#111;color:#eee}*{box-sizing:border-box}main{max-width:680px;margin:auto;padding:20px}h1{font-size:1.45rem}h2{font-size:1.12rem;color:#70d9a0}p{line-height:1.5;color:#ccc}.brand{color:#70d9a0;font-weight:700}section{background:#1c1c1c;border:1px solid #414141;border-radius:12px;padding:16px;margin:16px 0}button{font:inherit;min-height:46px;padding:10px 12px;margin:5px 0;width:100%;border:1px solid #666;border-radius:8px;background:#292929;color:#fff;text-align:left}button:focus-visible{outline:3px solid #70d9a0}button:disabled{opacity:.45}button.primary{background:#175b3b}li{overflow-wrap:anywhere;margin-bottom:12px}small{color:#ccc}#message{white-space:pre-wrap;overflow-wrap:anywhere}output{font-weight:700}
+</style>
+<script type="module" src="./offline-lab.mjs"></script>
+</head>
+<body><main>
+<p class="brand">◈ Meu Inventário · desenvolvimento</p>
+<h1>Laboratório de fila offline</h1>
+<p>Somente dois itens fictícios. Nenhum dado do inventário, nenhuma API e nenhuma sincronização real. Os testes ficam em um banco local separado.</p>
+<section><h2>Armazenamento de teste</h2><p id="message" role="status" aria-live="polite">Verificando armazenamento...</p>
+<button id="init" disabled>Inicializar fila fictícia (somente se ausente)</button>
+<button id="refresh" disabled>Ler fila persistida</button>
+<p>Revisão: <output id="rev">—</output> · Operações: <output id="count">—</output></p></section>
+<section><h2>Movimentações fictícias</h2>
+<button class="primary" id="transfer" disabled>Produto A: Estoque → Em uso</button>
+<button class="primary" id="return" disabled>Produto B: Em uso → Estoque</button>
+<p>As operações abaixo são intenções de teste, não alterações reais de estoque.</p><ul id="entries"></ul></section>
+<section><h2>Verificações locais</h2>
+<button id="reopen" disabled>Fechar e reabrir conexão com IndexedDB</button>
+<button id="race" disabled>Testar duas conexões concorrentes</button>
+<p>Para testar persistência após reinício do navegador, anote a revisão e o estado, feche-o e abra a mesma página novamente. A inicialização não é automática.</p></section>
+<noscript>Este teste requer JavaScript.</noscript>
+</main></body></html>
