@@ -19,9 +19,9 @@ export function classifySend(b,http){
 }
 export function classifyStatus(b,http){
  const keys=["ok","testOnly","productionConnected","r2Connected","automaticRetry","status","evidence","target"];
- if(http!==200||!exact(b,keys)||b.ok!==true||b.testOnly!==true||b.productionConnected!==false||b.r2Connected!==false||b.automaticRetry!==false||b.status!=="receipt_reconciled")return status("held");
+ if(http!==200||!exact(b,keys)||b.ok!==true||b.testOnly!==true||b.productionConnected!==false||b.r2Connected!==false||b.automaticRetry!==false||b.status!=="receipt_reconciled")return status(http===401||http===403?"confirmation_auth_required":http===503?"confirmation_server_held":"confirmation_response_invalid");
  const e=b.evidence,t=b.target;
- if(!exact(e,["operationId","device","requestHash","result"])||e.operationId!==OP.id||e.device!==OP.device||e.requestHash!==HASH||!same(e.result,RESULT)||!same(t,{id:OP.unit,state:"in_use",version:4,deleted_at:null}))return status("held");
+ if(!exact(e,["operationId","device","requestHash","result"])||e.operationId!==OP.id||e.device!==OP.device||e.requestHash!==HASH||!same(e.result,RESULT)||!same(t,{id:OP.unit,state:"in_use",version:4,deleted_at:null}))return status("confirmation_evidence_invalid");
  return status("verified",{evidence:e,target:t});
 }
 export async function prepareFixedSend(store){
@@ -39,7 +39,15 @@ export async function applyVerifiedStatus(store,snapshot,body,http){
   await store.reconcileSnapshot(snapshot,v.evidence);
   // A distinct manual read is required before completing the local entry.
   return status("accepted_waiting_pull");
- }catch{return status("local_commit_unconfirmed")}
+ }catch(e){return localFailure(e)}
+}
+function localFailure(e){
+ return status(["queue_revision_conflict","receipt_snapshot_changed","not_accepted","not_uncertain"].includes(e?.message)?"confirmation_local_changed":"confirmation_local_failed");
+}
+export function classifyTransportFailure(e){
+ if(e?.name==="AbortError")return status("confirmation_timeout");
+ if(["invalid_response","response_too_large","invalid_json"].includes(e?.message))return status("confirmation_response_invalid");
+ return status("confirmation_connection_failed");
 }
 async function request(path,body){
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),15000);
@@ -48,7 +56,8 @@ async function request(path,body){
   if(r.redirected||r.url!==new URL(path,location.origin).href||!(r.headers.get("content-type")||"").toLowerCase().startsWith("application/json")||!(r.headers.get("cache-control")||"").toLowerCase().split(",").some(x=>x.trim()==="no-store")||!r.body)throw Error("invalid_response");
   const rd=r.body.getReader(),dec=new TextDecoder("utf-8",{fatal:true});let s="",n=0;
   try{for(;;){const {value,done}=await rd.read();if(done)break;n+=value.byteLength;if(n>8192)throw Error("response_too_large");s+=dec.decode(value,{stream:true})}s+=dec.decode()}finally{try{await rd.cancel()}catch{}rd.releaseLock()}
-  return {body:JSON.parse(s),http:r.status};
+  let parsed;try{parsed=JSON.parse(s)}catch{throw Error("invalid_json")}
+  return {body:parsed,http:r.status};
  }finally{clearTimeout(timer)}
 }
 const permitted=()=>TRANSPORT_RELEASED&&Date.now()<END&&globalThis.isSecureContext&&location.protocol==="https:"&&document.visibilityState==="visible";
@@ -60,23 +69,29 @@ export async function sendFixed(store){
   const v=await request("/v1/test/movement",r.request);return classifySend(v.body,v.http);
  }catch{return status("uncertain")}
 }
+// One manual read, no retry or write. Guard both receipt and final pull against stale local state.
+export async function checkFixedEvidence(store,read){
+ let q,e,snapshot;
+ try{
+  q=await store.load();e=q.entries[0];
+  if(q.entries.length!==1||!fixedEntry(e)||!["uncertain","accepted"].includes(e.status))return status("confirmation_local_changed");
+  snapshot=e.status==="uncertain"?await store.receiptSnapshot(OP.id):await store.pullSnapshot(OP.id);
+  if(snapshot.revision!==q.revision||snapshot.id!==OP.id||snapshot.hash!==HASH||!same(snapshot.operation,OP))return status("confirmation_local_changed");
+ }catch(err){return localFailure(err)}
+ let v;try{v=await read()}catch(err){return classifyTransportFailure(err)}
+ if(e.status==="uncertain")return applyVerifiedStatus(store,snapshot,v.body,v.http);
+ const d=classifyStatus(v.body,v.http);
+ if(d.state!=="verified")return d;
+ try{await store.confirmPullSnapshot(snapshot,d.target);return status("completed")}catch(err){return localFailure(err)}
+}
 export async function checkFixed(store){
  if(!permitted())return status("transport_not_released");
- try{
-  const q=await store.load(),e=q.entries[0];
-  if(q.entries.length!==1||!fixedEntry(e)||!["uncertain","accepted"].includes(e.status))return status("held");
-  const snapshot=e.status==="uncertain"?await store.receiptSnapshot(OP.id):null;
-  const v=await request("/v1/test/movement-status");
-  if(e.status==="uncertain")return await applyVerifiedStatus(store,snapshot,v.body,v.http);
-  const d=classifyStatus(v.body,v.http);
-  if(d.state!=="verified")return d;
-  await store.confirmPull(OP.id,d.target);return status("completed");
- }catch{return status("held")}
+ return checkFixedEvidence(store,()=>request("/v1/test/movement-status"));
 }
 export {OP,HASH,TARGET,TRANSPORT_RELEASED};
 if(typeof document!=="undefined"){
  const $=id=>document.getElementById(id);let busy=false,q=null,missing=false;
- const labels={transport_not_released:"Envio bloqueado nesta versão.",uncertain:"Resultado incerto. Não reenvie; consulte o comprovante.",awaiting_reconciliation:"Resposta recebida. Aguarde a conferência da reserva e consulte o comprovante.",accepted_waiting_pull:"Comprovante validado. Consulte novamente para confirmar o estado atual.",completed:"Operação concluída.",held:"Operação preservada; confirmação indisponível.",local_commit_unconfirmed:"Não foi possível confirmar o armazenamento local."};
+ const labels={confirmation_auth_required:"Sessão de acesso recusada. Preserve a fila e autentique-se novamente.",confirmation_server_held:"A nuvem ainda não confirmou o estado. Não reenvie.",confirmation_response_invalid:"Resposta incompatível. A fila foi preservada.",confirmation_evidence_invalid:"Comprovante ou estado incompatível. Não reenvie.",confirmation_local_changed:"A fila mudou durante a consulta. Recarregue a fila local.",confirmation_local_failed:"Falha de armazenamento local. Preserve os dados.",confirmation_timeout:"Tempo de consulta excedido. Nenhum reenvio realizado.",confirmation_connection_failed:"Não foi possível concluir a conexão. Nenhum reenvio realizado.",transport_not_released:"Envio bloqueado nesta versão.",uncertain:"Resultado incerto. Não reenvie; consulte o comprovante.",awaiting_reconciliation:"Resposta recebida. Aguarde a conferência da reserva e consulte o comprovante.",accepted_waiting_pull:"Comprovante validado. Consulte novamente para confirmar o estado atual.",completed:"Operação concluída.",held:"Operação preservada; confirmação indisponível.",local_commit_unconfirmed:"Não foi possível confirmar o armazenamento local."};
  function render(){
   const e=q?.entries[0],valid=q?.entries.length===1&&fixedEntry(e);
   $("state").textContent=missing?"Fila não inicializada":!q?"Armazenamento indisponível":q.entries.length===0?"Fila vazia":valid?({queued:"Na fila",uncertain:"Resultado incerto",accepted:"Comprovante aceito",done:"Concluída",conflict:"Conflito"}[e.status]??"Indisponível"):"Fila incompatível";
