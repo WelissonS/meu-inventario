@@ -57,8 +57,10 @@ export async function openMovementStore(device,{initialize=false}={}){
   }
   await loadRecord();
  }catch(e){db.close();throw e}
- async function apply(fn,args,send=false){
-  const {raw,record}=await loadRecord(),out=await fn(record.queue,...args),candidate=send?out.queue:out,q=await validateQueue(candidate);
+ async function apply(fn,args,send=false,guard=null){
+  const {raw,record}=await loadRecord();
+  if(guard&&(record.generation!==guard.generation||record.queue.revision!==guard.revision||!record.queue.entries.some(e=>e.operation.id===guard.id&&e.hash===guard.hash&&e.status==='uncertain')))fail('receipt_snapshot_changed');
+  const out=await fn(record.queue,...args),candidate=send?out.queue:out,q=await validateQueue(candidate);
   if(q.device!==device||q.revision!==record.queue.revision+1)fail('invalid_transition_revision');
   const replacement={...record,queue:q};
   await compareWrite(db,device,raw,replacement);
@@ -67,6 +69,13 @@ export async function openMovementStore(device,{initialize=false}={}){
  }
  return Object.freeze({
   load:async()=>(await loadRecord()).record.queue,
+  receiptSnapshot:async id=>{
+   const {record}=await loadRecord(),e=record.queue.entries.find(x=>x.operation.id===id);
+   if(!e||e.status!=='uncertain')fail('not_uncertain');
+   return {generation:record.generation,revision:record.queue.revision,id,hash:e.hash,operation:e.operation};
+  },
+  reconcileSnapshot:(guard,evidence)=>apply(reconcileReceipt,[guard.id,evidence],false,guard),
+  conflictSnapshot:(guard,evidence)=>apply(resolveAuthoritativeAbsence,[guard.id,evidence,false],false,guard),
   enqueue:args=>apply(enqueueMovement,[args]),
   prepareManualSend:id=>apply(prepareManualSend,[id],true),
   reconcile:(id,evidence)=>apply(reconcileReceipt,[id,evidence]),
