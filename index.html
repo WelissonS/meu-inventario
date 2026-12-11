@@ -2231,9 +2231,20 @@ Object.assign(paths,{
   palette:'<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
   lupa06:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'
 });
+// Consulta da nuvem (prévia de desenvolvimento; somente leitura).
+// Navegação de primeiro nível para o Cloudflare Access. Não guarda tokens,
+// não acessa o armazenamento local e não executa chamadas automáticas.
+const CLOUD_READ_ORIGIN07='https://meu-inventario-api.welissonsantos-wsgj.workers.dev';
+function cloudReadSettings07(){
+  return '<div class="card05"><h3>Inventário na nuvem</h3><p>Consulte uma cópia remota em uma nova aba protegida pelo login da Cloudflare. Seus produtos neste aparelho não serão substituídos.</p>'+
+    '<p><a class="btn05" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none" href="'+CLOUD_READ_ORIGIN07+'/consulta" target="_blank" rel="noopener noreferrer">'+ico('box')+' Consultar inventário na nuvem</a></p>'+
+    '<p><a class="btn05" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none" href="'+CLOUD_READ_ORIGIN07+'/sincronizacao" target="_blank" rel="noopener noreferrer">'+ico('refresh')+' Diagnóstico da conexão</a></p>'+
+    '<p class="note05">Prévia em desenvolvimento: a consulta depende da publicação autorizada da API. Sem internet, continue utilizando normalmente os dados deste aparelho. A sincronização de alterações ainda não está liberada.</p></div>';
+}
 let set06=null;
 const SETP06=[
  ['backup','archive','#38bdf8','Backup e dados',''],
+ ['nuvem','refresh','#5085ee','Inventário na nuvem','Consulta protegida, sem alterar os dados deste aparelho.'],
  ['aparencia','palette','#a77af2','Aparência','Logo, tema e como as telas aparecem.'],
  ['alertas','bell','#f0954a','Alertas e categorias','Avisos de pouco conteúdo e organização das categorias.'],
  ['pesquisa','lupa06','#5085ee','Pesquisa de produtos',''],
@@ -2241,6 +2252,7 @@ const SETP06=[
 function openSet06(k){set06=k;render();scrollTo(0,0)}
 function closeSet06(){set06=null;render();scrollTo(0,0)}
 function setSum06(k){
+  if(k==='nuvem')return 'Consulta somente leitura · sem sincronização automática';
   if(k==='backup'){let lb=lastBk06();return (lb?`Último backup ${when06(lb.at)}`:'Nenhum backup feito ainda')+(dir06?(opt06('autoBackup',true)?' · automático ligado':' · automático desligado'):' · sem pasta escolhida')}
   if(k==='aparencia'){let L=opt06('prodLayout','F'),lay=opt06('logoLayout','lupa');return `${db.settings?.theme==='light'?'Claro':'Escuro'} · Produtos ${L==='lista'?'em lista':L==='F'?'foto em destaque':'em cards '+L} · ${LOGOLAY06[lay]||'Caixa com lupa'}`}
   if(k==='alertas')return `Pouco conteúdo abaixo de ${db.settings?.lowThreshold??20}% · ${families.length} categorias`;
@@ -2248,6 +2260,7 @@ function setSum06(k){
   return `Versão ${VER06} · notas e ajuda`;
 }
 function settings06(S){
+  S={...S,nuvem:cloudReadSettings07()};
   if(set06&&S[set06]){
     const p=SETP06.find(x=>x[0]===set06);
     $('#main').innerHTML=`<div class="subbar06"><button class="subback06" onclick="closeSet06()" aria-label="Voltar para Ajustes">${ico('arrowLeft')}</button><h2>${E(p[3])}</h2></div>`+(p[4]?`<p class="note05 subd06">${E(p[4])}</p>`:'')+S[set06];
