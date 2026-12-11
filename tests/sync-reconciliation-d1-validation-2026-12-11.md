@@ -1,0 +1,8 @@
+# Reconciliation D1 validation — 2026-12-11
+
+Reconciler blob 030c7174251e0dd976e9b041d55b924faff787d6.
+At 23:15:41.670Z, nine preflight checks passed: database identity, closed test endpoint, unchanged production, test version, exact 57 schema definitions, size, reconciled state, receipt timestamp and observed quota margin.
+Two administrative D1 transaction probes recreated the exact synthetic reservation only within the transaction. The six generated reconciliation statements ran after setup; a final intentional integer-overflow marker caused rollback. Reserved phase: 13 statements including marker. Uncertain phase: 14 statements including marker. Both reached the intended marker and independently verified unchanged final state.
+Final state: writes_enabled=0, schema 5, 3 receipts, 3 events, 6 sync changes, 0 slots, 0 intents, 0 assets, in_use v4, 184320 bytes. No persistent mutations. Account reported 32590 reads, 602 writes, 5611520 bytes before probes; these are observations, not continuous billing guarantees.
+Earlier 18 simulated checks used actual SHA-256; live read-only evidence confirmed already_reconciled.
+Limitations: these are administrative rollback probes, not a live automatic Worker reconciliation commit. The pending evidence passed the JS validator with a constructed fixture; the SQL conditions independently checked actual D1 rows within each transaction. Release remains disabled. No production, R2 or new paid resources. Next: parameterize bounded synthetic operation and reconciliation for another authenticated test, without reusing the completed operation or publishing production.
