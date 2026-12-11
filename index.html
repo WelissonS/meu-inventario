@@ -826,7 +826,7 @@ function point03(el,date,p){el.closest('.chartbox').querySelector('.pointRead03'
 function chart(a){let s=statsConsumption(a),p=s.points;if(!p.length)return '<p class="muted">Nenhuma medição numérica. Atualize o restante para começar.</p>';let times=p.map(x=>new Date(x.date).getTime()),span=Math.max(1,times.at(-1)-times[0]);let pts=p.map((x,i)=>[37+(times[i]-times[0])/span*275,20+(100-x.percent)*1.5]);return `<div class="chartbox"><div class="pointRead03 muted">Toque em um ponto para conferir a medição.</div><svg viewBox="0 0 335 195" aria-label="Gráfico de conteúdo restante">${[0,25,50,75,100].map(v=>`<path d="M37 ${20+(100-v)*1.5}H312" stroke="#8885" stroke-dasharray="3 5"/><text x="30" y="${24+(100-v)*1.5}" text-anchor="end" font-size="10" fill="currentColor">${v}%</text>`).join('')}<polyline points="${pts.map(x=>x.join(',')).join(' ')}" stroke="#7fa5f3" stroke-width="2.5" fill="none"/>${pts.map(([x,y],i)=>`<g tabindex="0" role="button" aria-label="${brDate(p[i].date)} ${p[i].percent}%" onclick="point03(this,${enc(p[i].date)},${p[i].percent})" onkeydown="if(event.key==='Enter'||event.key===' ')point03(this,${enc(p[i].date)},${p[i].percent})"><circle cx="${x}" cy="${y}" r="12" fill="transparent"/><circle cx="${x}" cy="${y}" r="4" fill="#7fa5f3"/></g>`).join('')}<text x="37" y="188" font-size="10" fill="currentColor">${brDate(p[0].date).slice(0,5)}</text><text x="312" y="188" text-anchor="end" font-size="10" fill="currentColor">${brDate(p.at(-1).date).slice(0,5)}</text></svg></div>${nums([['Período medido',s.days+' d'],['Consumo médio',s.average],['Previsão',s.eta===null?'—':s.eta+' d']])}<h3>Histórico de atualizações</h3><div class="tablewrap"><table><thead><tr><th>Data</th><th>Restante</th><th>Variação</th></tr></thead><tbody>${p.map((x,i)=>`<tr><td>${brDate(x.date)}</td><td>${x.percent.toFixed(1).replace('.0','')}%</td><td>${i?(p[i-1].percent-x.percent).toFixed(1).replace('.0','')+' p.p.':'Inicial'}</td></tr>`).join('')}</tbody></table></div>${!s.rate?'<small>Histórico insuficiente para estimar consumo.</small>':''}`}
 function consumptionPage(){$('#main').innerHTML=pageTitle03('Acompanhamento de consumo','Medições reais. Previsões aparecem após registros suficientes.')+`<div class="tablewrap"><table><thead><tr><th>Produto</th><th>Restante</th><th>Período</th><th>Consumo médio</th><th>Previsão</th></tr></thead><tbody>${counts().filter(a=>a.status==='Em uso').sort(sort).map(a=>{let s=statsConsumption(a);return `<tr><td><button class="tableproduct03" onclick="consumptionDetail(${enc(a.productId)})">${thumb(a)}<span>${E(cleanTitle(a))}</span></button></td><td>${E(amountText(a))}</td><td>${s.points.length?s.days+' d':'—'}</td><td>${E(s.average)}</td><td>${s.eta===null?'—':s.eta+' d'}</td></tr>`}).join('')}</tbody></table></div>`}
 function consumptionDetail(id){let all=product({productId:id});open(`${backBtn(`detail(${enc(id)})`)}<h2>Acompanhamento de consumo</h2>${head(all[0])}${all.map(a=>`<div class="card"><strong>${fmt(a)} · ${E(stockState(a))}</strong><p>${E(amountText(a))}</p>${meter(a)}${chart(a)}${active(a)?`<button class="primary full" onclick="remaining03(${enc(a.id)})">Atualizar quantidade restante</button>`:''}</div>`).join('')}`)}
-function go(v,f='',fam=''){view=v==='Produtos'&&['Estoque','Em uso','Favoritos'].includes(f)?f:v;filter=view==='Produtos'?f:'';family=fam;query='';dedicatedQuery='';render();scrollTo(0,0)}
+function go(v,f='',fam=''){cloudClear07();view=v==='Produtos'&&['Estoque','Em uso','Favoritos'].includes(f)?f:v;filter=view==='Produtos'?f:'';family=fam;query='';dedicatedQuery='';render();scrollTo(0,0)}
 
 // v0.4 — interface and inventory operations
 let externalPick04=null, externalResults04=[], externalRun04=0, consumptionOrigin04='list', remOrigin04='detail';
@@ -2235,22 +2235,59 @@ Object.assign(paths,{
 // Navegação de primeiro nível para o Cloudflare Access. Não guarda tokens,
 // não acessa o armazenamento local e não executa chamadas automáticas.
 const CLOUD_READ_ORIGIN07='https://meu-inventario-api.welissonsantos-wsgj.workers.dev';
+let cloudRead07=null,cloudReadRequest07=0,cloudReadStatus07='',cloudReadFilter07='',cloudReadState07='';
+function cloudValidate07(v){
+ const fail=()=>{throw Error('Resposta de consulta inválida')},str=(x,n=1024)=>typeof x==='string'&&x.length<=n,nullable=(x,n)=>x===null||str(x,n);
+ const states={stock:'Estoque',in_use:'Em uso',for_donation:'Para doação',for_disposal:'Para descarte',finished:'Finalizado',donated:'Doado',discarded:'Descartado'};
+ if(!v||v.ok!==true||v.status!=='read_view_ready'||v.readOnly!==true||v.localInventoryChanged!==false||v.inventoryWritesEnabled!==false||v.fullSyncEnabled!==false||!Number.isSafeInteger(v.cursor)||v.cursor<0||!Array.isArray(v.units)||v.units.length>2000||!v.summary||!str(v.comparisonCode,16)||!/^[0-9A-F]{16}$/.test(v.comparisonCode))fail();
+ const seen=new Set(),units=[],counts=Object.fromEntries(Object.keys(states).map(k=>[k,0]));
+ for(const u of v.units){
+  if(!u||!str(u.id)||!u.id||seen.has(u.id)||!str(u.productId)||!u.productId||!str(u.lotGroupId)||!u.lotGroupId||!str(u.name,8192)||!u.name.trim()||!Object.hasOwn(states,u.state)||u.status!==states[u.state]||!['brand','presentation','category','subcategory','location','expiry','coverAssetId'].every(k=>nullable(u[k],8192))||!(u.remainingPercent===null||Number.isFinite(u.remainingPercent)&&u.remainingPercent>=0&&u.remainingPercent<=100)||!Number.isSafeInteger(u.version)||u.version<1)fail();
+  seen.add(u.id);counts[u.state]++;units.push({id:u.id,productId:u.productId,lotGroupId:u.lotGroupId,name:u.name,brand:u.brand,presentation:u.presentation,category:u.category,subcategory:u.subcategory,status:u.status,state:u.state,location:u.location,expiry:u.expiry,remainingPercent:u.remainingPercent});
+ }
+ const active=counts.stock+counts.in_use+counts.for_donation+counts.for_disposal;
+ if(v.summary.units!==units.length||v.summary.activeUnits!==active||!Number.isSafeInteger(v.summary.products)||v.summary.products<new Set(units.map(u=>u.productId)).size||v.summary.products>2000||Object.keys(counts).some(k=>v.summary.counts?.[k]!==counts[k]))fail();
+ return {units,summary:{products:v.summary.products,units:units.length,activeUnits:active},comparisonCode:v.comparisonCode,cursor:v.cursor};
+}
+function cloudClear07(){cloudReadRequest07++;cloudRead07=null;cloudReadStatus07='';cloudReadFilter07='';cloudReadState07=''}
+function cloudDraw07(){
+ const el=$('#cloud-view07');if(!el)return;
+ if(!cloudRead07){el.textContent=cloudReadStatus07||'Nenhuma consulta carregada.';return;}
+ const q=cloudReadFilter07.toLocaleLowerCase('pt-BR').trim(),data=cloudRead07,filtered=data.units.filter(u=>(!cloudReadState07||u.state===cloudReadState07)&&(!q||[u.name,u.brand,u.category,u.location,u.presentation].some(x=>String(x??'').toLocaleLowerCase('pt-BR').includes(q))));
+ el.innerHTML='<p><b>'+E(data.summary.products)+' produtos · '+E(data.summary.units)+' unidades</b></p><p>'+E(data.summary.activeUnits)+' ativas · Código: '+E(data.comparisonCode)+'</p><p class="note05">'+E(filtered.length)+' unidades encontradas · somente leitura</p>'+filtered.slice(0,200).map(u=>'<div class="card05"><strong>'+E(u.name)+'</strong><p>'+E([u.brand,u.presentation,u.category].filter(Boolean).join(' · '))+'</p><small>'+E(u.status)+' · '+E(u.location||'Local não informado')+' · Validade: '+E(u.expiry||'Pendente')+(u.remainingPercent===null?'':' · Restante: '+E(u.remainingPercent)+'%')+'</small></div>').join('')+(filtered.length>200?'<p class="note05">Mostrando as primeiras 200 unidades. Use a busca para localizar as demais.</p>':'');
+}
+async function cloudReadLoad07(){
+ if(location.origin!==CLOUD_READ_ORIGIN07)return;
+ const ticket=++cloudReadRequest07;cloudRead07=null;cloudReadStatus07='Consultando…';cloudDraw07();
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),20000);
+ try{
+  const res=await fetch('/v1/sync/client-view',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:ctl.signal});
+  if(!res.ok||!res.headers.get('content-type')?.includes('application/json')||!res.body)throw Error('Consulta indisponível');
+  const reader=res.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let size=0,body='';
+  try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>5000000){await reader.cancel();throw Error('Resposta acima do limite');}body+=decoder.decode(value,{stream:true});}body+=decoder.decode();}finally{reader.releaseLock()}
+  const data=cloudValidate07(JSON.parse(body));
+  if(ticket!==cloudReadRequest07||!$('#cloud-view07'))return;cloudRead07=data;cloudReadStatus07='';
+ }catch{if(ticket===cloudReadRequest07)cloudReadStatus07='Não foi possível consultar a nuvem. Confira o login e a conexão.'}
+ finally{clearTimeout(timer);if(ticket===cloudReadRequest07)cloudDraw07();}
+}
 function cloudReadSettings07(){
-  return '<div class="card05"><h3>Inventário na nuvem</h3><p>Consulte uma cópia remota em uma nova aba protegida pelo login da Cloudflare. Seus produtos neste aparelho não serão substituídos.</p>'+
-    '<p><a class="btn05" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none" href="'+CLOUD_READ_ORIGIN07+'/consulta" target="_blank" rel="noopener noreferrer">'+ico('box')+' Consultar inventário na nuvem</a></p>'+
-    '<p><a class="btn05" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none" href="'+CLOUD_READ_ORIGIN07+'/sincronizacao" target="_blank" rel="noopener noreferrer">'+ico('refresh')+' Diagnóstico da conexão</a></p>'+
-    '<p class="note05">Prévia em desenvolvimento: a consulta depende da publicação autorizada da API. Sem internet, continue utilizando normalmente os dados deste aparelho. A sincronização de alterações ainda não está liberada.</p></div>';
+ const direct=location.origin===CLOUD_READ_ORIGIN07;
+ return '<div class="card05"><h3>Inventário na nuvem</h3><p>Consulta somente leitura. Os produtos deste aparelho não serão substituídos.</p>'+
+ (direct?'<button class="primary" onclick="cloudReadLoad07()">Atualizar consulta</button><button class="btn05" onclick="cloudClear07();cloudDraw07()">Limpar consulta</button><p><label>Buscar na nuvem <input type="search" maxlength="160" oninput="cloudReadFilter07=this.value;cloudDraw07()"></label></p><p><label>Situação <select onchange="cloudReadState07=this.value;cloudDraw07()"><option value="">Todas</option><option value="stock">Estoque</option><option value="in_use">Em uso</option><option value="for_donation">Para doação</option><option value="for_disposal">Para descarte</option><option value="finished">Finalizado</option><option value="donated">Doado</option><option value="discarded">Descartado</option></select></label></p><div id="cloud-view07" aria-live="polite">Nenhuma consulta carregada.</div>':'<p class="note05">Neste endereço, abra a consulta protegida em uma aba separada. A leitura integrada depende de hospedagem no domínio protegido.</p>')+
+ '<p><a class="btn05" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none" href="'+CLOUD_READ_ORIGIN07+'/consulta" target="_blank" rel="noopener noreferrer">Consultar inventário na nuvem</a></p>'+
+ '<p><a class="btn05" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none" href="'+CLOUD_READ_ORIGIN07+'/sincronizacao" target="_blank" rel="noopener noreferrer">Diagnóstico da conexão</a></p>'+
+ '<p class="note05">Prévia em desenvolvimento. Sem internet, continue utilizando os dados deste aparelho. Não há sincronização automática.</p></div>';
 }
 let set06=null;
 const SETP06=[
  ['backup','archive','#38bdf8','Backup e dados',''],
- ['nuvem','refresh','#5085ee','Inventário na nuvem','Consulta protegida, sem alterar os dados deste aparelho.'],
+ ['nuvem','archive','#5085ee','Inventário na nuvem','Consulta protegida, sem alterar os dados deste aparelho.'],
  ['aparencia','palette','#a77af2','Aparência','Logo, tema e como as telas aparecem.'],
  ['alertas','bell','#f0954a','Alertas e categorias','Avisos de pouco conteúdo e organização das categorias.'],
  ['pesquisa','lupa06','#5085ee','Pesquisa de produtos',''],
  ['sobre','info','#8795a6','Sobre o app','Versão, notas e ajuda.']];
-function openSet06(k){set06=k;render();scrollTo(0,0)}
-function closeSet06(){set06=null;render();scrollTo(0,0)}
+function openSet06(k){cloudClear07();set06=k;render();scrollTo(0,0)}
+function closeSet06(){cloudClear07();set06=null;render();scrollTo(0,0)}
 function setSum06(k){
   if(k==='nuvem')return 'Consulta somente leitura · sem sincronização automática';
   if(k==='backup'){let lb=lastBk06();return (lb?`Último backup ${when06(lb.at)}`:'Nenhum backup feito ainda')+(dir06?(opt06('autoBackup',true)?' · automático ligado':' · automático desligado'):' · sem pasta escolhida')}
