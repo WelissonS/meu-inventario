@@ -7,7 +7,7 @@ const LOCK='meu-inventario-recovery-lab-fixture-ui-v1';
 const el=id=>document.getElementById(id);
 let busy=false,view=null,epoch=0;
 const visible=()=>document.visibilityState==='visible';
-const available=()=>globalThis.isSecureContext&&typeof indexedDB?.databases==='function'&&typeof navigator.locks?.request==='function'&&!!crypto?.subtle;
+const available=()=>globalThis.isSecureContext===true&&typeof globalThis.indexedDB?.databases==='function'&&typeof globalThis.navigator?.locks?.request==='function'&&!!globalThis.crypto?.subtle;
 const labels={prepared:'Preparado',uncertain:'Incerto — não reaplicar',confirmed:'Confirmado'};
 export function deriveRecoveryView(raw,observation){
  const quantity=raw===FIXTURE_BASE?1:raw===FIXTURE_NEXT?2:null;
