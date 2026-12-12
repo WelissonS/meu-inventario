@@ -6,6 +6,10 @@ export function integrateProductLookup07(base){
  once('||!cfg.domains.some(d=>h===d||h.endsWith("."+d)))return null;', '||(cfg.mode==="product_lookup"?!tavilyPublicSource07(u):!cfg.domains.some(d=>h===d||h.endsWith("."+d))))return null;');
  once('sourceType:"official_domain_candidate",verifiedProductMatch:false','sourceType:cfg.mode==="product_lookup"?"unverified_web_candidate":"official_domain_candidate",verifiedProductMatch:false');
  once('productMatch:cfg.mode==="product_research"?tavilyRegionalMatch(source,cfg):tavilyMatchHint(source,cfg)','productMatch:cfg.mode==="product_lookup"?{classification:"insufficient_evidence",identityVerified:false,formulaVersionVerified:false}:cfg.mode==="product_research"?tavilyRegionalMatch(source,cfg):tavilyMatchHint(source,cfg)');
- once('>512)throw Error("too_large");b=await readLimited(req);','>512)throw Error("too_large");b=await readLimited(req,512);');
+ const begin=s.indexOf('async function tavilyTest('),end=s.indexOf('const CF_AI_MODEL',begin);
+ if(begin<0||end<0)throw Error('tavily_handler_missing');
+ const handler=s.slice(begin,end),a='>512)throw Error("too_large");b=await readLimited(req);';
+ if(handler.split(a).length!==2)throw Error('tavily_body_anchor');
+ s=s.slice(0,begin)+handler.replace(a,'>512)throw Error("too_large");b=await readLimited(req,512);')+s.slice(end);
  return s;
 }
