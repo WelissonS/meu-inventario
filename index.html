@@ -2358,57 +2358,36 @@ Object.assign(paths,{
   palette:'<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
   lupa06:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'
 });
-// Consulta da nuvem (prévia de desenvolvimento; somente leitura).
-// Navegação de primeiro nível para o Cloudflare Access. Não guarda tokens,
-// não acessa o armazenamento local e não executa chamadas automáticas.
+// Central de nuvem: rotas GET disponíveis no Worker oficial .133.
+// A autenticação fica no Cloudflare Access; nenhuma chave ou dado local é enviado.
 const CLOUD_READ_ORIGIN07='https://meu-inventario-api.welissonsantos-wsgj.workers.dev';
-let cloudRead07=null,cloudReadRequest07=0,cloudReadStatus07='',cloudReadFilter07='',cloudReadState07='';
-function cloudValidate07(v){
- const fail=()=>{throw Error('Resposta de consulta inválida')},str=(x,n=1024)=>typeof x==='string'&&x.length<=n,nullable=(x,n)=>x===null||str(x,n);
- const states={stock:'Estoque',in_use:'Em uso',for_donation:'Para doação',for_disposal:'Para descarte',finished:'Finalizado',donated:'Doado',discarded:'Descartado'};
- if(!v||v.ok!==true||v.status!=='read_view_ready'||v.readOnly!==true||v.localInventoryChanged!==false||v.inventoryWritesEnabled!==false||v.fullSyncEnabled!==false||!Number.isSafeInteger(v.cursor)||v.cursor<0||!Array.isArray(v.units)||v.units.length>2000||!v.summary||!str(v.comparisonCode,16)||!/^[0-9A-F]{16}$/.test(v.comparisonCode))fail();
- const seen=new Set(),units=[],counts=Object.fromEntries(Object.keys(states).map(k=>[k,0]));
- for(const u of v.units){
-  if(!u||!str(u.id)||!u.id||seen.has(u.id)||!str(u.productId)||!u.productId||!str(u.lotGroupId)||!u.lotGroupId||!str(u.name,8192)||!u.name.trim()||!Object.hasOwn(states,u.state)||u.status!==states[u.state]||!['brand','presentation','category','subcategory','location','expiry','coverAssetId'].every(k=>nullable(u[k],8192))||!(u.remainingPercent===null||Number.isFinite(u.remainingPercent)&&u.remainingPercent>=0&&u.remainingPercent<=100)||!Number.isSafeInteger(u.version)||u.version<1)fail();
-  seen.add(u.id);counts[u.state]++;units.push({id:u.id,productId:u.productId,lotGroupId:u.lotGroupId,name:u.name,brand:u.brand,presentation:u.presentation,category:u.category,subcategory:u.subcategory,status:u.status,state:u.state,location:u.location,expiry:u.expiry,remainingPercent:u.remainingPercent});
+function cloudClear07(){} // Compatibilidade com a navegação existente; não há cache remoto.
+function cloudMigrationExport07(){
+ if(localSessionHeld07||localGate07.checkCurrent().status!=='current_matches'){
+  alert('Os dados locais precisam de revisão. Reabra o aplicativo antes de preparar a migração.');return;
  }
- const active=counts.stock+counts.in_use+counts.for_donation+counts.for_disposal;
- if(v.summary.units!==units.length||v.summary.activeUnits!==active||!Number.isSafeInteger(v.summary.products)||v.summary.products<new Set(units.map(u=>u.productId)).size||v.summary.products>2000||Object.keys(counts).some(k=>v.summary.counts?.[k]!==counts[k]))fail();
- return {units,summary:{products:v.summary.products,units:units.length,activeUnits:active},comparisonCode:v.comparisonCode,cursor:v.cursor};
-}
-function cloudClear07(){cloudReadRequest07++;cloudRead07=null;cloudReadStatus07='';cloudReadFilter07='';cloudReadState07=''}
-function cloudDraw07(){
- const el=$('#cloud-view07');if(!el)return;
- if(!cloudRead07){el.textContent=cloudReadStatus07||'Nenhuma consulta carregada.';return;}
- const q=cloudReadFilter07.toLocaleLowerCase('pt-BR').trim(),data=cloudRead07,filtered=data.units.filter(u=>(!cloudReadState07||u.state===cloudReadState07)&&(!q||[u.name,u.brand,u.category,u.location,u.presentation].some(x=>String(x??'').toLocaleLowerCase('pt-BR').includes(q))));
- el.innerHTML='<p><b>'+E(data.summary.products)+' produtos · '+E(data.summary.units)+' unidades</b></p><p>'+E(data.summary.activeUnits)+' ativas · Código: '+E(data.comparisonCode)+'</p><p class="note05">'+E(filtered.length)+' unidades encontradas · somente leitura</p>'+filtered.slice(0,200).map(u=>'<div class="card05"><strong>'+E(u.name)+'</strong><p>'+E([u.brand,u.presentation,u.category].filter(Boolean).join(' · '))+'</p><small>'+E(u.status)+' · '+E(u.location||'Local não informado')+' · Validade: '+E(u.expiry||'Pendente')+(u.remainingPercent===null?'':' · Restante: '+E(u.remainingPercent)+'%')+'</small></div>').join('')+(filtered.length>200?'<p class="note05">Mostrando as primeiras 200 unidades. Use a busca para localizar as demais.</p>':'');
-}
-async function cloudReadLoad07(){
- if(location.origin!==CLOUD_READ_ORIGIN07)return;
- const ticket=++cloudReadRequest07;cloudRead07=null;cloudReadStatus07='Consultando…';cloudDraw07();
- const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),20000);
+ if(!confirm('Exportar uma cópia privada dos dados já salvos neste aparelho? O arquivo ficará no seu dispositivo. Nenhum dado será enviado à nuvem.'))return;
  try{
-  const res=await fetch('/v1/sync/client-view',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:ctl.signal});
-  if(!res.ok||!res.headers.get('content-type')?.includes('application/json')||!res.body)throw Error('Consulta indisponível');
-  const reader=res.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let size=0,body='';
-  try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>5000000){await reader.cancel();throw Error('Resposta acima do limite');}body+=decoder.decode(value,{stream:true});}body+=decoder.decode();}finally{reader.releaseLock()}
-  const data=cloudValidate07(JSON.parse(body));
-  if(ticket!==cloudReadRequest07||!$('#cloud-view07'))return;cloudRead07=data;cloudReadStatus07='';
- }catch{if(ticket===cloudReadRequest07)cloudReadStatus07='Não foi possível consultar a nuvem. Confira o login e a conexão.'}
- finally{clearTimeout(timer);if(ticket===cloudReadRequest07)cloudDraw07();}
+  const raw=localStorageAdapter07.getItem(key);
+  if(typeof raw!=='string'||localGate07.checkCurrent().status!=='current_matches'||localStorageAdapter07.getItem(key)!==raw)throw Error('local_snapshot_unconfirmed');
+  const data=JSON.parse(raw);
+  if(data.schemaVersion!==1||!Array.isArray(data.items))throw Error('invalid_snapshot');
+  const blob=new Blob([raw],{type:'application/json'});
+  download(blob,'inventario-backup-'+today()+'.json');
+  toast06('Cópia local exportada. Abra a preparação da migração e escolha esse arquivo.');
+ }catch{alert('Não foi possível confirmar a exportação. Seus dados locais não foram modificados.')}
 }
 function cloudReadSettings07(){
- const direct=location.origin===CLOUD_READ_ORIGIN07;
- return '<div class="card05"><h3>Inventário na nuvem</h3><p>Consulta somente leitura. Os produtos deste aparelho não serão substituídos.</p>'+
- (direct?'<button class="primary" onclick="cloudReadLoad07()">Atualizar consulta</button><button class="btn05" onclick="cloudClear07();cloudDraw07()">Limpar consulta</button><p><label>Buscar na nuvem <input type="search" maxlength="160" oninput="cloudReadFilter07=this.value;cloudDraw07()"></label></p><p><label>Situação <select onchange="cloudReadState07=this.value;cloudDraw07()"><option value="">Todas</option><option value="stock">Estoque</option><option value="in_use">Em uso</option><option value="for_donation">Para doação</option><option value="for_disposal">Para descarte</option><option value="finished">Finalizado</option><option value="donated">Doado</option><option value="discarded">Descartado</option></select></label></p><div id="cloud-view07" aria-live="polite">Nenhuma consulta carregada.</div>':'<p class="note05">Neste endereço, abra a consulta protegida em uma aba separada. A leitura integrada depende de hospedagem no domínio protegido.</p>')+
- '<p><a class="btn05" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none" href="'+CLOUD_READ_ORIGIN07+'/consulta" target="_blank" rel="noopener noreferrer">Consultar inventário na nuvem</a></p>'+
- '<p><a class="btn05" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none" href="'+CLOUD_READ_ORIGIN07+'/sincronizacao" target="_blank" rel="noopener noreferrer">Diagnóstico da conexão</a></p>'+
- '<p class="note05">Prévia em desenvolvimento. Sem internet, continue utilizando os dados deste aparelho. Não há sincronização automática.</p></div>';
+ const link=(path,label)=>'<a class="btn05" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none" href="'+CLOUD_READ_ORIGIN07+path+'" target="_blank" rel="noopener noreferrer">'+E(label)+'</a>';
+ return '<div class="card05"><h3>Sincronização entre aparelhos</h3><p>Consulte a situação do banco compartilhado. A gravação e a sincronização automática ainda não foram liberadas.</p><p>'+link('/sincronizacao','Abrir situação da sincronização')+'</p></div>'+
+ '<div class="card05"><h3>Preparar migração</h3><p>1. Exporte uma cópia dos dados já salvos neste aparelho. 2. Abra a preparação e selecione o JSON. A análise ocorre no navegador, sem enviar o arquivo ao banco.</p><p><button class="primary" type="button" onclick="cloudMigrationExport07()">Exportar JSON para migração</button></p><p>'+link('/migracao','Abrir preparação da migração')+'</p><p class="note05">Guarde o arquivo em local privado. Nenhum backup será apagado ou substituído.</p></div>'+
+ '<div class="card05"><h3>Controle de custos e inteligência artificial</h3><p>Consulte os indicadores de D1, R2 e provedores de pesquisa e IA. As medições disponíveis não garantem saldo gratuito em tempo real.</p><p>'+link('/financeiro','Abrir central financeira')+'</p><p class="note05">A abertura da central não solicita atualização externa de saldos. Não há chamada automática de IA pelo aplicativo.</p></div>'+
+ '<div class="card05"><h3>Dados deste aparelho</h3><p>O inventário permanece local até a migração e a sincronização serem liberadas. Abrir os serviços protegidos não modifica os produtos deste aparelho.</p><p class="note05">A autenticação é feita pelo Cloudflare Access em uma aba separada.</p></div>';
 }
 let set06=null;
 const SETP06=[
  ['backup','archive','#38bdf8','Backup e dados',''],
- ['nuvem','archive','#5085ee','Inventário na nuvem','Consulta protegida, sem alterar os dados deste aparelho.'],
+ ['nuvem','archive','#5085ee','Inventário na nuvem','Sincronização, migração e controle de custos.'],
  ['aparencia','palette','#a77af2','Aparência','Logo, tema e como as telas aparecem.'],
  ['alertas','bell','#f0954a','Alertas e categorias','Avisos de pouco conteúdo e organização das categorias.'],
  ['pesquisa','lupa06','#5085ee','Pesquisa de produtos',''],
@@ -2416,7 +2395,7 @@ const SETP06=[
 function openSet06(k){cloudClear07();set06=k;render();scrollTo(0,0)}
 function closeSet06(){cloudClear07();set06=null;render();scrollTo(0,0)}
 function setSum06(k){
-  if(k==='nuvem')return 'Consulta somente leitura · sem sincronização automática';
+  if(k==='nuvem')return 'Serviços protegidos · sincronização ainda bloqueada';
   if(k==='backup'){let lb=lastBk06();return (lb?`Último backup ${when06(lb.at)}`:'Nenhum backup feito ainda')+(dir06?(opt06('autoBackup',true)?' · automático ligado':' · automático desligado'):' · sem pasta escolhida')}
   if(k==='aparencia'){let L=opt06('prodLayout','F'),lay=opt06('logoLayout','lupa');return `${db.settings?.theme==='light'?'Claro':'Escuro'} · Produtos ${L==='lista'?'em lista':L==='F'?'foto em destaque':'em cards '+L} · ${LOGOLAY06[lay]||'Caixa com lupa'}`}
   if(k==='alertas')return `Pouco conteúdo abaixo de ${db.settings?.lowThreshold??20}% · ${families.length} categorias`;
