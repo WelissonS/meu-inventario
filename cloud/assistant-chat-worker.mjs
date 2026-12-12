@@ -29,11 +29,11 @@ async function assistantChatRoute07(req,env,origin,dep){
  let response,j=null;
  try{
   response=await dep.transport('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENROUTER_API_KEY,'Content-Type':'application/json'},redirect:'manual',signal:AbortSignal.timeout(35000),body:JSON.stringify({model:CHAT_MODEL07,messages:[{role:'system',content:CHAT_SYSTEM07},...messages],max_tokens:512,stream:false,provider:{allow_fallbacks:false,max_price:{prompt:0,completion:0,request:0,image:0},require_parameters:true}})});
-  if(response.ok)j=await response.json();else await response.body?.cancel();
- }catch{await finish('transport_error',null,null);return result(502,{ok:false,error:'chat_delivery_unconfirmed',requiresReview:true})}
+ }catch(e){await finish('transport_error',null,null);return result(502,{ok:false,error:'chat_delivery_unconfirmed',transportIssue:e?.name==='TimeoutError'||e?.name==='AbortError'?'timeout':'connection_or_runtime',requiresReview:true})}
+ if(response.ok){try{j=await response.json()}catch{await finish('response',response.status,null);return result(502,{ok:false,error:'chat_provider_invalid_json',upstreamStatus:response.status,requiresReview:true})}}else if(response.body)await response.body.cancel().catch(()=>{});
  const saved=await finish('response',response.status,j?.usage);
  if(!saved)return result(503,{ok:false,error:'chat_usage_unconfirmed',requiresReview:true});
- if(!response.ok)return result(response.status===429?429:502,{ok:false,error:'chat_provider_unavailable'});
+ if(!response.ok)return result(response.status===429?429:502,{ok:false,error:'chat_provider_unavailable',upstreamStatus:response.status});
  if(j?.usage?.cost!==undefined&&Number(j.usage.cost)!==0)return result(502,{ok:false,error:'unexpected_reported_cost',requiresReview:true});
  const answer=j?.choices?.[0]?.message?.content;
  if(typeof answer!=='string'||!answer.trim()||answer.length>12000)return result(502,{ok:false,error:'chat_response_invalid'});
