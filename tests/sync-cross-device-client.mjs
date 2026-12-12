@@ -18,13 +18,17 @@ let busy=false,saved=null,queue=null,missing=false;
 const scoped=e=>e.operation.device===DEVICE&&e.operation.kind==='transfer'&&e.operation.unit===UNIT&&e.operation.expectedVersion===5;
 const pending=()=>queue?.entries.filter(e=>e.status!=='done')??[];
 const active=()=>queue?.entries.find(scoped);
+// Source branch remains fail-closed until the owner authorizes a reviewed test release.
+const TRANSPORT_RELEASED=false;
+const END=Date.parse('2026-12-12T06:00:00Z');
 const permitted=()=>globalThis.isSecureContext&&document.visibilityState==='visible'&&device.value==='phone';
+const sendPermitted=()=>TRANSPORT_RELEASED&&Date.now()<END&&permitted();
 function render(){
  const phone=device.value==='phone',e=active(),p=pending();
  el('actions').hidden=!phone;
  device.disabled=busy;el('pull').disabled=busy||!device.value;
  el('reload').disabled=busy||!phone;
- el('send').disabled=busy||!permitted()||!saved||saved.summary.unit.version!==5||saved.summary.unit.state!=='stock'||(!queue&&!missing)||p.some(x=>!scoped(x))||!!e&&(e.status!=='queued'||e.attempts!==0);
+ el('send').disabled=busy||!sendPermitted()||!saved||saved.summary.unit.version!==5||saved.summary.unit.state!=='stock'||(!queue&&!missing)||p.some(x=>!scoped(x))||!!e&&(e.status!=='queued'||e.attempts!==0);
  el('check').disabled=busy||!permitted()||!e||!['uncertain','accepted'].includes(e.status);
  el('queueState').textContent=missing?'Não inicializada':!queue?'Indisponível':e?({queued:'Na fila',uncertain:'Incerta — não reenvie',accepted:'Comprovante aceito',done:'Concluída',conflict:'Conflito'}[e.status]+' · revisão '+queue.revision):'Sem nova operação · revisão '+queue.revision;
 }
@@ -68,18 +72,18 @@ async function loadQueue(){
  let store;try{store=await openMovementStore(DEVICE);queue=await store.load();missing=false}catch(e){queue=null;missing=e?.message==='queue_missing_requires_explicit_initialization'}finally{store?.close()}
 }
 async function run(fn){if(busy)return;busy=true;render();try{await fn()}catch{el('actionMessage').textContent='Operação não confirmada. Preserve a fila e não reenvie uma intenção incerta.';el('message').textContent='Verificação não concluída. Consulte novamente.'}finally{await loadQueue();busy=false;render()}}
-device.onchange=()=>{saved=null;queue=null;missing=false;el('result').hidden=true;el('message').textContent='Consulte a nuvem para obter o estado atual.';el('actionMessage').textContent='';run(loadQueue)};
+device.onchange=()=>{saved=null;queue=null;missing=false;el('result').hidden=true;el('message').textContent='Consulte a nuvem para obter o estado atual.';el('actionMessage').textContent=device.value==='phone'&&!sendPermitted()?'Envio bloqueado nesta versão. Consulta somente leitura.':'';run(loadQueue)};
 el('pull').onclick=()=>run(pull);el('reload').onclick=()=>run(loadQueue);
 el('send').onclick=()=>run(async()=>{
- if(!permitted()||!saved||saved.summary.unit.version!==5||saved.summary.unit.state!=='stock')throw Error('scope_held');
+ if(!sendPermitted()||!saved||saved.summary.unit.version!==5||saved.summary.unit.state!=='stock')throw Error('scope_held');
  let s;try{
   s=await openMovementStore(DEVICE,{initialize:missing===true});
   let q=await s.load(),e=q.entries.find(scoped);
   if(q.entries.some(x=>x.status!=='done'&&!scoped(x))||q.entries.filter(scoped).length>1)throw Error('previous_pending');
   if(!e){q=await s.enqueue({kind:'transfer',target:{id:UNIT,version:5,state:'stock',deleted_at:null}});e=q.entries.find(scoped)}
-  if(!e||e.status!=='queued'||e.attempts!==0||!permitted())throw Error('not_sendable');
+  if(!e||e.status!=='queued'||e.attempts!==0||!sendPermitted())throw Error('not_sendable');
   const r=await s.prepareManualSend(e.operation.id);
-  if(r.persisted!==true||r.transportEnabled!==false||r.hash!==e.hash||JSON.stringify(r.request)!==JSON.stringify(e.operation)||!permitted())throw Error('send_not_confirmed');
+  if(r.persisted!==true||r.transportEnabled!==false||r.hash!==e.hash||JSON.stringify(r.request)!==JSON.stringify(e.operation)||!sendPermitted())throw Error('send_not_confirmed');
   el('actionMessage').textContent='Intenção preservada. Enviando uma única vez…';
   const out=await request('/v1/test/movement-send',r.request);
   el('actionMessage').textContent=out.http===200&&out.body?.status==='movement_reconciled'?'Nuvem reconciliada. Consulte o comprovante.':'Resultado não confirmado. Não reenvie; consulte o comprovante.';
