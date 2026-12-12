@@ -297,3 +297,26 @@ No personal data, credentials, inventory data from devices, or private transfer 
 ## Delivery-first unified assistant release 0.7.0-dev.5 (assembled, not deployed)
 
 - Created cloud/assistant-private-page.mjs commit 619f458f60cb86b49e4e3dd34fd5cba8f7dc4b33, a protected conversation page with separate Gemini/OpenRouter histories, explicit send, status gate, bounded replies, no local storage or automatic inventory attachment. Created cloud/integrate-assistant-release.mjs commit 1bce63781b631dfb5f6d1c862861cc79812977ef to assemble both existing adapters and /assistente, /v1/assistant/status, /v1/assistant/chat, /v1/assistant/openrouter/status, /v1/assistant/openrouter/chat after existing owner Access authorization. Both enable flags required independently; existing storage admission and provider quota logic retained. No new service or database. Exact active .133 Worker d7f93eaa-7de1-4976-85e4-fe83f52e7c09 assembled in memory, 765555 bytes, SHA256 801070bb66efe6c51dc330381266161d0f0c202c1bfe64ee97e6ff3394034eb5. Source anchors verified, existing routes retained, no deployment, no full Worker syntax/runtime validation, no real provider call. Latest previously uploaded .144 not used as active baseline and not modified. Dev index updated to 0.7.0-dev.5 commit f00d175ff6e3c341addd2a7a8ac1304eb38af1ca, blob a0a77ade02044c6cc5044b11021da6eadd7d0a37, link from assistant to protected same-origin page in separate tab, avoiding change of inventory origin; app script compiled. Official app unchanged, no actual browser acceptance. Next owner authorization for a single existing Worker deployment with fresh preflight, preserve prior versions, enable only OpenRouter free route initially, Gemini remains disabled until free plan confirmed; one actual conversation after release. Account billing not verified; no paid fallback or new provisioning. A4 synchronization blocker remains; no bypass.
+
+## Authorized real assistant Worker release .145
+
+- Explicit owner authorization received for deployment and first exclusively free OpenRouter conversation; no new paid services, no inventory changes. Active baseline .133 d7f93eaa-7de1-4976-85e4-fe83f52e7c09 assembled with both chat adapters and private /assistente UI; reviewed assembled hash confirmed before VERSION advanced to .145. Uploaded new Worker version 7b19f647-f647-4691-92cb-e26bb82c0c7c (number 152), 765555 bytes, SHA256 100edadab9579cc630ac11d268d185b4dfabe2fea6737fa3b71545d9b5bb72c9. Inherited all 18 bindings explicitly from active baseline using version API, no secrets exposed; only new plain-text ASSISTANT_OPENROUTER_ENABLED=1. Gemini enable flag absent. Readback verified exact source hash, all existing bindings, runtime, owner Access policy/audience, zero cron, no previews. Deployment e2ccea06-bdf6-44b3-8d3e-939adf3da356 confirmed 100% active. Old baseline preserved for rollback. .144 and other uploaded versions not deployed or deleted by this operation.
+- D1 before deployment read-only: writes_enabled=0, D1 cap 50,000,000, R2 cap 250,000,000, active slots 0, official cloud units 0 (not user's local inventory), physical DB 348160 bytes, rows_written=0. Postdeployment control check: {
+  "active": [
+    {
+      "version_id": "7b19f647-f647-4691-92cb-e26bb82c0c7c",
+      "percentage": 100
+    }
+  ],
+  "cron": 0,
+  "labClosed": true,
+  "inventory": {
+    "writes_enabled": 0,
+    "d1_budget_bytes": 50000000,
+    "r2_budget_bytes": 250000000,
+    "units": 0,
+    "active_slots": 0
+  },
+  "rowsWritten": 0,
+  "checkedAt": "2026-12-12T15:06:36.401Z"
+}. No provider invocation from connector; Access requires owner's interactive authentication. First real response and runtime/browser acceptance pending owner opening https://meu-inventario-api.welissonsantos-wsgj.workers.dev/assistente and sending one message. OpenRouter daily provider quota checked by route at send time, max_price zero and no paid fallback; no claim of account-wide billing verified. Official PWA main unchanged. No inventory migration, new resources or automatic retries. Prior temporary migration lab remains closed.
