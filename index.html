@@ -1559,7 +1559,7 @@ submitAdd=async function(e,id){let before=new Set(db.items.map(x=>x.id));await s
 // v0.6 — versão para o site (GitHub Pages): backup em ZIP numa pasta,
 // mais fontes de pesquisa, foto do Google, espaços da tela redistribuídos
 // =====================================================================
-const VER06='0.7.3';
+const VER06='0.7.4';
 Object.assign(paths,{
   folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
@@ -4096,6 +4096,8 @@ function chatLocalAnswer07(question,items){
   return 'Seu inventário neste aparelho:\n'+new Set(live.map(x=>x.productId)).size+' produtos distintos · '+live.length+' grupos ativos · '+qty(live)+' unidades ativas\nEstoque: '+qty(live.filter(x=>x.status==='Estoque'))+'\nEm uso: '+qty(live.filter(x=>x.status==='Em uso'))+'\nPara doação: '+qty(live.filter(x=>x.status==='Para doação'))+'\nPara descarte: '+qty(live.filter(x=>x.status==='Para descarte'))+'\nArquivadas: '+qty(rows.filter(x=>!active(x)));
  }
  if(/^(emuso|produtosemuso|quaisprodutosestaoemuso|quaisprodutosestouusando|oquetenhoemuso)$/.test(q))return list('Produtos em uso:',live.filter(x=>x.status==='Em uso'));
+ if(/^(doacao|paradoacao|produtosparadoacao|quaisprodutosestãoparadoacao|quaisprodutosestaoparadoacao|oquetenhoparadoacao|oquepossodoar)$/.test(q))return list('Produtos para doação:',live.filter(x=>x.status==='Para doação'));
+ if(/^(descarte|paradescarte|produtosparadescarte|quaisprodutosestaoparadescarte|oquetenhoparadescarte|oqueprecisodescartar)$/.test(q))return list('Produtos para descarte:',live.filter(x=>x.status==='Para descarte'));
 
  const ignore=new Set(['qual','quais','quanto','quantos','tenho','tem','meu','minha','produto','produtos','buscar','procure','encontre','localize','mostre','onde','esta','estao','de','do','da','o','a','os','as','um','uma','por','favor','no','na']);
  const words=question.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z0-9]+/g)||[];
@@ -4148,9 +4150,24 @@ function mountConversationArchive07(storageKey,controls,getMessages,restoreMessa
 
 
 // Prepare a bounded, user-reviewed inventory context; never fetch, persist or mutate inventory.
+// Local-only intent suggestion; selecting a scope never sends information.
+function suggestInventoryContext07(question,items){
+ const normalize=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const q=normalize(question);
+ if(/\b(validade|vencimentos?|vencid[oa]s?|vencer|vence|expir\w*|desperdicio)\b/.test(q))return {scope:'expiry',term:''};
+ if(/\b(reposicao|repor|acabando|favoritos?|reabastecer|pouco conteudo)\b/.test(q))return {scope:'replenish',term:''};
+ if(/\b(para doacao|doar|doacao)\b/.test(q))return {scope:'donation',term:''};
+ if(/\b(para descarte|descartar|descarte)\b/.test(q))return {scope:'discard',term:''};
+ if(/\b(em uso|usando|utilizando)\b/.test(q))return {scope:'inuse',term:''};
+ const names=new Map();
+ for(const x of Array.isArray(items)?items:[]){if(!x||typeof x!=='object')continue;for(const raw of [x.name,x.brand]){const n=normalize(raw);if(n.length>=3&&n.length<=80&&!['nao informado','produto','sem marca'].includes(n)&&(' '+q+' ').includes(' '+n+' '))names.set(n,String(raw).slice(0,80))}}
+ if(names.size){const best=[...names.keys()].sort((a,b)=>b.length-a.length)[0];return {scope:'search',term:names.get(best)}}
+ return {scope:'summary',term:''};
+}
+
 function buildAssistantInventoryPrompt07(question,items,scope,term='',helpers={active,alertFor,low,exp,norm}){
  const q=String(question??'').trim();
- if(!q||q.length>180||!['summary','expiry','replenish','search'].includes(scope))return {ok:false,reason:'Escreva uma pergunta de até 180 caracteres.'};
+ if(!q||q.length>180||!['summary','expiry','replenish','search','inuse','donation','discard'].includes(scope))return {ok:false,reason:'Escreva uma pergunta de até 180 caracteres.'};
  const rows=Array.isArray(items)?items.filter(x=>x&&typeof x==='object'&&helpers.active(x)):[];
  const qty=a=>a.reduce((n,x)=>n+(Number.isSafeInteger(x.quantity)&&x.quantity>0?x.quantity:0),0);
  const statuses=['Estoque','Em uso','Para doação','Para descarte'];
@@ -4163,6 +4180,7 @@ function buildAssistantInventoryPrompt07(question,items,scope,term='',helpers={a
  let matched=[],label='';
  if(scope==='expiry'){label='Alertas de validade';matched=rows.filter(x=>helpers.alertFor(x)!=='Vigente').sort((a,b)=>(helpers.exp(a)?.getTime()??Infinity)-(helpers.exp(b)?.getTime()??Infinity))}
  if(scope==='replenish'){label='Favoritos em uso com pouco conteúdo';matched=rows.filter(x=>x.status==='Em uso'&&x.favorite&&helpers.low(x))}
+ if(['inuse','donation','discard'].includes(scope)){const state={inuse:'Em uso',donation:'Para doação',discard:'Para descarte'}[scope];label='Produtos '+state.toLowerCase();matched=rows.filter(x=>x.status===state)}
  if(scope==='search'){
   const t=helpers.norm(String(term??'').slice(0,80));if(!t)return {ok:false,reason:'Informe o nome ou a marca para pesquisar.'};
   label='Grupos encontrados';matched=rows.filter(x=>helpers.norm([x.name,x.brand].join(' ')).includes(t));
@@ -4224,7 +4242,7 @@ function openAssistantDraft07(text,status,button){
 function openAssistantInventoryContext07(initialQuestion,onUse){
  if(localSessionHeld07||localGate07.checkCurrent().status!=='current_matches'){alert('Confira os dados locais antes de preparar o contexto.');return}
  const d=document.createElement('dialog');
- d.innerHTML='<h2>Perguntar à IA sobre o inventário</h2><p>Escolha quais informações deseja compartilhar. A prévia fica neste aparelho até você copiar ou enviar a mensagem.</p><label>Pergunta<textarea id="context-q07" rows="2" maxlength="180" placeholder="Ex.: Quais produtos devo priorizar?"></textarea></label><label>Dados a incluir<select id="context-scope07"><option value="summary">Resumo geral (sem nomes)</option><option value="expiry">Alertas de validade (com nomes)</option><option value="replenish">Reposição de favoritos (com nomes)</option><option value="search">Pesquisar produto (com nomes)</option></select></label><label id="context-term-label07" hidden>Nome ou marca<input id="context-term07" maxlength="80"></label><p id="context-status07" role="status"></p><label>Mensagem exata para a IA<textarea id="context-preview07" rows="8" readonly></textarea></label><p class="chat07-note">Não inclui fotografias, notas, histórico de movimentações, credenciais, identificadores ou arquivos de backup. Os nomes selecionados podem revelar informações privadas. Confira antes de compartilhar.</p><div class="actions"><button type="button" id="context-transfer07">Copiar rascunho para a IA</button><button type="button" id="context-copy07">Copiar mensagem</button><button type="button" id="context-use07" hidden>Usar no campo de conversa</button><a class="btn05" href="https://meu-inventario-api.welissonsantos-wsgj.workers.dev/assistente/" target="_blank" rel="noopener noreferrer">Abrir IA protegida</a><button type="button" id="context-close07">Fechar</button></div>';
+ d.innerHTML='<h2>Perguntar à IA sobre o inventário</h2><p>O aplicativo sugere dados conforme a pergunta. Você pode mudar a seleção. A prévia fica neste aparelho até você copiar ou enviar.</p><label>Pergunta<textarea id="context-q07" rows="2" maxlength="180" placeholder="Ex.: Quais produtos devo priorizar?"></textarea></label><label><input type="checkbox" id="context-auto07" checked> Sugerir contexto conforme a pergunta</label><label>Dados a incluir<select id="context-scope07"><option value="summary">Resumo geral (sem nomes)</option><option value="expiry">Alertas de validade (com nomes)</option><option value="replenish">Reposição de favoritos (com nomes)</option><option value="inuse">Produtos em uso (com nomes)</option><option value="donation">Para doação (com nomes)</option><option value="discard">Para descarte (com nomes)</option><option value="search">Pesquisar produto (com nomes)</option></select></label><label id="context-term-label07" hidden>Nome ou marca<input id="context-term07" maxlength="80"></label><p id="context-status07" role="status"></p><label>Mensagem exata para a IA<textarea id="context-preview07" rows="8" readonly></textarea></label><p class="chat07-note">Não inclui fotografias, notas, histórico de movimentações, credenciais, identificadores ou arquivos de backup. Os nomes selecionados podem revelar informações privadas. Confira antes de compartilhar.</p><div class="actions"><button type="button" id="context-transfer07">Copiar rascunho para a IA</button><button type="button" id="context-copy07">Copiar mensagem</button><button type="button" id="context-use07" hidden>Usar no campo de conversa</button><a class="btn05" href="https://meu-inventario-api.welissonsantos-wsgj.workers.dev/assistente/" target="_blank" rel="noopener noreferrer">Abrir IA protegida</a><button type="button" id="context-close07">Fechar</button></div>';
  const find=s=>d.querySelector(s),q=find('#context-q07'),scope=find('#context-scope07'),term=find('#context-term07'),preview=find('#context-preview07'),status=find('#context-status07'),copy=find('#context-copy07'),use=find('#context-use07');
  q.value=String(initialQuestion??'').slice(0,180);use.hidden=false;const transfer=find('#context-transfer07');transfer.hidden=location.origin!=='https://welissons.github.io';let result;
  function refresh(){
@@ -4236,7 +4254,9 @@ function openAssistantInventoryContext07(initialQuestion,onUse){
   preview.value=result.ok?result.text:'';copy.disabled=use.disabled=!result.ok;transfer.disabled=!result.ok||transfer.dataset.pending==='1';
   status.textContent=result.ok?(result.aggregate?'Somente totais de '+result.matched+' grupos.':result.included+' de '+result.matched+' grupos incluídos; '+result.omitted+' omitidos pelo limite de contexto.')+' '+result.text.length+'/600 caracteres.':result.reason;
  }
- q.oninput=scope.onchange=term.oninput=refresh;
+ const auto=find('#context-auto07');
+ function suggest(){if(auto.checked){const choice=suggestInventoryContext07(q.value,db.items.filter(x=>x&&active(x)));scope.value=choice.scope;term.value=choice.term}refresh()}
+ q.oninput=suggest;auto.onchange=suggest;scope.onchange=term.oninput=()=>{auto.checked=false;refresh()};
  transfer.onclick=()=>{const old=preview.value;refresh();if(!result.ok)return;if(old!==preview.value){status.textContent='Os dados mudaram. Revise a nova mensagem antes de abrir.';return}
   if(!confirm('Copiar exatamente o rascunho exibido para a área de transferência do aparelho? Abra a IA e cole a mensagem. Só haverá geração após confirmar o envio.'))return;
   openAssistantDraft07(preview.value,status,transfer);
@@ -4245,7 +4265,7 @@ function openAssistantInventoryContext07(initialQuestion,onUse){
   try{await navigator.clipboard.writeText(preview.value);status.textContent='Mensagem copiada. Abra a IA protegida, cole e envie quando quiser.'}catch{preview.focus();preview.select();status.textContent='Selecione e copie o texto manualmente.'}
  };
  use.onclick=()=>{const old=preview.value;refresh();if(!result.ok)return;if(old!==preview.value){status.textContent='Os dados mudaram. Revise a nova mensagem.';return}onUse(preview.value);d.close()};
- find('#context-close07').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);try{refresh();d.showModal()}catch{d.remove();alert('Não foi possível abrir a revisão do contexto.')}
+ find('#context-close07').onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);try{suggest();d.showModal()}catch{d.remove();alert('Não foi possível abrir a revisão do contexto.')}
 }
 
 function chatPage07(){
