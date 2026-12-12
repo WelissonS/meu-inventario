@@ -1558,7 +1558,7 @@ submitAdd=async function(e,id){let before=new Set(db.items.map(x=>x.id));await s
 // v0.6 — versão para o site (GitHub Pages): backup em ZIP numa pasta,
 // mais fontes de pesquisa, foto do Google, espaços da tela redistribuídos
 // =====================================================================
-const VER06='0.7.0-dev.3';
+const VER06='0.7.0-dev.4';
 Object.assign(paths,{
   folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
@@ -4038,8 +4038,24 @@ pagNote0612=function(x){
 
 // 0.7 assistant: live local inventory queries and conversation UI.
 // Cloud generation is deliberately not represented as available until a supported chat contract is connected.
-let chatMessages07=[],chatDraft07='',chatMode07='local',chatRemoteHistory07=[],chatRemoteBusy07=false;
+let chatMessages07=[],chatDraft07='',chatMode07='local',chatRemoteHistory07=[],chatOrHistory07=[],chatRemoteBusy07=false;
 const chatOnPrivateOrigin07=()=>location.origin===CLOUD_READ_ORIGIN07;
+async function chatOrSend07(message,history){
+ if(!chatOnPrivateOrigin07())throw Error('assistant_origin_hold');
+ const status=await fetch('/v1/assistant/openrouter/status',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)});
+ if(!status.ok||!status.headers.get('content-type')?.includes('application/json'))throw Error('assistant_unavailable');
+ const p=await status.json();if(p.ok!==true||p.enabled!==true||p.provider!=='openrouter'||p.model!=='nvidia/nemotron-3.5-super-vl:free'||p.paidFallback!==false||p.inventoryWritesEnabled!==false)throw Error('assistant_unavailable');
+ const messages=[...history.slice(-6),{role:'user',text:message}].map(x=>({role:x.role,text:x.text.slice(0,1600)}));
+ while(messages.length>1&&messages.reduce((n,x)=>n+new TextEncoder().encode(x.text).length,0)>6000)messages.splice(0,2);
+ const res=await fetch('/v1/assistant/openrouter/chat',{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json','X-Inventory-Intent':'assistant-chat-v1'},body:JSON.stringify({freeConfirmed:true,messages}),signal:AbortSignal.timeout(45000)});
+ if(res.status===429)throw Error('assistant_quota_hold');
+ if(!res.ok||!res.headers.get('content-type')?.includes('application/json')||!res.body)throw Error('assistant_unavailable');
+ const reader=res.body.getReader(),dec=new TextDecoder('utf-8',{fatal:true});let raw='',n=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>65536){await reader.cancel();throw Error('assistant_unavailable')}raw+=dec.decode(value,{stream:true})}raw+=dec.decode()}finally{reader.releaseLock()}
+ const j=JSON.parse(raw);
+ if(j.ok!==true||j.provider!=='openrouter'||j.model!=='nvidia/nemotron-3.5-super-vl:free'||j.paidFallback!==false||j.automaticRetry!==false||j.inventoryWritesEnabled!==false||typeof j.answer!=='string'||!j.answer.trim()||j.answer.length>12000)throw Error('assistant_unavailable');
+ return j.answer;
+}
 async function chatRemoteSend07(message,history){
  if(!chatOnPrivateOrigin07())throw Error('assistant_origin_hold');
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),45000);
@@ -4078,27 +4094,28 @@ function chatLocalAnswer07(question,items){
  return matches.length?list('Encontrei '+matches.length+' grupos, '+qty(matches)+' unidades ativas:',matches):'Não encontrei uma correspondência local para essa pergunta. Tente o nome do produto, “Resumo do estoque”, “Vencimentos” ou “Reposição”. Perguntas abertas e respostas generativas dependem da integração da IA.';
 }
 function chatPage07(){
- const main=$('#main');main.innerHTML='<section class="chat07"><div class="chat07-top"><div><h2>Assistente</h2><p class="chat07-note">Consulta local e preparação da IA na nuvem</p></div><button class="btn05 sm06" type="button" id="chat-new07">Nova conversa</button></div><div class="card05"><label for="chat-mode07">Modo da conversa</label><select id="chat-mode07"><option value="local">Consultar meu inventário · local</option><option value="cloud">Conversar com Gemini · nuvem</option></select><p id="chat-mode-note07" class="chat07-note"></p></div><div class="chat07-feed" id="chat-feed07" role="log" aria-live="polite" aria-label="Conversa"></div><div class="chat07-prompts" id="chat-prompts07"></div><form class="chat07-compose" id="chat-form07"><textarea id="chat-input07" rows="1" maxlength="600" placeholder="Pergunte sobre seu inventário…" aria-label="Mensagem"></textarea><button class="primary" type="submit" aria-label="Enviar mensagem">Enviar</button></form><p class="chat07-note">No modo local, os dados ficam no aparelho. No modo Gemini, somente a mensagem e as últimas mensagens desse modo são enviadas após confirmação. A conversa não altera o estoque.</p></section>';
+ const main=$('#main');main.innerHTML='<section class="chat07"><div class="chat07-top"><div><h2>Assistente</h2><p class="chat07-note">Consulta local e preparação da IA na nuvem</p></div><button class="btn05 sm06" type="button" id="chat-new07">Nova conversa</button></div><div class="card05"><label for="chat-mode07">Modo da conversa</label><select id="chat-mode07"><option value="local">Consultar meu inventário · local</option><option value="cloud">Conversar com Gemini · nuvem</option><option value="openrouter">Conversar com OpenRouter · gratuito</option></select><p id="chat-mode-note07" class="chat07-note"></p></div><div class="chat07-feed" id="chat-feed07" role="log" aria-live="polite" aria-label="Conversa"></div><div class="chat07-prompts" id="chat-prompts07"></div><form class="chat07-compose" id="chat-form07"><textarea id="chat-input07" rows="1" maxlength="600" placeholder="Pergunte sobre seu inventário…" aria-label="Mensagem"></textarea><button class="primary" type="submit" aria-label="Enviar mensagem">Enviar</button></form><p class="chat07-note">No modo local, os dados ficam no aparelho. Nos modos de IA externa, somente as mensagens do respectivo provedor são enviadas após confirmação. A conversa não altera o estoque.</p></section>';
  const feed=$('#chat-feed07'),input=$('#chat-input07');
- const draw=()=>{feed.replaceChildren();for(const m of [{role:'assistant',text:chatWelcome07},...chatMessages07]){const el=document.createElement('article'),label=document.createElement('small'),body=document.createElement('div');el.className='chat07-msg '+m.role;label.textContent=m.role==='user'?'Você':m.source==='gemini'?'Gemini':m.source==='system'?'Sistema':'Assistente local';body.textContent=m.text;el.append(label,body);feed.append(el)}};
+ const draw=()=>{feed.replaceChildren();for(const m of [{role:'assistant',text:chatWelcome07},...chatMessages07]){const el=document.createElement('article'),label=document.createElement('small'),body=document.createElement('div');el.className='chat07-msg '+m.role;label.textContent=m.role==='user'?'Você':m.source==='gemini'?'Gemini':m.source==='openrouter'?'OpenRouter':m.source==='system'?'Sistema':'Assistente local';body.textContent=m.text;el.append(label,body);feed.append(el)}};
  const mode=$('#chat-mode07'),note=$('#chat-mode-note07'),submit=$('#chat-form07 button[type=submit]');
- const modeUI=()=>{mode.value=chatMode07;mode.disabled=chatRemoteBusy07;submit.disabled=chatRemoteBusy07;$('#chat-new07').disabled=chatRemoteBusy07;note.textContent=chatRemoteBusy07?'Aguardando resposta. Não envie novamente.':chatMode07==='local'?'Sem consumo de créditos.':chatOnPrivateOrigin07()?'Gemini: envio explícito, sujeito aos limites e à liberação no servidor.':'A conexão Gemini exige a futura hospedagem no endereço privado. O modo local continua disponível.'};
+ const modeUI=()=>{mode.value=chatMode07;mode.disabled=chatRemoteBusy07;submit.disabled=chatRemoteBusy07;$('#chat-new07').disabled=chatRemoteBusy07;note.textContent=chatRemoteBusy07?'Aguardando resposta. Não envie novamente.':chatMode07==='local'?'Sem consumo de créditos.':chatOnPrivateOrigin07()?'IA externa: envio explícito, sujeito aos limites e à liberação no servidor.':'A IA externa exige hospedagem no endereço privado. O modo local continua disponível.'};
  mode.onchange=()=>{chatMode07=mode.value;modeUI()};
  const push=(q,text,source)=>{chatMessages07.push({role:'user',text:q},{role:'assistant',text,source});if(chatMessages07.length>40)chatMessages07.splice(0,chatMessages07.length-40)};
  const send=async(text,forceLocal=false)=>{
   if(chatRemoteBusy07)return;const q=String(text??'').trim().slice(0,600);if(!q)return;
   if(forceLocal||chatMode07==='local'){push(q,chatLocalAnswer07(q,db.items),'local');chatDraft07='';input.value='';draw();feed.lastElementChild?.scrollIntoView({block:'nearest'});return}
-  if(!chatOnPrivateOrigin07()){alert('Gemini ainda não está disponível neste endereço. Use o modo local.');return}
-  if(!confirm('Enviar esta mensagem e até três pares anteriores da conversa Gemini ao provedor? Não serão anexados produtos, backups ou chaves. Confirme apenas se sua franquia gratuita estiver disponível.'))return;
+  if(!chatOnPrivateOrigin07()){alert('A IA externa ainda não está disponível neste endereço. Use o modo local.');return}
+  const provider=chatMode07==='openrouter'?'openrouter':'gemini';
+  if(!confirm('Enviar esta mensagem e até três pares anteriores da conversa '+(provider==='openrouter'?'OpenRouter':'Gemini')+' ao provedor? Não serão anexados produtos, backups ou chaves. Confirme apenas se sua franquia gratuita estiver disponível.'))return;
   chatRemoteBusy07=true;chatDraft07='';input.value='';modeUI();
-  let answer,source='gemini';
-  try{answer=await chatRemoteSend07(q,chatRemoteHistory07.slice(-6));chatRemoteHistory07.push({role:'user',text:q},{role:'assistant',text:answer});chatRemoteHistory07=chatRemoteHistory07.slice(-6)}
+  let answer,source=provider;
+  try{if(provider==='openrouter'){answer=await chatOrSend07(q,chatOrHistory07);chatOrHistory07.push({role:'user',text:q},{role:'assistant',text:answer});chatOrHistory07=chatOrHistory07.slice(-6)}else{answer=await chatRemoteSend07(q,chatRemoteHistory07.slice(-6));chatRemoteHistory07.push({role:'user',text:q},{role:'assistant',text:answer});chatRemoteHistory07=chatRemoteHistory07.slice(-6)}}
   catch(e){source='system';answer=e?.message==='assistant_quota_hold'?'Limite de uso atingido. A IA foi interrompida.':'A resposta não foi confirmada ou a IA ainda não está liberada. Nenhuma repetição automática será realizada.'}
   finally{chatRemoteBusy07=false;push(q,answer,source);if(view==='Assistente'&&!localSessionHeld07)chatPage07()}
  };
  input.value=chatDraft07;input.oninput=()=>{chatDraft07=input.value};
  $('#chat-form07').onsubmit=e=>{e.preventDefault();send(input.value)};
- $('#chat-new07').onclick=()=>{if(chatMessages07.length&&!confirm('Iniciar uma nova conversa local?'))return;chatMessages07=[];chatRemoteHistory07=[];chatDraft07='';input.value='';draw()};
+ $('#chat-new07').onclick=()=>{if(chatMessages07.length&&!confirm('Iniciar uma nova conversa local?'))return;chatMessages07=[];chatRemoteHistory07=[];chatOrHistory07=[];chatDraft07='';input.value='';draw()};
  for(const q of ['Resumo do estoque','Vencimentos','Em uso','Reposição']){const b=document.createElement('button');b.type='button';b.className='btn05';b.textContent=q;b.onclick=()=>send(q,true);$('#chat-prompts07').append(b)}
  draw();modeUI();
 }
