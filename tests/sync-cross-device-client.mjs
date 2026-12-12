@@ -14,7 +14,10 @@ function validatePage(p,after,head){
 
 const UNIT=JSON.stringify(['legacy-v1','unit','fixture-a',1]),DEVICE='fixture-phone';
 const el=id=>document.getElementById(id),device=el('device');
-let busy=false,saved=null,queue=null,missing=false;
+let busy=false,saved=null,queue=null,missing=false,verifiedAt=null;
+// A verified snapshot is retained for incremental pull, but not for admission after a failure.
+const MAX_SNAPSHOT_AGE_MS=60000;
+const fresh=()=>Number.isFinite(verifiedAt)&&Date.now()>=verifiedAt&&Date.now()-verifiedAt<=MAX_SNAPSHOT_AGE_MS;
 const scoped=e=>e.operation.device===DEVICE&&e.operation.kind==='transfer'&&e.operation.unit===UNIT&&e.operation.expectedVersion===5;
 const pending=()=>queue?.entries.filter(e=>e.status!=='done')??[];
 const active=()=>queue?.entries.find(scoped);
@@ -22,7 +25,7 @@ const active=()=>queue?.entries.find(scoped);
 const TRANSPORT_RELEASED=false;
 const END=Date.parse('2026-12-12T06:00:00Z');
 const permitted=()=>globalThis.isSecureContext&&document.visibilityState==='visible'&&device.value==='phone';
-const sendPermitted=()=>TRANSPORT_RELEASED&&Date.now()<END&&permitted();
+const sendPermitted=()=>TRANSPORT_RELEASED&&Date.now()<END&&permitted()&&fresh();
 function render(){
  const phone=device.value==='phone',e=active(),p=pending();
  el('actions').hidden=!phone;
@@ -47,6 +50,9 @@ async function getPage(after,head){
  if(r.http!==200)throw Error('pull_held');return validatePage(r.body,after,head);
 }
 async function pull(){
+ verifiedAt=null;
+ el('result').hidden=true;
+ el('message').textContent='Verificando o estado atual na nuvem…';
  const previous=saved?.summary.head??0;
  let cursor=previous,head=null,first=null,entries=saved?[...saved.entries]:[],complete=false;
  for(let i=0;i<17;i++){
@@ -61,7 +67,7 @@ async function pull(){
  if(state!==first.unit.state||saved&&first.unit.version<saved.summary.unit.version)throw Error('state_mismatch');
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify({summary:first,entries})));
  const code=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('').slice(0,16).toUpperCase();
- saved={summary:first,entries};
+ saved={summary:first,entries};verifiedAt=Date.now();
  el('state').textContent=state==='stock'?'Em estoque':'Em uso';el('version').textContent=first.unit.version;el('cursor').textContent=cursor;el('previous').textContent=previous;el('delta').textContent=cursor-previous;el('receipts').textContent=first.receipts;el('changes').textContent=first.changes;el('code').textContent=code;
  el('events').replaceChildren(...entries.filter(e=>e.entity_type==='unit_events').map(e=>{const li=document.createElement('li');li.textContent=(e.event_type==='transfer'?'Transferência para Em uso':'Devolução ao Estoque')+' · '+e.changed_at;return li}));
  el('result').hidden=false;el('message').textContent='Consulta concluída. Nenhuma gravação na nuvem.';
@@ -71,8 +77,8 @@ async function loadQueue(){
  if(device.value!=='phone')return;
  let store;try{store=await openMovementStore(DEVICE);queue=await store.load();missing=false}catch(e){queue=null;missing=e?.message==='queue_missing_requires_explicit_initialization'}finally{store?.close()}
 }
-async function run(fn){if(busy)return;busy=true;render();try{await fn()}catch{el('actionMessage').textContent='Operação não confirmada. Preserve a fila e não reenvie uma intenção incerta.';el('message').textContent='Verificação não concluída. Consulte novamente.'}finally{await loadQueue();busy=false;render()}}
-device.onchange=()=>{saved=null;queue=null;missing=false;el('result').hidden=true;el('message').textContent='Consulte a nuvem para obter o estado atual.';el('actionMessage').textContent=device.value==='phone'&&!sendPermitted()?'Envio bloqueado nesta versão. Consulta somente leitura.':'';run(loadQueue)};
+async function run(fn){if(busy)return;busy=true;render();try{await fn()}catch{verifiedAt=null;el('result').hidden=true;el('actionMessage').textContent='Operação não confirmada. Preserve a fila e não reenvie uma intenção incerta.';el('message').textContent='Verificação não concluída. Consulte novamente.'}finally{await loadQueue();busy=false;render()}}
+device.onchange=()=>{saved=null;verifiedAt=null;queue=null;missing=false;el('result').hidden=true;el('message').textContent='Consulte a nuvem para obter o estado atual.';el('actionMessage').textContent=device.value==='phone'&&!sendPermitted()?'Envio bloqueado nesta versão. Consulta somente leitura.':'';run(loadQueue)};
 el('pull').onclick=()=>run(pull);el('reload').onclick=()=>run(loadQueue);
 el('send').onclick=()=>run(async()=>{
  if(!sendPermitted()||!saved||saved.summary.unit.version!==5||saved.summary.unit.state!=='stock')throw Error('scope_held');
@@ -105,4 +111,4 @@ el('check').onclick=()=>run(async()=>{
   el('actionMessage').textContent='Operação concluída. Comprovante e estado da nuvem confirmados.';
  }finally{s?.close()}
 });
-document.addEventListener('visibilitychange',render);render();
+document.addEventListener('visibilitychange',()=>{if(document.hidden){verifiedAt=null;el('result').hidden=true;el('message').textContent='Consulte novamente ao retornar; a última leitura foi preservada para atualização incremental.'}render()});render();
