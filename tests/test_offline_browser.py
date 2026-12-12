@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = {
     "offline-movement-queue.mjs": "f53e3c660fdb6c599e0b0cbfa5e898373eb8e665",
-    "offline-movement-store.mjs": "b5d0abce0820d5e82ae7d373fae7e345ed48f8b1",
+    "offline-movement-store.mjs": "3df180769a9c6b9a0611db625f4f6f15e5beead8",
 }
 with tempfile.TemporaryDirectory(prefix="inventory-browser-test-") as tmp:
     root = Path(tmp)
