@@ -50,7 +50,7 @@ function mountConversationArchive07(storageKey,controls,getMessages,restoreMessa
   const providerName=p=>p==='openrouter'?'OpenRouter':'Gemini';
   function add(role,text){const el=document.createElement('article'),label=document.createElement('small'),body=document.createElement('div');el.className=role==='Você'?'user':'assistant';label.textContent=role;body.textContent=text;el.append(label,body);feed.append(el);el.scrollIntoView({block:'nearest'})}
   function show(){feed.replaceChildren();add('Assistente','Olá! Converse comigo em português. Não tenho acesso automático ao seu estoque. Você pode preparar uma pergunta com os dados selecionados no aplicativo ou digitar uma mensagem. Escolha um provedor e envie apenas informações que deseja compartilhar.');for(const m of history[mode.value])add(m.role==='user'?'Você':providerName(mode.value),m.text)}
-  function setBusy(v){busy=v;mode.disabled=send.disabled=fresh.disabled=$('#save').disabled=$('#open').disabled=$('#remove').disabled=v;status.textContent=v?'Aguardando resposta…':'Nenhuma consulta automática.'}
+  function setBusy(v){busy=v;mode.disabled=send.disabled=fresh.disabled=$('#save').disabled=$('#open').disabled=$('#remove').disabled=v;status.textContent=v?'Aguardando resposta…':'Nenhuma consulta automática.';toolControls()}
   async function json(res,max=65536){if(!res.headers.get('content-type')?.includes('application/json')||!res.body)throw Error('unavailable');const rd=res.body.getReader(),dec=new TextDecoder('utf-8',{fatal:true});let raw='',n=0;try{for(;;){const {done,value}=await rd.read();if(done)break;n+=value.byteLength;if(n>max){await rd.cancel();throw Error('unavailable')}raw+=dec.decode(value,{stream:true})}raw+=dec.decode()}finally{rd.releaseLock()}return JSON.parse(raw)}
   function archiveMode(){mountConversationArchive07('meu-inventario-assistant-archive-v1-'+mode.value,{save:$('#save'),open:$('#open'),remove:$('#remove'),status:$('#archive-status')},()=>history[mode.value],rows=>{history[mode.value]=rows;show()},()=>busy)}
   mode.onchange=()=>{show();archiveMode()};
@@ -99,8 +99,89 @@ function mountConversationArchive07(storageKey,controls,getMessages,restoreMessa
    try{parent.postMessage({type:'inventory-draft-ready-v1',nonce},origin)}catch{stop()}
   }
 
-  show();archiveMode();acceptInventoryDraft07();
+
+  // Product tools reuse the existing protected, quota-gated endpoints. No automatic calls.
+  const files=$('#product-photos'),photoSend=$('#photo-send'),researchSend=$('#research-send'),photoStatus=$('#photo-status'),researchStatus=$('#research-status'),photoPreview=$('#photo-preview'),photoResult=$('#photo-result'),researchResult=$('#research-result');
+  let selectedPhotos=[],photoEpoch=0,photoUrls=[];
+  const researchProducts=Object.freeze({estomazil:'Estomazil sem sabor · 5 g',closeup:'Closeup Proteção 360° Fresh Ice · 500 mL',aveia:'Jasmine Aveia Flocos Grossos · 170 g',nuvem:'Cuide-se Bem Nuvem · 400 mL',salonline:'Salon Line S.O.S Cachos Super Óleos · 500 mL'});
+  const researchFields=Object.freeze({identity:'Identificação',composition:'Composição',barcode:'Código de barras',purpose:'Finalidade'});
+  function toolControls(){files.disabled=busy;photoSend.disabled=busy||!selectedPhotos.length;researchSend.disabled=busy;$('#research-product').disabled=$('#research-field').disabled=busy}
+  function resetPhotoPreview(){for(const url of photoUrls)URL.revokeObjectURL(url);photoUrls=[];photoPreview.replaceChildren()}
+  function validPhotoSignature(bytes,type){
+   if(type==='image/jpeg')return bytes.length>=4&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+   if(type==='image/png')return bytes.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+   if(type==='image/webp')return bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP';
+   return false;
+  }
+  files.onchange=async()=>{
+   const epoch=++photoEpoch;selectedPhotos=[];resetPhotoPreview();photoResult.replaceChildren();toolControls();
+   const list=Array.from(files.files||[]);if(!list.length){photoStatus.textContent='Nenhuma fotografia selecionada.';return}
+   if(list.length>3||list.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size<12||f.size>1310720)){files.value='';photoStatus.textContent='Escolha de 1 a 3 imagens JPEG, PNG ou WebP de até 1,25 MiB cada.';return}
+   photoStatus.textContent='Conferindo imagens localmente…';
+   try{
+    const prepared=[];
+    for(const f of list){
+     const bytes=new Uint8Array(await f.arrayBuffer());if(bytes.length!==f.size||!validPhotoSignature(bytes,f.type))throw Error('photo');
+     // Decode and re-encode locally, stripping original EXIF/location metadata.
+     const bitmap=await createImageBitmap(f);let canvas;
+     try{
+      if(!bitmap.width||!bitmap.height||bitmap.width*bitmap.height>16000000)throw Error('photo_dimensions');
+      const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const ctx=canvas.getContext('2d',{alpha:false});if(!ctx)throw Error('canvas');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.9));if(!blob||blob.type!=='image/jpeg'||blob.size>1310720)throw Error('photo_size');
+      const output=new Uint8Array(await blob.arrayBuffer());let raw='';for(let i=0;i<output.length;i+=8192)raw+=String.fromCharCode(...output.subarray(i,i+8192));prepared.push({mimeType:'image/jpeg',data:btoa(raw),blob});
+     }finally{bitmap.close();if(canvas){canvas.width=0;canvas.height=0}}
+    }
+    if(epoch!==photoEpoch)return;
+    selectedPhotos=prepared.map(({mimeType,data})=>({mimeType,data}));
+    for(const x of prepared){const url=URL.createObjectURL(x.blob),im=document.createElement('img');photoUrls.push(url);im.src=url;im.alt='Fotografia preparada para análise';photoPreview.append(im)}
+    photoStatus.textContent=prepared.length+' fotografia(s) preparada(s). Confira se o rótulo continua legível. Nada foi enviado.';
+   }catch{if(epoch!==photoEpoch)return;files.value='';selectedPhotos=[];resetPhotoPreview();photoStatus.textContent='Não foi possível preparar as fotografias. Tente uma imagem menor ou mais nítida.'}
+   finally{if(epoch===photoEpoch)toolControls()}
+  };
+  function resultField(container,label,value){if(typeof value!=='string'||!value.trim())return;const row=document.createElement('p'),title=document.createElement('strong');title.textContent=label+': ';row.append(title,document.createTextNode(value.slice(0,2500)));container.append(row)}
+  async function toolPost(path,body,ms){
+   const res=await fetch(path,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(ms)});
+   const r=await json(res,262144);if(res.status===429)throw Error('quota');if(!res.ok||r.ok!==true)throw Error('unavailable');return r;
+  }
+  photoSend.onclick=async()=>{
+   if(busy||!selectedPhotos.length)return;
+   if(!confirm('Enviar somente estas '+selectedPhotos.length+' fotografias preparadas ao OpenRouter gratuito para ler o rótulo? Nenhum produto será cadastrado ou alterado.'))return;
+   setBusy(true);toolControls();photoResult.replaceChildren();photoStatus.textContent='Analisando rótulos…';
+   try{
+    const r=await toolPost('/v1/openrouter/vision',{mode:'vision',freeConfirmed:true,photoConsent:true,images:selectedPhotos},75000);
+    if(r.provider!=='openrouter'||r.model!=='nvidia/nemotron-3.5-super-vl:free'||r.mode!=='vision'||r.requiresReview!==true||!r.result||typeof r.result.nome!=='string')throw Error('unavailable');
+    const labels={nome:'Produto',marca:'Marca',variante:'Variante',apresentacao:'Apresentação',categoria:'Categoria sugerida',subcategoria:'Subcategoria sugerida',finalidade_rotulo:'Finalidade no rótulo',codigo_barras:'Código de barras',composicao_rotulo:'Composição no rótulo',validade_rotulo:'Validade lida',lote_fabricante:'Lote lido'};
+    for(const [k,label] of Object.entries(labels))resultField(photoResult,label,r.result[k]);
+    if(Array.isArray(r.result.lotes))for(const lot of r.result.lotes.slice(0,10)){if(lot&&typeof lot==='object'){const values=Object.entries(lot).filter(([k,v])=>/^(validade|validade_rotulo|lote|lote_fabricante)$/.test(k)&&typeof v==='string').map(([k,v])=>k+': '+v);resultField(photoResult,'Lote a conferir',values.join(' · '))}}
+    const use=document.createElement('button');use.type='button';use.textContent='Usar identificação na conversa';use.onclick=()=>{if(busy)return;if(input.value&&!confirm('Substituir o rascunho atual pela identificação sugerida?'))return;mode.value='openrouter';show();archiveMode();input.value=('Produto sugerido pela fotografia, ainda não verificado: '+[r.result.nome,r.result.marca,r.result.variante,r.result.apresentacao].filter(v=>typeof v==='string'&&v.trim()).join(' · ')).slice(0,600);input.focus()};photoResult.append(use);
+    photoStatus.textContent='Leitura concluída. Confira todos os campos no rótulo original antes de usar. Nenhum cadastro automático.';
+   }catch(e){photoStatus.textContent=e.message==='quota'?'Limite ou franquia não confirmada. Análise bloqueada.':'Não foi possível confirmar a análise. Não houve repetição automática.'}
+   finally{setBusy(false);toolControls()}
+  };
+  for(const [value,label] of Object.entries(researchProducts)){const o=document.createElement('option');o.value=value;o.textContent=label;$('#research-product').append(o)}
+  for(const [value,label] of Object.entries(researchFields)){const o=document.createElement('option');o.value=value;o.textContent=label;$('#research-field').append(o)}
+  researchSend.onclick=async()=>{
+   if(busy)return;const productId=$('#research-product').value,field=$('#research-field').value;if(!Object.hasOwn(researchProducts,productId)||!Object.hasOwn(researchFields,field))return;
+   if(!confirm('Pesquisar '+researchFields[field]+' de '+researchProducts[productId]+' pelo Tavily, com reserva de um crédito gratuito? Nenhuma fotografia ou conversa será enviada.'))return;
+   setBusy(true);toolControls();researchResult.replaceChildren();researchStatus.textContent='Consultando fontes…';
+   try{
+    const r=await toolPost('/v1/tavily/test',{mode:'product_research',freeConfirmed:true,productId,field},60000);
+    if(r.provider!=='tavily'||r.mode!=='product_research'||r.product?.id!==productId||r.researchField!==field||r.inventoryWritesEnabled!==false||r.automaticSearch!==false||!Array.isArray(r.sources))throw Error('unavailable');
+    for(const source of r.sources.slice(0,5)){
+     if(!source||typeof source.title!=='string'||typeof source.url!=='string')continue;
+     let url;try{url=new URL(source.url)}catch{continue}
+     if(url.protocol!=='https:'||url.username||url.password||url.port||!Array.isArray(r.allowedDomains)||!r.allowedDomains.some(d=>typeof d==='string'&&(url.hostname===d||url.hostname.endsWith('.'+d))))continue;
+     const block=document.createElement('article'),link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=source.title.slice(0,250);block.append(link);resultField(block,'Trecho',source.excerpt);resultField(block,'Correspondência',source.productMatch?.classification==='potentially_relevant'?'Possivelmente relevante':source.productMatch?.classification==='incompatible'?'Variante incompatível':'Evidência insuficiente');researchResult.append(block)
+    }
+    researchStatus.textContent=(researchResult.children.length?'Fontes candidatas encontradas. Confira a variante e o rótulo.':'Nenhuma fonte candidata disponível.')+(r.requiresQuotaReview?' A franquia precisa de revisão antes de nova consulta.':'');
+   }catch(e){researchStatus.textContent=e.message==='quota'?'Limite ou franquia não confirmada. Pesquisa bloqueada.':'Não foi possível confirmar a pesquisa. Não houve repetição automática.'}
+   finally{setBusy(false);toolControls()}
+  };
+  toolControls();
+
+  show();archiveMode();acceptInventoryDraft07();if(location.hash==='#ferramentas')$('#ferramentas').open=true;
  };
- const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Assistente | Meu Inventário</title><style nonce="'+nonce+'">:root{color-scheme:light dark;--accent:#17663d}*{box-sizing:border-box}body{font:16px/1.5 system-ui;margin:0;background:Canvas;color:CanvasText}main{max-width:780px;margin:auto;padding:18px;display:flex;flex-direction:column;min-height:100dvh;gap:12px}h1{font-size:24px;margin:0}header{display:flex;align-items:center;justify-content:space-between;gap:8px}p{margin:0}small{display:block;font-size:12px;opacity:.8}button,select,textarea{font:inherit;color:inherit;background:Canvas;border:1px solid GrayText;border-radius:10px;padding:10px}button{cursor:pointer}button:disabled{opacity:.6}.primary{background:var(--accent);color:#fff;border:0}#feed{flex:1;display:flex;flex-direction:column;gap:12px;min-height:220px}article{max-width:94%;padding:12px 14px;border:1px solid GrayText;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}.user{align-self:flex-end;background:var(--accent);color:#fff;border:0}.assistant{align-self:flex-start}form{display:flex;gap:8px;align-items:flex-end}textarea{flex:1;min-width:0;resize:vertical}label{font-size:13px}a{color:inherit}.archive{display:flex;gap:6px;flex-wrap:wrap}.archive select{flex:1;min-width:130px}.archive button{font-size:13px}</style></head><body><main><header><div><small>MEU INVENTÁRIO</small><h1>Assistente</h1></div><button id="fresh" type="button">Nova conversa</button></header><label for="mode">Provedor de IA</label><select id="mode"><option value="openrouter">OpenRouter · modelo gratuito</option><option value="gemini">Gemini · sujeito à liberação</option></select><div class="archive"><button id="save" type="button">Salvar conversa</button><select id="open" aria-label="Conversas salvas"></select><button id="remove" type="button">Excluir salva</button></div><small id="archive-status">Histórico opcional no dispositivo.</small><div id="feed" role="log" aria-live="polite"></div><p id="status" role="status">Nenhuma consulta automática.</p><form id="form"><textarea id="message" rows="2" maxlength="600" required placeholder="Digite sua pergunta…" aria-label="Mensagem"></textarea><button id="send" class="primary" type="submit">Enviar</button></form><small>Histórico salvo somente quando solicitado. Ao enviar uma nova mensagem, até três pares anteriores da conversa aberta podem ser enviados ao mesmo provedor. Não altera produtos nem anexa o estoque. Feche esta aba para voltar ao aplicativo.</small></main><script nonce="'+nonce+'">('+client.toString()+')();</script></body></html>';
- return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}});
+ const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Assistente | Meu Inventário</title><style nonce="'+nonce+'">:root{color-scheme:light dark;--accent:#17663d}*{box-sizing:border-box}body{font:16px/1.5 system-ui;margin:0;background:Canvas;color:CanvasText}main{max-width:780px;margin:auto;padding:18px;display:flex;flex-direction:column;min-height:100dvh;gap:12px}h1{font-size:24px;margin:0}header{display:flex;align-items:center;justify-content:space-between;gap:8px}p{margin:0}small{display:block;font-size:12px;opacity:.8}button,select,textarea{font:inherit;color:inherit;background:Canvas;border:1px solid GrayText;border-radius:10px;padding:10px}button{cursor:pointer}button:disabled{opacity:.6}.primary{background:var(--accent);color:#fff;border:0}#feed{flex:1;display:flex;flex-direction:column;gap:12px;min-height:220px}article{max-width:94%;padding:12px 14px;border:1px solid GrayText;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}.user{align-self:flex-end;background:var(--accent);color:#fff;border:0}.assistant{align-self:flex-start}form{display:flex;gap:8px;align-items:flex-end}textarea{flex:1;min-width:0;resize:vertical}label{font-size:13px}a{color:inherit}.archive{display:flex;gap:6px;flex-wrap:wrap}.archive select{flex:1;min-width:130px}.archive button{font-size:13px}details{border:1px solid GrayText;border-radius:12px;padding:12px}summary{font-weight:650;cursor:pointer}details[open]>:not(summary){margin-top:10px}details label,details select,details small{display:block}details select{width:100%}.photo-preview{display:flex;gap:8px;flex-wrap:wrap}.photo-preview img{width:88px;height:88px;object-fit:contain;border:1px solid GrayText;border-radius:8px}.tool-result{overflow-wrap:anywhere}.tool-result article{max-width:100%;margin-top:8px}.tool-result p{margin:6px 0}</style></head><body><main><header><div><small>MEU INVENTÁRIO</small><h1>Assistente</h1></div><button id="fresh" type="button">Nova conversa</button></header><label for="mode">Provedor de IA</label><select id="mode"><option value="openrouter">OpenRouter · modelo gratuito</option><option value="gemini">Gemini · sujeito à liberação</option></select><div class="archive"><button id="save" type="button">Salvar conversa</button><select id="open" aria-label="Conversas salvas"></select><button id="remove" type="button">Excluir salva</button></div><small id="archive-status">Histórico opcional no dispositivo.</small><details id="ferramentas"><summary>Identificar produto por fotografia</summary><p>Selecione até três imagens JPEG, PNG ou WebP (1,25 MiB por arquivo). O navegador prepara uma cópia JPEG sem os metadados originais. Confira a legibilidade e envie somente fotos que deseja compartilhar.</p><label for="product-photos">Fotografias do rótulo</label><input id="product-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><div id="photo-preview" class="photo-preview"></div><button id="photo-send" type="button" class="primary" disabled>Analisar com OpenRouter gratuito</button><small id="photo-status" role="status">Nenhuma fotografia selecionada.</small><div id="photo-result" class="tool-result"></div></details><details><summary>Pesquisar informações do produto</summary><p>Pesquisa Tavily nos cinco produtos de referência já configurados no servidor. Não é uma pesquisa livre por enquanto.</p><label for="research-product">Produto</label><select id="research-product"></select><label for="research-field">Informação</label><select id="research-field"></select><button id="research-send" type="button" class="primary">Pesquisar fontes</button><small id="research-status" role="status">Nenhuma pesquisa automática.</small><div id="research-result" class="tool-result"></div></details><div id="feed" role="log" aria-live="polite"></div><p id="status" role="status">Nenhuma consulta automática.</p><form id="form"><textarea id="message" rows="2" maxlength="600" required placeholder="Digite sua pergunta…" aria-label="Mensagem"></textarea><button id="send" class="primary" type="submit">Enviar</button></form><small>Histórico salvo somente quando solicitado. Ao enviar uma nova mensagem, até três pares anteriores da conversa aberta podem ser enviados ao mesmo provedor. Não altera produtos nem anexa o estoque. Feche esta aba para voltar ao aplicativo.</small></main><script nonce="'+nonce+'">('+client.toString()+')();</script></body></html>';
+ return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; img-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}});
 }
