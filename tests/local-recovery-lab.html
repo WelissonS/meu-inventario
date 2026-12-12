@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Meu Inventário — Recuperação experimental</title>
+<style>:root{color-scheme:dark;font:16px system-ui;background:#101010;color:#eee}main{max-width:640px;margin:auto;padding:18px}section{border:1px solid #555;border-radius:12px;padding:16px;margin:16px 0;background:#1c1c1c}button{display:block;width:100%;min-height:48px;padding:12px;margin:8px 0;font:inherit;color:inherit;background:#292929;border:1px solid #777;border-radius:8px}button:disabled{opacity:.45}button:focus-visible{outline:3px solid #70d9a0}small{color:#70d9a0}p,li{line-height:1.5}output{overflow-wrap:anywhere}dt{color:#bbb}dd{margin:0 0 10px}</style>
+<script type="module" src="./local-recovery-lab.mjs"></script></head>
+<body><main><small>MEU INVENTÁRIO · LABORATÓRIO LOCAL</small><h1>Recuperação de alterações</h1>
+<p>Somente um item fictício. Não acessa o inventário oficial, credenciais, arquivos de backup, D1 ou R2. Nenhuma alteração é aplicada automaticamente.</p>
+<section><h2>Estado atual</h2><p id="message" role="status" aria-live="polite">Verificando…</p>
+<dl><dt>Quantidade fictícia</dt><dd><output id="quantity">—</output></dd><dt>Diário</dt><dd><output id="phase">—</output></dd><dt>Revisão</dt><dd><output id="revision">—</output></dd><dt>Identificador de comparação</dt><dd><output id="code">—</output></dd></dl>
+<button id="inspect" disabled>Consultar armazenamento</button><button id="initialize" disabled>Inicializar cenário fictício (somente se ausente)</button>
+<button id="stage" disabled>Preparar alteração de 1 para 2 unidades</button><button id="confirm" disabled>Confirmar alteração preparada</button><button id="ack" disabled>Confirmar resultado já presente, sem reaplicar</button></section>
+<section><h2>Teste de fechamento</h2><ol><li>Inicialize o cenário fictício, caso ainda não exista.</li><li>Prepare a alteração e anote o identificador. A quantidade deve continuar 1.</li><li>Feche o navegador, reabra a mesma página e consulte. O identificador e a revisão devem ser os mesmos.</li><li>Confirme a alteração manualmente. A quantidade deve ser 2 e o diário, confirmado.</li><li>Feche e reabra novamente; confira que a quantidade continua 2.</li></ol><p>Não limpe os dados do navegador, não reinstale o aplicativo oficial e não tente reiniciar o cenário. Este laboratório não possui botão de exclusão.</p></section>
+</main></body></html>
