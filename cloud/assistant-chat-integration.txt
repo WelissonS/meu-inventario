@@ -5,6 +5,8 @@
 if(path===CHAT_STATUS07&&req.method==='GET'||path===CHAT_PATH07&&req.method==='POST'){
  return assistantChatRoute07(req,env,origin,{reply,selfOrigin:SELF_ORIGIN,model:OPENROUTER_MODEL,admission:readStorageAdmission,reserveSql:OPENROUTER_RESERVE_SQL,quota:externalQuota,tokenCount:validTokenCount,transport:fetch});
 }
-// ASSISTANT_CHAT_ENABLED must remain unset until deployment and explicit release.
+// ASSISTANT_OPENROUTER_ENABLED must remain unset until deployment and explicit release.
 // POST request: {freeConfirmed:true,messages:[{role:'user',text:'...'}]}
 // X-Inventory-Intent: assistant-chat-v1. No inventory, credentials, or images auto-attached.
+
+// Distinct OpenRouter route, preserving the separate Gemini conversation contract.
