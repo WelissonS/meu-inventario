@@ -1558,7 +1558,7 @@ submitAdd=async function(e,id){let before=new Set(db.items.map(x=>x.id));await s
 // v0.6 — versão para o site (GitHub Pages): backup em ZIP numa pasta,
 // mais fontes de pesquisa, foto do Google, espaços da tela redistribuídos
 // =====================================================================
-const VER06='0.7.0-dev.5';
+const VER06='0.7.0-dev.6';
 Object.assign(paths,{
   folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
@@ -4093,13 +4093,56 @@ function chatLocalAnswer07(question,items){
  const matches=terms.length?live.filter(x=>{const text=norm([x.name,x.brand,x.size,x.category,x.family,x.location,x.barcode].join(' '));return terms.every(t=>text.includes(norm(t))) }):[];
  return matches.length?list('Encontrei '+matches.length+' grupos, '+qty(matches)+' unidades ativas:',matches):'Não encontrei uma correspondência local para essa pergunta. Tente o nome do produto, “Resumo do estoque”, “Vencimentos” ou “Reposição”. Perguntas abertas e respostas generativas dependem da integração da IA.';
 }
+
+// Explicit local conversation archive. No inventory data or automatic transmission.
+function mountConversationArchive07(storageKey,controls,getMessages,restoreMessages,isBusy){
+ const {save,open,remove,status}=controls,limit=12,byteLimit=256*1024;
+ const fail=()=>{status.textContent='Histórico não confirmado. As conversas abertas continuam disponíveis nesta tela.'};
+ const validMessages=a=>Array.isArray(a)&&a.length>=2&&a.length<=40&&a.length%2===0&&a.every((m,i)=>m&&m.role===(i%2?'assistant':'user')&&typeof m.text==='string'&&m.text.trim()&&m.text.length<=(i%2?12000:600)&&(!Object.hasOwn(m,'source')||['local','openrouter','gemini','system'].includes(m.source)));
+ function read(){
+  const raw=localStorage.getItem(storageKey);
+  if(raw===null)return {raw:null,records:[]};
+  if(new TextEncoder().encode(raw).length>byteLimit)throw Error('archive_size');
+  const records=JSON.parse(raw);
+  if(!Array.isArray(records)||records.length>limit||!records.every(x=>x&&typeof x.id==='string'&&/^[a-f0-9-]{36}$/.test(x.id)&&typeof x.title==='string'&&x.title.length<=60&&Number.isSafeInteger(x.at)&&x.at>0&&validMessages(x.messages))||new Set(records.map(x=>x.id)).size!==records.length)throw Error('archive_invalid');
+  return {raw,records};
+ }
+ async function write(action){
+  if(isBusy())return;
+  if(!globalThis.isSecureContext||typeof navigator.locks?.request!=='function'){fail();return}
+  try{await navigator.locks.request(storageKey+'-lock',{mode:'exclusive'},()=>{
+   const before=read(),next=action(before.records);
+   if(next===null)return;
+   const raw=JSON.stringify(next);
+   if(next.length>limit||new TextEncoder().encode(raw).length>byteLimit){status.textContent='Limite local atingido. Remova uma conversa salva antes de adicionar outra.';return}
+   if(localStorage.getItem(storageKey)!==before.raw)throw Error('archive_changed');
+   localStorage.setItem(storageKey,raw);if(localStorage.getItem(storageKey)!==raw)throw Error('archive_unconfirmed');
+   refresh();status.textContent='Histórico atualizado neste dispositivo.';
+  })}catch{fail()}
+ }
+ function refresh(){
+  try{const {records}=read(),selected=open.value;open.replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Conversas salvas ('+records.length+'/'+limit+')';open.append(placeholder);
+   for(const x of records){const o=document.createElement('option');o.value=x.id;o.textContent=x.title+' · '+new Date(x.at).toLocaleDateString('pt-BR');open.append(o)}
+   open.value=records.some(x=>x.id===selected)?selected:'';
+  }catch{fail()}
+ }
+ save.onclick=()=>{if(isBusy())return;const messages=getMessages();if(!validMessages(messages)){status.textContent='Envie uma pergunta antes de salvar.';return}
+  if(!confirm('Salvar uma cópia desta conversa neste navegador? Ela ficará disponível para quem tiver acesso a este dispositivo.'))return;
+  const snapshot=JSON.parse(JSON.stringify(messages));write(records=>[{id:crypto.randomUUID(),title:snapshot[0].text.trim().slice(0,60),at:Date.now(),messages:snapshot},...records]);
+ };
+ open.onchange=()=>{if(isBusy()||!open.value)return;try{const x=read().records.find(r=>r.id===open.value);if(!x)return;if(getMessages().length&&!confirm('Abrir esta conversa salva? Salve a conversa atual antes, se desejar conservá-la.')){open.value='';return}restoreMessages(JSON.parse(JSON.stringify(x.messages)));status.textContent='Conversa aberta. Nada foi enviado automaticamente.';open.value=''}catch{fail()}};
+ remove.onclick=()=>{if(isBusy())return;const ids=readSafe();if(!ids.length){status.textContent='Não há conversas salvas.';return}const choices=ids.map((x,i)=>(i+1)+'. '+x.title).join('\n');const answer=prompt('Número da conversa a excluir do histórico local:\n'+choices);if(answer===null)return;const ix=Number(answer)-1;if(!Number.isInteger(ix)||ix<0||ix>=ids.length)return;const selected=ids[ix];if(!confirm('Excluir somente esta conversa salva? '+selected.title))return;write(records=>records.filter(x=>x.id!==selected.id))};
+ function readSafe(){try{return read().records}catch{fail();return []}}
+ refresh();
+}
+
 function chatPage07(){
- const main=$('#main');main.innerHTML='<section class="chat07"><div class="chat07-top"><div><h2>Assistente</h2><p class="chat07-note">Consulta local e preparação da IA na nuvem</p></div><button class="btn05 sm06" type="button" id="chat-new07">Nova conversa</button></div><div class="card05"><label for="chat-mode07">Modo da conversa</label><select id="chat-mode07"><option value="local">Consultar meu inventário · local</option><option value="cloud">Conversar com Gemini · nuvem</option><option value="openrouter">Conversar com OpenRouter · gratuito</option></select><p id="chat-mode-note07" class="chat07-note"></p><p id="chat-private-link07" class="chat07-note" hidden><a class="btn05" href="https://meu-inventario-api.welissonsantos-wsgj.workers.dev/assistente" target="_blank" rel="noopener noreferrer">Abrir conversa protegida na nuvem</a> Disponível após publicação do servidor.</p></div><div class="chat07-feed" id="chat-feed07" role="log" aria-live="polite" aria-label="Conversa"></div><div class="chat07-prompts" id="chat-prompts07"></div><form class="chat07-compose" id="chat-form07"><textarea id="chat-input07" rows="1" maxlength="600" placeholder="Pergunte sobre seu inventário…" aria-label="Mensagem"></textarea><button class="primary" type="submit" aria-label="Enviar mensagem">Enviar</button></form><p class="chat07-note">No modo local, os dados ficam no aparelho. Nos modos de IA externa, somente as mensagens do respectivo provedor são enviadas após confirmação. A conversa não altera o estoque.</p></section>';
+ const main=$('#main');main.innerHTML='<section class="chat07"><div class="chat07-top"><div><h2>Assistente</h2><p class="chat07-note">Seu inventário e conversas com IA</p></div><button class="btn05 sm06" type="button" id="chat-new07">Nova conversa</button></div><div class="card05"><label for="chat-mode07">Modo da conversa</label><select id="chat-mode07"><option value="local">Consultar meu inventário · local</option><option value="cloud">Conversar com Gemini · nuvem</option><option value="openrouter">Conversar com OpenRouter · gratuito</option></select><p id="chat-mode-note07" class="chat07-note"></p><p id="chat-private-link07" class="chat07-note" hidden><a class="btn05" href="https://meu-inventario-api.welissonsantos-wsgj.workers.dev/assistente/" target="_blank" rel="noopener noreferrer">Abrir conversa protegida na nuvem</a> OpenRouter gratuito disponível no assistente protegido.</p></div><div class="chat07-prompts"><button class="btn05" id="chat-save07" type="button">Salvar conversa</button><select id="chat-open07" aria-label="Conversas salvas"></select><button class="btn05" id="chat-remove07" type="button">Excluir salva</button></div><p class="chat07-note" id="chat-archive-status07">Histórico opcional neste aparelho. Não é enviado à nuvem.</p><div class="chat07-feed" id="chat-feed07" role="log" aria-live="polite" aria-label="Conversa"></div><div class="chat07-prompts" id="chat-prompts07"></div><form class="chat07-compose" id="chat-form07"><textarea id="chat-input07" rows="1" maxlength="600" placeholder="Pergunte sobre seu inventário…" aria-label="Mensagem"></textarea><button class="primary" type="submit" aria-label="Enviar mensagem">Enviar</button></form><p class="chat07-note">No modo local, os dados ficam no aparelho. Nos modos de IA externa, somente as mensagens do respectivo provedor são enviadas após confirmação. A conversa não altera o estoque. Conversas reabertas exibem o histórico, mas não reenviam as mensagens anteriores à IA.</p></section>';
  const feed=$('#chat-feed07'),input=$('#chat-input07');
  const draw=()=>{feed.replaceChildren();for(const m of [{role:'assistant',text:chatWelcome07},...chatMessages07]){const el=document.createElement('article'),label=document.createElement('small'),body=document.createElement('div');el.className='chat07-msg '+m.role;label.textContent=m.role==='user'?'Você':m.source==='gemini'?'Gemini':m.source==='openrouter'?'OpenRouter':m.source==='system'?'Sistema':'Assistente local';body.textContent=m.text;el.append(label,body);feed.append(el)}};
  const mode=$('#chat-mode07'),note=$('#chat-mode-note07'),submit=$('#chat-form07 button[type=submit]');
  $('#chat-private-link07').hidden=chatOnPrivateOrigin07();
- const modeUI=()=>{mode.value=chatMode07;mode.disabled=chatRemoteBusy07;submit.disabled=chatRemoteBusy07;$('#chat-new07').disabled=chatRemoteBusy07;note.textContent=chatRemoteBusy07?'Aguardando resposta. Não envie novamente.':chatMode07==='local'?'Sem consumo de créditos.':chatOnPrivateOrigin07()?'IA externa: envio explícito, sujeito aos limites e à liberação no servidor.':'A IA externa exige hospedagem no endereço privado. O modo local continua disponível.'};
+ const modeUI=()=>{mode.value=chatMode07;mode.disabled=chatRemoteBusy07;submit.disabled=chatRemoteBusy07;for(const id of ['chat-save07','chat-open07','chat-remove07'])$('#'+id).disabled=chatRemoteBusy07;$('#chat-new07').disabled=chatRemoteBusy07;note.textContent=chatRemoteBusy07?'Aguardando resposta. Não envie novamente.':chatMode07==='local'?'Sem consumo de créditos.':chatOnPrivateOrigin07()?'IA externa: envio explícito, sujeito aos limites e à liberação no servidor.':'A IA externa exige hospedagem no endereço privado. O modo local continua disponível.'};
  mode.onchange=()=>{chatMode07=mode.value;modeUI()};
  const push=(q,text,source)=>{chatMessages07.push({role:'user',text:q},{role:'assistant',text,source});if(chatMessages07.length>40)chatMessages07.splice(0,chatMessages07.length-40)};
  const send=async(text,forceLocal=false)=>{
@@ -4116,8 +4159,9 @@ function chatPage07(){
  };
  input.value=chatDraft07;input.oninput=()=>{chatDraft07=input.value};
  $('#chat-form07').onsubmit=e=>{e.preventDefault();send(input.value)};
- $('#chat-new07').onclick=()=>{if(chatMessages07.length&&!confirm('Iniciar uma nova conversa local?'))return;chatMessages07=[];chatRemoteHistory07=[];chatOrHistory07=[];chatDraft07='';input.value='';draw()};
+ $('#chat-new07').onclick=()=>{if(chatMessages07.length&&!confirm('Iniciar uma nova conversa? As cópias salvas serão mantidas.'))return;chatMessages07=[];chatRemoteHistory07=[];chatOrHistory07=[];chatDraft07='';input.value='';draw()};
  for(const q of ['Resumo do estoque','Vencimentos','Em uso','Reposição']){const b=document.createElement('button');b.type='button';b.className='btn05';b.textContent=q;b.onclick=()=>send(q,true);$('#chat-prompts07').append(b)}
+ mountConversationArchive07(key+'-assistant-archive-v1',{save:$('#chat-save07'),open:$('#chat-open07'),remove:$('#chat-remove07'),status:$('#chat-archive-status07')},()=>chatMessages07,rows=>{chatMessages07=rows;chatRemoteHistory07=[];chatOrHistory07=[];chatDraft07='';input.value='';draw()},()=>chatRemoteBusy07);
  draw();modeUI();
 }
 
