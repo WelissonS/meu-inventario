@@ -752,6 +752,22 @@ label.btn05.file0610{margin:0}
 .pgguess0614{display:flex;align-items:flex-start;gap:8px;margin:4px 0 2px;font-size:13.5px;color:var(--sub05);line-height:1.4}
 .pgguess0614 .ico{width:17px;height:17px;flex:none;margin-top:1px}
 
+
+/* 0.7 — Área de conversas, respeitando o tema e a navegação existentes */
+.chat07{display:flex;flex-direction:column;gap:12px;min-height:calc(100dvh - var(--hdr05) - var(--nav05) - 34px)}
+.chat07-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chat07-top h2{margin:0}.chat07-top button{flex:none}
+.chat07-feed{display:flex;flex-direction:column;gap:12px;flex:1;min-height:180px}
+.chat07-msg{padding:12px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:94%;line-height:1.55}
+.chat07-msg.assistant{background:var(--card05);border:1px solid var(--cardb05);align-self:flex-start}
+.chat07-msg.user{background:var(--navon05);color:var(--navonink05);align-self:flex-end}
+.chat07-msg small{display:block;margin-bottom:5px;font-weight:650;color:inherit;opacity:.78}
+.chat07-prompts{display:flex;flex-wrap:wrap;gap:6px}.chat07-prompts button{font-size:13px;padding:8px 10px;min-height:36px;border-radius:18px}
+.chat07-compose{display:flex;gap:8px;align-items:flex-end}.chat07-compose textarea{min-height:48px;max-height:150px;resize:vertical;background:var(--field05);color:var(--ink);flex:1;border-radius:12px}
+.chat07-compose button{flex:none;min-width:48px;min-height:48px;border-radius:12px}
+.chat07-note{font-size:12px;color:var(--sub05);line-height:1.45;margin:0}
+@media(max-width:390px){.bottom .bar05{gap:3px;padding:6px 4px}.bottom .bar05 button{font-size:11px}.bottom .bar05 button svg.ico{width:23px;height:23px}}
+
 </style></head><body><header><div style="font-size:30px">▣</div><div><h1>Meu Inventário</h1><small style="color:white">Organize. Consuma. Reponha.</small></div></header><main id="main"></main><nav class="bottom" id="nav"></nav><dialog id="dlg"></dialog><input type="file" id="import" accept="application/json,.json" hidden><script>
 'use strict';const $=s=>document.querySelector(s), E=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), key='meu-inventario-v01', families=['Capilares','Perfumaria','Corpo e pele','Higiene pessoal','Farmacinha','Uso geral'], statuses=['Estoque','Em uso','Para doação','Para descarte','Finalizado','Doado','Descartado'];let db={schemaVersion:1,items:[],generalNotes:[],shopping:[],settings:{lowThreshold:20}},view='Início',filter='',family='',query='',listMode='lotes';
 // v0.7 dev: integrate previously validated startup/save gate. No cloud writes.
@@ -1025,8 +1041,8 @@ function actColor05(a){return /Cadastro|Importa/.test(a)?'#24b66d':/Transfer|Con
 
 function header05(){famSync06();if(view!=='Ajustes')set06=null;let n=sum(counts());return `<span class="brand">${logo06(36)}</span><h1>Meu Inventário</h1>${view==='Início'?`<span class="hdrcount05">${n} ${n===1?'unidade':'unidades'}</span>`:''}`}
 function fixNav(){
-  const root=['Produtos','Alertas','Ajustes'];
-  $('#nav').innerHTML=`<div class="bar05">${[['Início','home'],['Produtos','layers'],['Alertas','bell'],['Ajustes','settings']].map(([v,i])=>`<button class="${view===v||(v==='Início'&&!root.includes(view))?'active':''}" onclick="go('${v}')">${ico(i)}<span>${v}</span></button>`).join('')}</div>`
+  const root=['Produtos','Alertas','Assistente','Ajustes'];
+  $('#nav').innerHTML=`<div class="bar05">${[['Início','home'],['Produtos','layers'],['Alertas','bell'],['Assistente','spark'],['Ajustes','settings']].map(([v,i])=>`<button class="${view===v||(v==='Início'&&!root.includes(view))?'active':''}" onclick="go('${v}')">${ico(i)}<span>${v}</span></button>`).join('')}</div>`
 }
 function menu(i,t,d,call,c='',tile=false){return `<button class="menu-row" onclick="${call}">${tile?chip05(i,c||'#9a9a9a',48,26):ico(i,c)}<span class="copy"><strong>${t}</strong>${d?`<small>${d}</small>`:''}</span>${ico('chev')}</button>`}
 
@@ -1057,6 +1073,7 @@ function render05(){
   if(view==='Favoritos'||view==='Reposição')return favPage05();
   if(view==='Histórico')return history03();
   if(view==='Consumo')return consumptionPage();
+  if(view==='Assistente')return chatPage07();
   if(view==='Ajustes')return settings05();
   return products05()
 }
@@ -1541,7 +1558,7 @@ submitAdd=async function(e,id){let before=new Set(db.items.map(x=>x.id));await s
 // v0.6 — versão para o site (GitHub Pages): backup em ZIP numa pasta,
 // mais fontes de pesquisa, foto do Google, espaços da tela redistribuídos
 // =====================================================================
-const VER06='0.7.0-dev.1';
+const VER06='0.7.0-dev.2';
 Object.assign(paths,{
   folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
@@ -4018,6 +4035,44 @@ pagNote0612=function(x){
   if(g.image)it.push('foto escolhida entre as imagens da página');
   if(it.length)$('#dlg .pgok0612')?.insertAdjacentHTML('afterend',`<p class="pgguess0614">${ico('info','#e0a63a')}<span>Palpite do app, confira: ${it.join(' · ')}.</span></p>`)
 };
+
+// 0.7 assistant: live local inventory queries and conversation UI.
+// Cloud generation is deliberately not represented as available until a supported chat contract is connected.
+let chatMessages07=[],chatDraft07='';
+const chatWelcome07='Olá! Posso consultar os produtos registrados neste aparelho, resumir o estoque, verificar validades e localizar itens pelo nome. Neste momento uso consultas locais, sem consumir créditos de IA.';
+function chatLocalAnswer07(question,items){
+ const q=norm(question),n=x=>String(x??'').trim(),rows=Array.isArray(items)?items.filter(x=>x&&typeof x==='object'):[];
+ const live=rows.filter(x=>active(x)),qty=x=>x.reduce((a,b)=>a+(Number.isSafeInteger(b.quantity)&&b.quantity>0?b.quantity:0),0);
+ const line=x=>n(x.name)+(n(x.brand)?' · '+n(x.brand):'')+(n(x.size)?' · '+n(x.size):'')+' — '+qty([x])+' un. · '+n(x.status)+(x.expiry?' · validade '+n(x.expiry):'');
+ const list=(title,x)=>title+'\n'+(x.length?x.slice(0,12).map(line).join('\n')+(x.length>12?'\nMais '+(x.length-12)+' grupos.':''):'Nenhum grupo encontrado.');
+ if(!q)return 'Digite uma pergunta sobre seu inventário.';
+ if(/vencid|venciment|validade|expir/.test(q)){
+  const flagged=live.filter(x=>alertFor(x)!=='Vigente');
+  return list('Atenção à validade: '+qty(flagged)+' unidades em '+flagged.length+' grupos.',flagged);
+ }
+ if(/favorit|reposic|repor|acaband/.test(q))return list('Favoritos em uso com pouco conteúdo:',live.filter(x=>x.favorite&&x.status==='Em uso'&&low(x)));
+ if(/quant|resum|total|inventario|meuestoque|visao geral/.test(q)||q==='estoque'){
+  return 'Seu inventário neste aparelho:\n'+new Set(live.map(x=>x.productId)).size+' produtos ativos · '+qty(live)+' unidades ativas\nEstoque: '+qty(live.filter(x=>x.status==='Estoque'))+'\nEm uso: '+qty(live.filter(x=>x.status==='Em uso'))+'\nPara doação: '+qty(live.filter(x=>x.status==='Para doação'))+'\nPara descarte: '+qty(live.filter(x=>x.status==='Para descarte'))+'\nArquivadas: '+qty(rows.filter(x=>!active(x)));
+ }
+ if(q==='emuso'||q==='produtosemuso')return list('Produtos em uso:',live.filter(x=>x.status==='Em uso'));
+ if(/apagar|excluir|cadastrar|adicionar|alterar|comprar/.test(q))return 'Não altero o inventário pela conversa nesta versão. Use as telas de cadastro e edição para confirmar alterações.';
+ const ignore=new Set(['qual','quais','quanto','quantos','tenho','tem','meu','minha','produto','produtos','buscar','procure','encontre','localize','mostre','onde','esta','estao','de','do','da','o','a','os','as','um','uma','por','favor','no','na']);
+ const words=question.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z0-9]+/g)||[];
+ const terms=words.filter(w=>w.length>=2&&!ignore.has(w)).slice(0,8);
+ const matches=terms.length?live.filter(x=>{const text=norm([x.name,x.brand,x.size,x.category,x.family,x.location,x.barcode].join(' '));return terms.every(t=>text.includes(norm(t))) }):[];
+ return matches.length?list('Encontrei '+matches.length+' grupos, '+qty(matches)+' unidades ativas:',matches):'Não encontrei uma correspondência local para essa pergunta. Tente o nome do produto, “Resumo do estoque”, “Vencimentos” ou “Reposição”. Perguntas abertas e respostas generativas dependem da integração da IA.';
+}
+function chatPage07(){
+ const main=$('#main');main.innerHTML='<section class="chat07"><div class="chat07-top"><div><h2>Assistente</h2><p class="chat07-note">Consulta local · IA na nuvem ainda não conectada</p></div><button class="btn05 sm06" type="button" id="chat-new07">Nova conversa</button></div><div class="chat07-feed" id="chat-feed07" role="log" aria-live="polite" aria-label="Conversa"></div><div class="chat07-prompts" id="chat-prompts07"></div><form class="chat07-compose" id="chat-form07"><textarea id="chat-input07" rows="1" maxlength="600" placeholder="Pergunte sobre seu inventário…" aria-label="Mensagem"></textarea><button class="primary" type="submit" aria-label="Enviar mensagem">Enviar</button></form><p class="chat07-note">Dados permanecem no aparelho. A conversa é temporária e não altera o estoque.</p></section>';
+ const feed=$('#chat-feed07'),input=$('#chat-input07');
+ const draw=()=>{feed.replaceChildren();for(const m of [{role:'assistant',text:chatWelcome07},...chatMessages07]){const el=document.createElement('article'),label=document.createElement('small'),body=document.createElement('div');el.className='chat07-msg '+m.role;label.textContent=m.role==='user'?'Você':'Assistente local';body.textContent=m.text;el.append(label,body);feed.append(el)}};
+ const send=text=>{const q=String(text??'').trim().slice(0,600);if(!q)return;const response=chatLocalAnswer07(q,db.items);chatMessages07.push({role:'user',text:q},{role:'assistant',text:response});if(chatMessages07.length>40)chatMessages07.splice(0,chatMessages07.length-40);chatDraft07='';input.value='';draw();feed.lastElementChild?.scrollIntoView({block:'nearest',behavior:'smooth'})};
+ input.value=chatDraft07;input.oninput=()=>{chatDraft07=input.value};
+ $('#chat-form07').onsubmit=e=>{e.preventDefault();send(input.value)};
+ $('#chat-new07').onclick=()=>{if(chatMessages07.length&&!confirm('Iniciar uma nova conversa local?'))return;chatMessages07=[];chatDraft07='';input.value='';draw()};
+ for(const q of ['Resumo do estoque','Vencimentos','Em uso','Reposição']){const b=document.createElement('button');b.type='button';b.className='btn05';b.textContent=q;b.onclick=()=>send(q);$('#chat-prompts07').append(b)}
+ draw();
+}
 
 
 hydrate04();
