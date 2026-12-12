@@ -4046,16 +4046,17 @@ function chatLocalAnswer07(question,items){
  const line=x=>n(x.name)+(n(x.brand)?' · '+n(x.brand):'')+(n(x.size)?' · '+n(x.size):'')+' — '+qty([x])+' un. · '+n(x.status)+(x.expiry?' · validade '+n(x.expiry):'');
  const list=(title,x)=>title+'\n'+(x.length?x.slice(0,12).map(line).join('\n')+(x.length>12?'\nMais '+(x.length-12)+' grupos.':''):'Nenhum grupo encontrado.');
  if(!q)return 'Digite uma pergunta sobre seu inventário.';
+ if(/apagar|excluir|cadastrar|adicionar|alterar|comprar/.test(q))return 'Não altero o inventário pela conversa nesta versão. Use as telas de cadastro e edição para confirmar alterações.';
  if(/vencid|venciment|validade|expir/.test(q)){
   const flagged=live.filter(x=>alertFor(x)!=='Vigente');
   return list('Atenção à validade: '+qty(flagged)+' unidades em '+flagged.length+' grupos.',flagged);
  }
  if(/favorit|reposic|repor|acaband/.test(q))return list('Favoritos em uso com pouco conteúdo:',live.filter(x=>x.favorite&&x.status==='Em uso'&&low(x)));
- if(/quant|resum|total|inventario|meuestoque|visao geral/.test(q)||q==='estoque'){
+ if(/^(resumodoestoque|resumo|total|inventario|meuinventario|meuestoque|visaogeral|estoque|quantosprodutostenho|quantasunidadestenho|quantosprodutostemnoestoque)$/.test(q)){
   return 'Seu inventário neste aparelho:\n'+new Set(live.map(x=>x.productId)).size+' produtos ativos · '+qty(live)+' unidades ativas\nEstoque: '+qty(live.filter(x=>x.status==='Estoque'))+'\nEm uso: '+qty(live.filter(x=>x.status==='Em uso'))+'\nPara doação: '+qty(live.filter(x=>x.status==='Para doação'))+'\nPara descarte: '+qty(live.filter(x=>x.status==='Para descarte'))+'\nArquivadas: '+qty(rows.filter(x=>!active(x)));
  }
  if(q==='emuso'||q==='produtosemuso')return list('Produtos em uso:',live.filter(x=>x.status==='Em uso'));
- if(/apagar|excluir|cadastrar|adicionar|alterar|comprar/.test(q))return 'Não altero o inventário pela conversa nesta versão. Use as telas de cadastro e edição para confirmar alterações.';
+
  const ignore=new Set(['qual','quais','quanto','quantos','tenho','tem','meu','minha','produto','produtos','buscar','procure','encontre','localize','mostre','onde','esta','estao','de','do','da','o','a','os','as','um','uma','por','favor','no','na']);
  const words=question.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().match(/[a-z0-9]+/g)||[];
  const terms=words.filter(w=>w.length>=2&&!ignore.has(w)).slice(0,8);
