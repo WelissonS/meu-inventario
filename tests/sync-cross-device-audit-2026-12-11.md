@@ -8,3 +8,10 @@
 - Next: finish/review Worker integration using supported authorized tooling, validate guarded HTTP routes in a closed test version, then obtain separate authorization for a new synthetic v5→v6 movement. Preserve previous queue and receipts, validate incremental pull on the second physical device. Do not deploy production, authorize spending or import real inventory.
 
 No personal data, credentials, inventory data from devices, or private transfer report included.
+
+## Follow-up evidence — December 12 UTC
+
+- Independent D1 recomputation at 00:17:07 UTC reproduced the comparison code 2FE7D069671F1714 shown on both physical devices. Same stock v5, cursor 8, four receipts/events, eight changes, no slots or intents, lock 0. Lab subdomain and previews disabled; official deployment unchanged. No database rows written.
+- Earlier audit of all four existing movement receipts confirmed the canonical request hash, result, before/after history, change pair and timestamps (20/20); cascade from slot to movement intent verified in schema. This is evidence for prior operations, not execution of A4.
+- R2 object retrieval returned parsed JSON rather than original bytes. Metadata matches but exact body digest remains unverified; no release of the migration slot. The raw archive must be obtained without transformation through an authorized supported read method, within the free allowance, before reconciliation.
+- Client commits 1b70752f6f75e9e4900a0adda1952571d6eee9ab and 1730f1a718148114a7547d0f93e04a4b0a2929c8 invalidate freshness on failed, hidden or expired queries, preserve the incremental cursor, and discard a query completed across a visibility interruption. Source transport remains false; browser runtime behavior has not yet been tested. The blocked Worker integration is still absent, so A4 is not deployable. No attempt to bypass connector restrictions.
