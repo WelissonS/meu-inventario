@@ -4,7 +4,7 @@
 import {reconstructNativeBackupCandidate} from './backup-zip-content-preview.mjs';
 import {checkCandidatePhotos} from './backup-photo-decode-preflight.mjs';
 import {prepareProtectiveCopy,verifySelectedProtectiveFile} from './backup-protective-copy.mjs';
-const photo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=';
+const photo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaHAAAAFEAMERbpc7AAAAAElFTkSuQmCC';
 const unit={id:'fixture-restore-a',productId:'fixture-restore-p',name:'Fixture A',quantity:1,status:'Estoque',expiry:'2028-02',image:photo};
 const base={schemaVersion:1,items:[unit],generalNotes:[],shopping:[],settings:{theme:'dark'}};
 export const RESTORE_FIXTURE_BASE=JSON.stringify(base);
