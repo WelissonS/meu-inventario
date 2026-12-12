@@ -1558,7 +1558,7 @@ submitAdd=async function(e,id){let before=new Set(db.items.map(x=>x.id));await s
 // v0.6 — versão para o site (GitHub Pages): backup em ZIP numa pasta,
 // mais fontes de pesquisa, foto do Google, espaços da tela redistribuídos
 // =====================================================================
-const VER06='0.7.0-dev.7';
+const VER06='0.7.0-dev.8';
 Object.assign(paths,{
   folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
@@ -4172,22 +4172,46 @@ function buildAssistantInventoryPrompt07(question,items,scope,term='',helpers={a
  const text=compose(lines);
  return text.length<=600?{ok:true,text,matched:matched.length,included:lines.length,omitted:matched.length-lines.length,aggregate:false}:{ok:false,reason:'A pergunta e o resumo excedem o tamanho permitido.'};
 }
+
+// Explicit browser-to-browser handoff. No personal text in URL, no network request with draft.
+function openAssistantDraft07(text,status,button){
+ const target='https://meu-inventario-api.welissonsantos-wsgj.workers.dev';
+ if(location.origin!=='https://welissons.github.io'||typeof text!=='string'||!text.trim()||text.length>600||!globalThis.crypto?.randomUUID)return false;
+ const nonce=crypto.randomUUID();let child=null,timer=null,transferred=false;
+ const finish=message=>{removeEventListener('message',receive);clearTimeout(timer);delete button.dataset.pending;button.disabled=false;status.textContent=message};
+ function receive(e){
+  if(e.origin!==target||e.source!==child||!e.data||e.data.nonce!==nonce)return;
+  if(e.data.type==='inventory-draft-ready-v1'&&!transferred){transferred=true;try{child.postMessage({type:'inventory-draft-v1',nonce,text},target)}catch{finish('A transferência não foi confirmada. Use a opção de copiar.')}} 
+  else if(e.data.type==='inventory-draft-received-v1'&&transferred)finish('Rascunho recebido na IA. Revise e toque em Enviar quando desejar.');
+ }
+ addEventListener('message',receive);
+ try{child=window.open(target+'/assistente/#draft='+nonce,'_blank')}catch{}
+ if(!child){finish('A abertura foi bloqueada. Copie a mensagem e abra a IA protegida.');return false}
+ button.dataset.pending='1';button.disabled=true;status.textContent='Abra a nova aba e autentique-se se necessário. O texto ainda não foi enviado à IA.';
+ timer=setTimeout(()=>finish('A transferência não foi confirmada. Use a opção de copiar e colar.'),120000);
+ return true;
+}
+
 function openAssistantInventoryContext07(initialQuestion,onUse){
  if(localSessionHeld07||localGate07.checkCurrent().status!=='current_matches'){alert('Confira os dados locais antes de preparar o contexto.');return}
  const d=document.createElement('dialog');
- d.innerHTML='<h2>Perguntar à IA sobre o inventário</h2><p>Escolha quais informações deseja compartilhar. A prévia fica neste aparelho até você copiar ou enviar a mensagem.</p><label>Pergunta<textarea id="context-q07" rows="2" maxlength="180" placeholder="Ex.: Quais produtos devo priorizar?"></textarea></label><label>Dados a incluir<select id="context-scope07"><option value="summary">Resumo geral (sem nomes)</option><option value="expiry">Alertas de validade (com nomes)</option><option value="replenish">Reposição de favoritos (com nomes)</option><option value="search">Pesquisar produto (com nomes)</option></select></label><label id="context-term-label07" hidden>Nome ou marca<input id="context-term07" maxlength="80"></label><p id="context-status07" role="status"></p><label>Mensagem exata para a IA<textarea id="context-preview07" rows="8" readonly></textarea></label><p class="chat07-note">Não inclui fotografias, notas, histórico de movimentações, credenciais, identificadores ou arquivos de backup. Os nomes selecionados podem revelar informações privadas. Confira antes de compartilhar.</p><div class="actions"><button type="button" id="context-copy07">Copiar mensagem</button><button type="button" id="context-use07" hidden>Usar no campo de conversa</button><a class="btn05" href="https://meu-inventario-api.welissonsantos-wsgj.workers.dev/assistente/" target="_blank" rel="noopener noreferrer">Abrir IA protegida</a><button type="button" id="context-close07">Fechar</button></div>';
+ d.innerHTML='<h2>Perguntar à IA sobre o inventário</h2><p>Escolha quais informações deseja compartilhar. A prévia fica neste aparelho até você copiar ou enviar a mensagem.</p><label>Pergunta<textarea id="context-q07" rows="2" maxlength="180" placeholder="Ex.: Quais produtos devo priorizar?"></textarea></label><label>Dados a incluir<select id="context-scope07"><option value="summary">Resumo geral (sem nomes)</option><option value="expiry">Alertas de validade (com nomes)</option><option value="replenish">Reposição de favoritos (com nomes)</option><option value="search">Pesquisar produto (com nomes)</option></select></label><label id="context-term-label07" hidden>Nome ou marca<input id="context-term07" maxlength="80"></label><p id="context-status07" role="status"></p><label>Mensagem exata para a IA<textarea id="context-preview07" rows="8" readonly></textarea></label><p class="chat07-note">Não inclui fotografias, notas, histórico de movimentações, credenciais, identificadores ou arquivos de backup. Os nomes selecionados podem revelar informações privadas. Confira antes de compartilhar.</p><div class="actions"><button type="button" id="context-transfer07">Abrir na IA com esta mensagem</button><button type="button" id="context-copy07">Copiar mensagem</button><button type="button" id="context-use07" hidden>Usar no campo de conversa</button><a class="btn05" href="https://meu-inventario-api.welissonsantos-wsgj.workers.dev/assistente/" target="_blank" rel="noopener noreferrer">Abrir IA protegida</a><button type="button" id="context-close07">Fechar</button></div>';
  const find=s=>d.querySelector(s),q=find('#context-q07'),scope=find('#context-scope07'),term=find('#context-term07'),preview=find('#context-preview07'),status=find('#context-status07'),copy=find('#context-copy07'),use=find('#context-use07');
- q.value=String(initialQuestion??'').slice(0,180);use.hidden=!chatOnPrivateOrigin07();let result;
+ q.value=String(initialQuestion??'').slice(0,180);use.hidden=!chatOnPrivateOrigin07();const transfer=find('#context-transfer07');transfer.hidden=location.origin!=='https://welissons.github.io';let result;
  function refresh(){
   find('#context-term-label07').hidden=scope.value!=='search';
   try{
    if(localSessionHeld07||localGate07.checkCurrent().status!=='current_matches')throw Error('held');
    result=buildAssistantInventoryPrompt07(q.value,db.items,scope.value,term.value);
   }catch{result={ok:false,reason:'Não foi possível confirmar os dados locais.'}}
-  preview.value=result.ok?result.text:'';copy.disabled=use.disabled=!result.ok;
+  preview.value=result.ok?result.text:'';copy.disabled=use.disabled=!result.ok;transfer.disabled=!result.ok||transfer.dataset.pending==='1';
   status.textContent=result.ok?(result.aggregate?'Somente totais de '+result.matched+' grupos.':result.included+' de '+result.matched+' grupos incluídos; '+result.omitted+' omitidos pelo limite de contexto.')+' '+result.text.length+'/600 caracteres.':result.reason;
  }
  q.oninput=scope.onchange=term.oninput=refresh;
+ transfer.onclick=()=>{const old=preview.value;refresh();if(!result.ok)return;if(old!==preview.value){status.textContent='Os dados mudaram. Revise a nova mensagem antes de abrir.';return}
+  if(!confirm('Abrir a IA protegida com exatamente o rascunho exibido? A geração só ocorrerá quando você tocar em Enviar na nova tela.'))return;
+  openAssistantDraft07(preview.value,status,transfer);
+ };
  copy.onclick=async()=>{const old=preview.value;refresh();if(!result.ok)return;if(old!==preview.value){status.textContent='Os dados mudaram. Revise a nova mensagem antes de copiar.';return}
   try{await navigator.clipboard.writeText(preview.value);status.textContent='Mensagem copiada. Abra a IA protegida, cole e envie quando quiser.'}catch{preview.focus();preview.select();status.textContent='Selecione e copie o texto manualmente.'}
  };
