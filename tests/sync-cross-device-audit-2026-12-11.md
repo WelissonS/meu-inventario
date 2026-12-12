@@ -320,3 +320,7 @@ No personal data, credentials, inventory data from devices, or private transfer 
   "rowsWritten": 0,
   "checkedAt": "2026-12-12T15:06:36.401Z"
 }. No provider invocation from connector; Access requires owner's interactive authentication. First real response and runtime/browser acceptance pending owner opening https://meu-inventario-api.welissonsantos-wsgj.workers.dev/assistente and sending one message. OpenRouter daily provider quota checked by route at send time, max_price zero and no paid fallback; no claim of account-wide billing verified. Official PWA main unchanged. No inventory migration, new resources or automatic retries. Prior temporary migration lab remains closed.
+
+## Assistant navigation correction .146
+
+- Owner screenshot showed {"error":"not_found"}. Active .145 had an exact GET /assistente route rejecting all query strings and trailing slash. Actual request URL unavailable; cause plausible, not proven. Narrow fix permits GET /assistente and /assistente/ regardless of query (query ignored), after existing owner Access checks. No changes to chat POST, quota, provider settings, or inventory routes. Uploaded .146 version 3c119503-7017-4057-8d31-ff175cf78907, number 153, SHA256 cf0f45a1aefc84ede95d7ff1ec98d3ea2d5d4cbee2b3a5457a13622fe311cf06. All 19 bindings inherited and verified, same runtime, no cron, previews disabled. Deployment 3bd1aea0-52f7-40f8-8e85-ab9b9bf03a29 confirmed 100% active. No provider calls. Authenticated browser verification pending; retry at /assistente/. No inventory changes or new services.
