@@ -49,7 +49,7 @@ function mountConversationArchive07(storageKey,controls,getMessages,restoreMessa
   const history={openrouter:[],gemini:[]};let busy=false;
   const providerName=p=>p==='openrouter'?'OpenRouter':'Gemini';
   function add(role,text){const el=document.createElement('article'),label=document.createElement('small'),body=document.createElement('div');el.className=role==='Você'?'user':'assistant';label.textContent=role;body.textContent=text;el.append(label,body);feed.append(el);el.scrollIntoView({block:'nearest'})}
-  function show(){feed.replaceChildren();add('Assistente','Olá! Converse comigo em português. Não tenho acesso automático ao seu estoque. Escolha um provedor e envie apenas informações que deseja compartilhar.');for(const m of history[mode.value])add(m.role==='user'?'Você':providerName(mode.value),m.text)}
+  function show(){feed.replaceChildren();add('Assistente','Olá! Converse comigo em português. Não tenho acesso automático ao seu estoque. Você pode preparar uma pergunta com os dados selecionados no aplicativo ou digitar uma mensagem. Escolha um provedor e envie apenas informações que deseja compartilhar.');for(const m of history[mode.value])add(m.role==='user'?'Você':providerName(mode.value),m.text)}
   function setBusy(v){busy=v;mode.disabled=send.disabled=fresh.disabled=$('#save').disabled=$('#open').disabled=$('#remove').disabled=v;status.textContent=v?'Aguardando resposta…':'Nenhuma consulta automática.'}
   async function json(res,max=65536){if(!res.headers.get('content-type')?.includes('application/json')||!res.body)throw Error('unavailable');const rd=res.body.getReader(),dec=new TextDecoder('utf-8',{fatal:true});let raw='',n=0;try{for(;;){const {done,value}=await rd.read();if(done)break;n+=value.byteLength;if(n>max){await rd.cancel();throw Error('unavailable')}raw+=dec.decode(value,{stream:true})}raw+=dec.decode()}finally{rd.releaseLock()}return JSON.parse(raw)}
   function archiveMode(){mountConversationArchive07('meu-inventario-assistant-archive-v1-'+mode.value,{save:$('#save'),open:$('#open'),remove:$('#remove'),status:$('#archive-status')},()=>history[mode.value],rows=>{history[mode.value]=rows;show()},()=>busy)}
@@ -80,7 +80,26 @@ function mountConversationArchive07(storageKey,controls,getMessages,restoreMessa
    }catch(e){add('Sistema',e.message==='quota'?'Limite ou franquia não confirmada. A IA foi bloqueada.':e.message==='not_released'?'Este provedor ainda não está liberado. Nenhuma geração foi solicitada.':e.message==='provider_timeout'?'O provedor não respondeu dentro do prazo. Não houve repetição automática.':e.message==='provider_connection'?'Falha de conexão com o provedor. Não houve repetição automática.':e.message==='provider_response'?'O provedor retornou uma resposta inválida ou vazia. Não houve repetição automática.':e.message==='provider_http'?'O provedor recusou a solicitação. Não houve repetição automática.':'Não foi possível confirmar a resposta. Não houve repetição automática.')}
    finally{setBusy(false)}
   };
-  show();archiveMode();
+
+  function acceptInventoryDraft07(){
+   const parent=window.opener,origin='https://welissons.github.io',match=/^#draft=([a-f0-9-]{36})$/.exec(location.hash);
+   if(!parent||!match)return;
+   const nonce=match[1];let timeout;
+   const stop=()=>{removeEventListener('message',receive);clearTimeout(timeout)};
+   function receive(e){
+    if(e.origin!==origin||e.source!==parent||!e.data||e.data.type!=='inventory-draft-v1'||e.data.nonce!==nonce||typeof e.data.text!=='string'||!e.data.text.trim()||e.data.text.length>600)return;
+    if(busy||input.value){stop();status.textContent='Não substituí a mensagem já digitada. Cole o contexto manualmente se desejar.';return}
+    stop();input.value=e.data.text;status.textContent='Rascunho recebido do inventário. Confira antes de enviar.';
+    try{parent.postMessage({type:'inventory-draft-received-v1',nonce},origin)}catch{}
+    try{historyReplace()}catch{}
+   }
+   function historyReplace(){window.history.replaceState(null,'',location.pathname)}
+   addEventListener('message',receive);
+   timeout=setTimeout(stop,120000);
+   try{parent.postMessage({type:'inventory-draft-ready-v1',nonce},origin)}catch{stop()}
+  }
+
+  show();archiveMode();acceptInventoryDraft07();
  };
  const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Assistente | Meu Inventário</title><style nonce="'+nonce+'">:root{color-scheme:light dark;--accent:#17663d}*{box-sizing:border-box}body{font:16px/1.5 system-ui;margin:0;background:Canvas;color:CanvasText}main{max-width:780px;margin:auto;padding:18px;display:flex;flex-direction:column;min-height:100dvh;gap:12px}h1{font-size:24px;margin:0}header{display:flex;align-items:center;justify-content:space-between;gap:8px}p{margin:0}small{display:block;font-size:12px;opacity:.8}button,select,textarea{font:inherit;color:inherit;background:Canvas;border:1px solid GrayText;border-radius:10px;padding:10px}button{cursor:pointer}button:disabled{opacity:.6}.primary{background:var(--accent);color:#fff;border:0}#feed{flex:1;display:flex;flex-direction:column;gap:12px;min-height:220px}article{max-width:94%;padding:12px 14px;border:1px solid GrayText;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}.user{align-self:flex-end;background:var(--accent);color:#fff;border:0}.assistant{align-self:flex-start}form{display:flex;gap:8px;align-items:flex-end}textarea{flex:1;min-width:0;resize:vertical}label{font-size:13px}a{color:inherit}.archive{display:flex;gap:6px;flex-wrap:wrap}.archive select{flex:1;min-width:130px}.archive button{font-size:13px}</style></head><body><main><header><div><small>MEU INVENTÁRIO</small><h1>Assistente</h1></div><button id="fresh" type="button">Nova conversa</button></header><label for="mode">Provedor de IA</label><select id="mode"><option value="openrouter">OpenRouter · modelo gratuito</option><option value="gemini">Gemini · sujeito à liberação</option></select><div class="archive"><button id="save" type="button">Salvar conversa</button><select id="open" aria-label="Conversas salvas"></select><button id="remove" type="button">Excluir salva</button></div><small id="archive-status">Histórico opcional no dispositivo.</small><div id="feed" role="log" aria-live="polite"></div><p id="status" role="status">Nenhuma consulta automática.</p><form id="form"><textarea id="message" rows="2" maxlength="600" required placeholder="Digite sua pergunta…" aria-label="Mensagem"></textarea><button id="send" class="primary" type="submit">Enviar</button></form><small>Histórico salvo somente quando solicitado. Ao enviar uma nova mensagem, até três pares anteriores da conversa aberta podem ser enviados ao mesmo provedor. Não altera produtos nem anexa o estoque. Feche esta aba para voltar ao aplicativo.</small></main><script nonce="'+nonce+'">('+client.toString()+')();</script></body></html>';
  return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"}});
