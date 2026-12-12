@@ -1,7 +1,7 @@
 // General text chat, staged source only. Mount AFTER the existing Worker owner Access check.
 const CHAT_MODEL07='nvidia/nemotron-3.5-super-vl:free';
-const CHAT_PATH07='/v1/assistant/chat';
-const CHAT_STATUS07='/v1/assistant/status';
+const CHAT_PATH07='/v1/assistant/openrouter/chat';
+const CHAT_STATUS07='/v1/assistant/openrouter/status';
 const CHAT_SYSTEM07='Você é o assistente do Meu Inventário. Responda em português do Brasil, de forma clara e concisa. Não afirme conhecer dados do inventário não fornecidos. Não execute ações, não invente dados de produtos, não recomende uso de medicamentos. Não peça chaves ou senhas. Não pesquise na internet.';
 function chatInput07(b){
  if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).sort().join(',')!=='freeConfirmed,messages'||b.freeConfirmed!==true||!Array.isArray(b.messages)||b.messages.length<1||b.messages.length>9||b.messages.length%2!==1)return null;
@@ -11,7 +11,7 @@ function chatInput07(b){
 }
 async function assistantChatRoute07(req,env,origin,dep){
  const result=(status,body)=>dep.reply({automaticRetry:false,paidFallback:false,inventoryWritesEnabled:false,...body},status,origin);
- const ready=env.ASSISTANT_CHAT_ENABLED==='1'&&!!env.OPENROUTER_API_KEY&&dep.model===CHAT_MODEL07;
+ const ready=env.ASSISTANT_OPENROUTER_ENABLED==='1'&&!!env.OPENROUTER_API_KEY&&dep.model===CHAT_MODEL07;
  if(req.method==='GET')return result(200,{ok:true,enabled:ready,provider:'openrouter',model:CHAT_MODEL07,accountBillingVerified:false});
  if(!ready)return result(503,{ok:false,error:'chat_not_released',providerCallBlocked:true});
  if(req.method!=='POST'||req.headers.get('Origin')!==dep.selfOrigin||req.headers.get('X-Inventory-Intent')!=='assistant-chat-v1'||new URL(req.url).search)return result(403,{ok:false,error:'chat_intent_required',providerCallBlocked:true});
