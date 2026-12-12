@@ -1541,7 +1541,7 @@ submitAdd=async function(e,id){let before=new Set(db.items.map(x=>x.id));await s
 // v0.6 — versão para o site (GitHub Pages): backup em ZIP numa pasta,
 // mais fontes de pesquisa, foto do Google, espaços da tela redistribuídos
 // =====================================================================
-const VER06='0.6.14';
+const VER06='0.7.0-dev.1';
 Object.assign(paths,{
   folder:'<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5"/>',
@@ -1641,7 +1641,7 @@ async function unzip06(buf){
 async function urlBytes06(u){let r=await fetch(u);return new Uint8Array(await r.arrayBuffer())}
 function bytesUrl06(b,name){let ty=/\.png$/i.test(name)?'image/png':/\.webp$/i.test(name)?'image/webp':/\.gif$/i.test(name)?'image/gif':'image/jpeg';return new Promise(res=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res('');r.readAsDataURL(new Blob([b],{type:ty}))})}
 async function buildZip06(kind='manual'){
-  const now=new Date(),suf=kind==='auto'?'_auto':kind==='antes'?'_antes_de_restaurar':'',base='Meu_Inventario_backup_'+stamp06(now)+suf,T=tok06(),photos=new Map(),items=[],hist={};
+  const now=new Date(),suf=kind==='auto'?'_auto':kind==='antes'?'_antes_de_restaurar':'',base='Meu_Inventario_backup_'+stamp06(now)+'_'+(globalThis.crypto?.randomUUID?.()||String(now.getTime()))+suf,T=tok06(),photos=new Map(),items=[],hist={};
   for(const a of db.items){
     let x={...a};delete x.history;delete x.consumption;
     let h={};if(a.history!==undefined)h.history=a.history;if(a.consumption!==undefined)h.consumption=a.consumption;hist[a.id]=h;
@@ -1679,18 +1679,629 @@ async function readZip06(file){
   return {db:x,tokens:tk}
 }
 function okDb06(x){return !!x&&x.schemaVersion===1&&Array.isArray(x.items)&&!x.items.some(a=>!a.id||!a.productId||!a.name||!Number.isInteger(a.quantity)||a.quantity<1||!validDate(a.expiry)||!statuses.includes(a.status))&&new Set(x.items.map(a=>a.id)).size===x.items.length}
-async function restoreFile06(f){
+// Integrated development restore. Explicit review; no credential import, background retry or remote access.
+// Existing validated backup modules, bundled without network or external imports.
+const restoreProtection07=(()=>{
+const {inspectNativeBackupZip}=(()=>{
+// Development-only strict reader for the ZIP dialect emitted by zip06.
+// No filesystem extraction, storage mutation, external requests or credential handling.
+// Limits are experimental admission limits, not a claim that larger backups are corrupt.
+const ZIP_LIMITS=Object.freeze({archive:64*1024*1024,expanded:128*1024*1024,entry:16*1024*1024,count:2048,name:512});
+const bad=code=>{throw Error(code)};
+const crcTable=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let i=0;i<8;i++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function safeName(n){return n.length>0&&!/[\\\u0000-\u001f\u007f:]/.test(n)&&n.split('/').every(p=>p&&p!=='.'&&p!=='..')&&n.normalize('NFC')===n}
+async function inflateBounded(body,size){
+ if(typeof DecompressionStream!=='function')bad('zip_deflate_unavailable');
+ let reader;
+ try{
+  reader=new Blob([body]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const output=new Uint8Array(size);let offset=0;
+  for(;;){const {done,value}=await reader.read();if(done)break;if(offset+value.length>size){await reader.cancel();bad('zip_expansion_mismatch')}output.set(value,offset);offset+=value.length}
+  if(offset!==size)bad('zip_expansion_mismatch');return output;
+ }finally{reader?.releaseLock()}
+}
+async function inspectNativeBackupZip(input){
+ if(!(input instanceof Uint8Array))bad('zip_input_required');
+ const L=ZIP_LIMITS;if(input.length<22||input.length>L.archive)bad('zip_archive_limit');
+ // Snapshot bytes so callers cannot change the archive during asynchronous decompression.
+ const u=input.slice(),v=new DataView(u.buffer),e=u.length-22;
+ const u16=p=>v.getUint16(p,true),u32=p=>v.getUint32(p,true);
+ if(u32(e)!==0x06054b50||u16(e+20)!==0)bad('zip_end_invalid');
+ const n=u16(e+10),size=u32(e+12),cd=u32(e+16);
+ if(u16(e+4)||u16(e+6)||u16(e+8)!==n||!n||n>L.count||cd+size!==e)bad('zip_directory_invalid');
+ let p=cd,total=0;const descriptors=[],names=new Set(),dec=new TextDecoder('utf-8',{fatal:true});
+ for(let i=0;i<n;i++){
+  if(p+46>e||u32(p)!==0x02014b50)bad('zip_central_header');
+  const flags=u16(p+8),method=u16(p+10),crc=u32(p+16),cs=u32(p+20),us=u32(p+24),nl=u16(p+28),xl=u16(p+30),cl=u16(p+32),lo=u32(p+42);
+  if(flags!==0x0800||![0,8].includes(method)||xl||cl||u16(p+34)!==0||!nl||nl>L.name||p+46+nl>e)bad('zip_unsupported_dialect');
+  if(us>L.entry||cs>L.entry||(total+=us)>L.expanded)bad('zip_expansion_limit');
+  const name=dec.decode(u.subarray(p+46,p+46+nl));
+  if(!safeName(name)||names.has(name.toLowerCase()))bad('zip_name_invalid_or_duplicate');names.add(name.toLowerCase());
+  if(lo+30>cd||u32(lo)!==0x04034b50)bad('zip_local_header');
+  const localNl=u16(lo+26),localXl=u16(lo+28),bodyStart=lo+30+localNl+localXl;
+  if(localXl||localNl!==nl||bodyStart+cs>cd||u16(lo+6)!==flags||u16(lo+8)!==method||u32(lo+14)!==crc||u32(lo+18)!==cs||u32(lo+22)!==us||dec.decode(u.subarray(lo+30,lo+30+localNl))!==name)bad('zip_header_mismatch');
+  if(method===0&&cs!==us)bad('zip_stored_size_mismatch');
+  descriptors.push({name,method,crc,cs,us,lo,bodyStart});p+=46+nl;
+ }
+ if(p!==e)bad('zip_directory_size_mismatch');
+ let cursor=0;for(const d of [...descriptors].sort((a,b)=>a.lo-b.lo)){if(d.lo!==cursor)bad('zip_overlap_or_gap');cursor=d.bodyStart+d.cs}if(cursor!==cd)bad('zip_overlap_or_gap');
+ const entries=new Map();
+ for(const d of descriptors){
+  const body=u.subarray(d.bodyStart,d.bodyStart+d.cs);
+  const bytes=d.method===0?body.slice():await inflateBounded(body,d.us);
+  if(bytes.length!==d.us||crc32(bytes)!==d.crc)bad('zip_crc_or_size_mismatch');
+  entries.set(d.name,bytes);
+ }
+ return {status:'structure_verified',entries,entryCount:n,expandedBytes:total,archiveBytes:u.length,restorationAuthorized:false};
+}
+
+return {inspectNativeBackupZip};})();
+const {inspectLegacyStartup}=(()=>{
+// Development-only startup preflight. Does not write, clear, repair or migrate storage.
+// The caller must hold all saves on any status other than "loaded".
+// A missing key is not permission to initialize: require a separate explicit decision.
+const LEGACY_KEY='meu-inventario-v01';
+const object=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const statuses=new Set(['Estoque','Em uso','Para doação','Para descarte','Finalizado','Doado','Descartado']);
+const text=x=>typeof x==='string'&&x.trim().length>0;
+function validExpiry(v){
+ if(v===undefined||v===null||v==='')return true;
+ if(typeof v!=='string'||!/^\d{4}-(0[1-9]|1[0-2])(-\d{2})?$/.test(v))return false;
+ if(v.length===7)return true;
+ const [y,m,d]=v.split('-').map(Number);
+ const days=[31,y%4===0&&(y%100!==0||y%400===0)?29:28,31,30,31,30,31,31,30,31,30,31];
+ return d>=1&&d<=days[m-1];
+}
+const held=status=>({status,allowExistingData:false,requiresReview:true,storageChanged:false});
+function inspectLegacyStartup(storage){
+ let raw;
+ try{raw=storage.getItem(LEGACY_KEY)}catch{return held('storage_unavailable')}
+ if(raw===null)return held('missing_requires_review');
+ if(typeof raw!=='string')return held('invalid_storage_value');
+ let data;
+ try{data=JSON.parse(raw)}catch{return held('unreadable_json')}
+ if(!object(data))return held('invalid_structure');
+ if(data.schemaVersion!==1)return held('unsupported_schema');
+ if(!Array.isArray(data.items))return held('invalid_structure');
+ const seen=new Set();
+ for(const item of data.items){
+  if(!object(item)||!text(item.id)||!text(item.productId)||!text(item.name)||!Number.isSafeInteger(item.quantity)||item.quantity<1||!statuses.has(item.status)||!validExpiry(item.expiry))return held('invalid_item');
+  if(seen.has(item.id))return held('duplicate_item_id');
+  seen.add(item.id);
+ }
+ // Only check optional containers if present. Preserve every unknown field.
+ if(('settings' in data&&!object(data.settings))||('generalNotes' in data&&!Array.isArray(data.generalNotes))||('shopping' in data&&!Array.isArray(data.shopping)))return held('invalid_structure');
+ return {status:'loaded',allowExistingData:true,requiresReview:false,storageChanged:false,data};
+}
+
+return {inspectLegacyStartup};})();
+const {checkCandidatePhotos}=(()=>{
+// Development-only photo admission and browser decode check. No network or storage.
+// Bounds are experimental; unsupported images require review, not deletion.
+const fail=code=>{throw Error(code)};
+const MAX_BYTES=8*1024*1024,MAX_SIDE=4096,MAX_PIXELS=8*1024*1024,MAX_TOTAL=32*1024*1024;
+function dimensions(bytes,mime){
+ const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=bytes.length;
+ const ascii=(p,k)=>String.fromCharCode(...bytes.subarray(p,p+k));
+ const u24=p=>bytes[p]+bytes[p+1]*256+bytes[p+2]*65536;
+ let w,h;
+ if(mime==='image/png'){
+  if(n<33||![137,80,78,71,13,10,26,10].every((x,i)=>bytes[i]===x)||v.getUint32(8)!==13||ascii(12,4)!=='IHDR')fail('photo_header_review');
+  w=v.getUint32(16);h=v.getUint32(20);
+ }else if(mime==='image/gif'){
+  if(n<13||!['GIF87a','GIF89a'].includes(ascii(0,6)))fail('photo_header_review');
+  w=v.getUint16(6,true);h=v.getUint16(8,true);
+ }else if(mime==='image/webp'){
+  if(n<30||ascii(0,4)!=='RIFF'||ascii(8,4)!=='WEBP'||v.getUint32(4,true)+8!==n)fail('photo_header_review');
+  const type=ascii(12,4),len=v.getUint32(16,true);
+  if(20+len+(len&1)>n)fail('photo_header_review');
+  if(type==='VP8X'&&len===10){w=1+u24(24);h=1+u24(27)}
+  else if(type==='VP8L'&&len>=5&&bytes[20]===47){const d=v.getUint32(21,true);w=(d&16383)+1;h=((d>>>14)&16383)+1}
+  else if(type==='VP8 '&&len>=10&&(bytes[20]&1)===0&&bytes[23]===157&&bytes[24]===1&&bytes[25]===42){w=v.getUint16(26,true)&16383;h=v.getUint16(28,true)&16383}
+  else fail('photo_header_review');
+ }else if(mime==='image/jpeg'){
+  if(n<4||bytes[0]!==255||bytes[1]!==216||bytes[n-2]!==255||bytes[n-1]!==217)fail('photo_header_review');
+  let p=2;
+  const sof=new Set([192,193,194,195,197,198,199,201,202,203,205,206,207]);
+  while(p<n-1){
+   if(bytes[p++]!==255)fail('photo_header_review');
+   while(p<n&&bytes[p]===255)p++;
+   const m=bytes[p++];
+   if(m===218||m===217)break;
+   if(m===0||m===216||m===1||m>=208&&m<=215||p+2>n)fail('photo_header_review');
+   const len=v.getUint16(p);
+   if(len<2||p+len>n)fail('photo_header_review');
+   if(sof.has(m)){if(len<8)fail('photo_header_review');h=v.getUint16(p+3);w=v.getUint16(p+5);break}
+   p+=len;
+  }
+ }else fail('photo_mime_review');
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w>MAX_SIDE||h>MAX_SIDE||w*h>MAX_PIXELS)fail('photo_dimensions_review');
+ return {width:w,height:h};
+}
+function parsePhoto(url){
+ if(typeof url!=='string'||url.length>Math.ceil(MAX_BYTES/3)*4+64)fail('photo_size_review');
+ const m=/^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(url);
+ if(!m||m[2].length%4!==0)fail('photo_data_url_review');
+ let raw;try{raw=atob(m[2]);if(btoa(raw)!==m[2])fail('photo_data_url_review')}catch{fail('photo_data_url_review')}
+ if(!raw.length||raw.length>MAX_BYTES)fail('photo_size_review');
+ const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ return {mime:m[1],bytes,...dimensions(bytes,m[1])};
+}
+// Inject a decoder for tests only. Its success is not independent browser evidence.
+async function checkCandidatePhotos(candidateJson,{decode=globalThis.createImageBitmap}={}){
+ if(typeof candidateJson!=='string'||candidateJson.length>8*1024*1024)fail('photo_candidate_review');
+ let data;try{data=JSON.parse(candidateJson)}catch{fail('photo_candidate_review')}
+ if(!data||!Array.isArray(data.items))fail('photo_candidate_review');
+ const urls=new Set();
+ for(const i of data.items){if(!i||typeof i!=='object')fail('photo_candidate_review');if(i.image!==undefined&&i.image!==null&&i.image!=='')urls.add(i.image)}
+ let pixels=0;const images=[];
+ // Inspect every header and total before requesting any decode.
+ for(const url of urls){const p=parsePhoto(url);pixels+=p.width*p.height;if(pixels>MAX_TOTAL)fail('photo_total_pixels_review');images.push(p)}
+ if(images.length&&typeof decode!=='function')fail('photo_decoder_unavailable');
+ for(const p of images){
+  let bitmap;
   try{
-    let x,tk=null;
-    if(/\.zip$/i.test(f.name)||/zip/.test(f.type)){let r=await readZip06(f);x=r.db;tk=r.tokens}else x=JSON.parse(await f.text());
-    if(!okDb06(x))throw Error('formato inválido (não parece um backup do Meu Inventário)');
-    let n=sum(x.items.filter(active)),fotos=new Set(x.items.map(a=>a.image).filter(v=>/^data:/.test(v||''))).size;
-    if(!await ask04('Restaurar backup?',`Trocar os dados de agora por ${n} unidades ativas${fotos?` e ${fotos} ${fotos===1?'foto':'fotos'}`:''}${tk&&(tk.si5||tk.cosmos||tk.googleCx||tk.ocr)?', com as chaves de pesquisa':''}?${db.items.length&&dir06?' Antes, salvo uma cópia do que está agora na sua pasta de backup.':''}`))return;
-    if(db.items.length&&dir06&&!(await saveToDir06('antes',true).catch(()=>false)))throw Error('a cópia de proteção não foi confirmada; os dados atuais foram preservados');
-    db=x;hydrate04();restoreFamilies();skipAuto06=true;try{save()}finally{skipAuto06=false}
-    if(tk){let t=tok06();for(const k of ['si5','cosmos','googleCx','ocr'])if(tk[k])t[k]=tk[k];try{localStorage.setItem(TK06,JSON.stringify(t))}catch(e){alert('Inventário salvo, mas não foi possível confirmar as chaves de pesquisa.')}}
-    closeDlg();go('Início');toast06('Backup restaurado.')
-  }catch(err){alert('Não foi possível restaurar: '+err.message)}
+   bitmap=await decode(new Blob([p.bytes],{type:p.mime}),{imageOrientation:'none'});
+   if(!bitmap||bitmap.width!==p.width||bitmap.height!==p.height||typeof bitmap.close!=='function')fail('photo_decode_dimensions_review');
+  }catch(e){if(e?.message==='photo_decode_dimensions_review')throw e;fail('photo_decode_failed')}
+  finally{if(typeof bitmap?.close==='function')bitmap.close()}
+ }
+ return {status:'photo_checks_passed',uniquePhotos:images.length,totalPixels:pixels,decoderInvoked:images.length>0,browserDecoderUsed:images.length>0&&decode===globalThis.createImageBitmap,restorationAuthorized:false,storageChanged:false};
+}
+
+return {checkCandidatePhotos};})();
+const {checkConservativeCandidatePhotos}=(()=>{
+// Experimental conservative admission before the existing photo decoder.
+// Unsupported animation or orientation metadata is held for review, never rewritten.
+const fail=code=>{throw Error(code)};
+const LIMIT=8*1024*1024;
+function inspectVariant(bytes,mime){
+ const n=bytes.length,v=new DataView(bytes.buffer,bytes.byteOffset,n);
+ const ascii=(p,k)=>String.fromCharCode(...bytes.subarray(p,p+k));
+ const need=(p,k)=>{if(p<0||k<0||p+k>n)fail('photo_container_review')};
+ if(mime==='image/png'){
+  if(n<33||![137,80,78,71,13,10,26,10].every((x,i)=>bytes[i]===x))fail('photo_container_review');
+  let p=8,end=false,first=true;
+  while(p<n){need(p,12);const size=v.getUint32(p),type=ascii(p+4,4);need(p+8,size+4);
+   if(first&&(type!=='IHDR'||size!==13))fail('photo_container_review');first=false;
+   if(['acTL','fcTL','fdAT'].includes(type))fail('photo_animation_review');
+   if(type==='eXIf')fail('photo_orientation_review');
+   p+=12+size;
+   if(type==='IEND'){if(size!==0||p!==n)fail('photo_container_review');end=true;break}
+  }
+  if(!end)fail('photo_container_review');
+ }else if(mime==='image/gif'){
+  if(n<13||!['GIF87a','GIF89a'].includes(ascii(0,6)))fail('photo_container_review');
+  let p=13,frames=0,end=false;
+  if(bytes[10]&128)p+=3*(1<<((bytes[10]&7)+1));
+  need(p,0);
+  const blocks=()=>{while(true){need(p,1);const k=bytes[p++];if(!k)return;need(p,k);p+=k}};
+  while(p<n){const marker=bytes[p++];
+   if(marker===0x3b){if(p!==n)fail('photo_container_review');end=true;break}
+   if(marker===0x21){need(p,1);const label=bytes[p++];if(label===0xff){need(p,1);const k=bytes[p];need(p+1,k);if(k===11&&['NETSCAPE2.0','ANIMEXTS1.0'].includes(ascii(p+1,11)))fail('photo_animation_review')}blocks();continue}
+   if(marker!==0x2c)fail('photo_container_review');
+   need(p,9);const flags=bytes[p+8];p+=9;
+   if(++frames>1)fail('photo_animation_review');
+   if(flags&128)p+=3*(1<<((flags&7)+1));
+   need(p,1);p++;blocks();
+  }
+  if(!end||frames!==1)fail('photo_container_review');
+ }else if(mime==='image/webp'){
+  if(n<20||ascii(0,4)!=='RIFF'||ascii(8,4)!=='WEBP'||v.getUint32(4,true)+8!==n)fail('photo_container_review');
+  let p=12,images=0;
+  while(p<n){need(p,8);const type=ascii(p,4),size=v.getUint32(p+4,true);need(p+8,size+(size&1));
+   if(type==='VP8X'){if(size!==10||p!==12)fail('photo_container_review');const f=bytes[p+8];if(f&2)fail('photo_animation_review');if(f&8)fail('photo_orientation_review')}
+   if(type==='ANIM'||type==='ANMF')fail('photo_animation_review');
+   if(type==='EXIF')fail('photo_orientation_review');
+   if(type==='VP8 '||type==='VP8L')images++;
+   p+=8+size+(size&1);
+  }
+  if(images!==1||p!==n)fail('photo_container_review');
+ }else if(mime==='image/jpeg'){
+  if(n<4||bytes[0]!==255||bytes[1]!==216||bytes[n-2]!==255||bytes[n-1]!==217)fail('photo_container_review');
+  // Scan marker segments throughout the stream, including between progressive scans.
+  let p=2,scan=false,seenScan=false,ended=false;
+  while(p<n){
+   if(scan){while(p<n&&bytes[p]!==255)p++;if(p===n)break}
+   if(bytes[p++]!==255)fail('photo_container_review');
+   while(p<n&&bytes[p]===255)p++;
+   need(p,1);const m=bytes[p++];
+   if(scan&&(m===0||m>=208&&m<=215))continue;
+   scan=false;
+   if(m===217){if(p!==n||!seenScan)fail('photo_container_review');ended=true;break}
+   if(m===0||m===216||m===1||m>=208&&m<=215)fail('photo_container_review');
+   need(p,2);const size=v.getUint16(p);if(size<2)fail('photo_container_review');need(p,size);
+   // APP1 may contain EXIF or XMP orientation: hold all rather than guess.
+   if(m===225)fail('photo_orientation_review');
+   p+=size;if(m===218){scan=true;seenScan=true}
+  }
+  if(!ended)fail('photo_container_review');
+ }else fail('photo_data_url_review');
+}
+async function checkConservativeCandidatePhotos(candidateJson,options={}){
+ if(typeof candidateJson!=='string'||candidateJson.length>LIMIT)fail('photo_candidate_review');
+ let data;try{data=JSON.parse(candidateJson)}catch{fail('photo_candidate_review')}
+ if(!data||!Array.isArray(data.items))fail('photo_candidate_review');
+ const urls=new Set();
+ for(const item of data.items){if(!item||typeof item!=='object')fail('photo_candidate_review');if(item.image!==undefined&&item.image!==null&&item.image!=='')urls.add(item.image)}
+ for(const url of urls){
+  if(typeof url!=='string'||url.length>Math.ceil(LIMIT/3)*4+64)fail('photo_size_review');
+  const m=/^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(url);
+  if(!m||m[2].length%4!==0)fail('photo_data_url_review');
+  let raw;try{raw=atob(m[2]);if(btoa(raw)!==m[2])fail('photo_data_url_review')}catch{fail('photo_data_url_review')}
+  if(!raw.length||raw.length>LIMIT)fail('photo_size_review');
+  inspectVariant(Uint8Array.from(raw,c=>c.charCodeAt(0)),m[1]);
+ }
+ const result=await checkCandidatePhotos(candidateJson,options);
+ return {...result,variantPolicy:'static_without_recognized_orientation_metadata',animationFullyDecoded:false,sourceImagesRewritten:false};
+}
+
+return {checkConservativeCandidatePhotos};})();
+const {reconstructNativeBackupCandidate}=(()=>{
+// Development-only semantic preview of the native split ZIP format.
+// Never imports credentials, writes storage, decodes images, or fetches URLs.
+// Preview returns aggregate counts; explicit reconstruction returns a private in-memory candidate.
+// Unsupported content requires review.
+const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const owns=(o,k)=>Object.hasOwn(o,k);
+const badContent=code=>{throw Error(code)};
+const dangerous=new Set(['__proto__','prototype','constructor']);
+// Check decoded property names before JSON.parse can silently discard duplicates.
+function rejectDuplicateKeys(raw){
+ let p=0;
+ const ws=()=>{while(p<raw.length&&/[ \t\r\n]/.test(raw[p]))p++};
+ function string(){
+  const start=p;if(raw[p++]!=='"')badContent('backup_json_invalid');
+  while(p<raw.length){
+   const c=raw[p++];
+   if(c==='"')return JSON.parse(raw.slice(start,p));
+   if(c==='\\'){if(p>=raw.length)badContent('backup_json_invalid');p++}
+  }
+  badContent('backup_json_invalid');
+ }
+ function value(depth){
+  if(depth>64)badContent('backup_json_depth_review');ws();
+  if(raw[p]==='{'){
+   p++;ws();const keys=new Set();if(raw[p]==='}'){p++;return}
+   while(true){
+    ws();const k=string();
+    if(keys.has(k))badContent('backup_duplicate_json_key');
+    if(dangerous.has(k))badContent('backup_unsafe_key');
+    keys.add(k);ws();if(raw[p++]!==':')badContent('backup_json_invalid');
+    value(depth+1);ws();const c=raw[p++];if(c==='}')return;if(c!==',')badContent('backup_json_invalid');
+   }
+  }
+  if(raw[p]==='['){
+   p++;ws();if(raw[p]===']'){p++;return}
+   while(true){value(depth+1);ws();const c=raw[p++];if(c===']')return;if(c!==',')badContent('backup_json_invalid')}
+  }
+  if(raw[p]==='"'){string();return}
+  const start=p;while(p<raw.length&&!/[ \t\r\n,\]}]/.test(raw[p]))p++;
+  if(p===start)badContent('backup_json_invalid');
+  const primitive=JSON.parse(raw.slice(start,p));
+  if(typeof primitive==='number'&&(!Number.isFinite(primitive)||(Number.isInteger(primitive)&&!Number.isSafeInteger(primitive))))badContent('backup_number_review');
+ }
+ value(0);ws();if(p!==raw.length)badContent('backup_json_invalid');
+}
+function parseEntry(bytes){
+ try{
+  const raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  rejectDuplicateKeys(raw);
+  return JSON.parse(raw);
+ }catch(e){if(typeof e.message==='string'&&e.message.startsWith('backup_'))throw e;badContent('backup_json_invalid')}
+}
+function photoSignature(bytes,path){
+ const ext=path.split('.').pop().toLowerCase();
+ const prefix=(...p)=>p.every((x,i)=>bytes[i]===x);
+ const ascii=(start,end)=>String.fromCharCode(...bytes.subarray(start,end));
+ if(ext==='png')return bytes.length>=24&&prefix(137,80,78,71,13,10,26,10)&&ascii(12,16)==='IHDR';
+ if(ext==='jpg'||ext==='jpeg')return bytes.length>=4&&prefix(255,216,255)&&bytes[bytes.length-2]===255&&bytes[bytes.length-1]===217;
+ if(ext==='gif')return bytes.length>=13&&['GIF87a','GIF89a'].includes(ascii(0,6));
+ if(ext==='webp')return bytes.length>=16&&ascii(0,4)==='RIFF'&&ascii(8,12)==='WEBP'&&new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(4,true)+8===bytes.length;
+ return false;
+}
+async function inspectNativeContent(input){
+ const zip=await inspectNativeBackupZip(input),m=zip.entries,names=[...m.keys()];
+ const roots=names.filter(n=>n==='produtos.json'||n.endsWith('/produtos.json'));
+ if(roots.length!==1)badContent('backup_product_root_review');
+ const root=roots[0].slice(0,-'produtos.json'.length);
+ if(root&&root.slice(0,-1).includes('/'))badContent('backup_root_review');
+ const required=['LEIA-ME.txt','produtos.json','historico.json','configuracoes.json'];
+ if(required.some(n=>!m.has(root+n)))badContent('backup_required_file_missing');
+ const photoPath=/^fotos\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:jpg|jpeg|png|gif|webp)$/i;
+ const relative=names.map(n=>{if(!n.startsWith(root))badContent('backup_multiple_roots');return n.slice(root.length)});
+ if(relative.some(n=>!required.includes(n)&&n!=='tokens.json'&&!photoPath.test(n)))badContent('backup_unrecognized_entry');
+ const read=n=>parseEntry(m.get(root+n));
+ const pr=read('produtos.json'),hi=read('historico.json'),cf=read('configuracoes.json');
+ if(!obj(pr)||pr.app!=='Meu Inventário'||pr.formato!=='backup-zip'||pr.schemaVersion!==1||typeof pr.versao!=='string'||!Array.isArray(pr.items))badContent('backup_products_review');
+ if(!obj(hi)||hi.schemaVersion!==1||!obj(hi.items))badContent('backup_history_review');
+ if(!obj(cf)||cf.schemaVersion!==1||!obj(cf.settings)||!Array.isArray(cf.generalNotes)||!Array.isArray(cf.shopping)||!obj(cf.extra))badContent('backup_settings_review');
+ const reserved=['schemaVersion','items','settings','generalNotes','shopping'];
+ if(reserved.some(k=>owns(cf.extra,k)))badContent('backup_extra_conflict');
+ const validated=inspectLegacyStartup({getItem(){return JSON.stringify({schemaVersion:1,items:pr.items,settings:cf.settings,generalNotes:cf.generalNotes,shopping:cf.shopping,...cf.extra})}});
+ if(validated.status!=='loaded')badContent('backup_item_validation');
+ const ids=new Set(pr.items.map(i=>i.id)),products=new Set(),photos=new Set(),counts={active:0,archived:0,history:0,consumption:0};
+ if(Object.keys(hi.items).length!==ids.size||[...ids].some(id=>!owns(hi.items,id)))badContent('backup_history_membership');
+ for(const item of pr.items){
+  products.add(item.productId);
+  const field=['Finalizado','Doado','Descartado'].includes(item.status)?'archived':'active';
+  counts[field]+=item.quantity;
+  if(!Number.isSafeInteger(counts[field]))badContent('backup_quantity_overflow');
+  const h=hi.items[item.id];
+  if(!obj(h)||Object.keys(h).some(k=>!['history','consumption'].includes(k))||owns(item,'history')||owns(item,'consumption'))badContent('backup_history_conflict');
+  for(const k of ['history','consumption'])if(owns(h,k)){
+   if(!Array.isArray(h[k])||h[k].some(e=>!obj(e)))badContent('backup_history_entry_review');
+   counts[k]+=h[k].length;
+  }
+  if(item.image!==undefined&&item.image!==null&&item.image!==''){
+   if(typeof item.image!=='string'||!photoPath.test(item.image))badContent('backup_image_reference_review');
+   if(!m.has(root+item.image))badContent('backup_photo_missing');
+   photos.add(item.image);
+  }
+ }
+ const actualPhotos=relative.filter(n=>photoPath.test(n));
+ if(actualPhotos.length!==photos.size||actualPhotos.some(n=>!photos.has(n)))badContent('backup_unreferenced_photo');
+ for(const n of actualPhotos)if(!photoSignature(m.get(root+n),n))badContent('backup_photo_signature_review');
+ const hasTokens=m.has(root+'tokens.json');
+ // Deliberately do not parse or return tokens; CRC was checked by the ZIP reader.
+ const preview={status:'content_preview_verified',summary:{groups:pr.items.length,products:products.size,activeUnits:counts.active,archivedUnits:counts.archived,historyEntries:counts.history,consumptionEntries:counts.consumption,photos:photos.size,customRootFields:Object.keys(cf.extra).length,credentialFilePresent:hasTokens},credentialContentsValidated:false,photoDecodeVerified:false,restorationAuthorized:false,storageChanged:false};
+ return {preview,pr,hi,cf,photoBytes:new Map(actualPhotos.map(n=>[n,m.get(root+n)]))};
+}
+async function previewNativeBackupZip(input){return (await inspectNativeContent(input)).preview}
+const CANDIDATE_LIMIT=8*1024*1024;
+function dataUrl(path,bytes){
+ const ext=path.split('.').pop().toLowerCase(),mime=ext==='jpg'||ext==='jpeg'?'image/jpeg':'image/'+ext;
+ // Chunk size divisible by three so concatenated base64 has padding only at the end.
+ let encoded='';for(let i=0;i<bytes.length;i+=12288)encoded+=btoa(String.fromCharCode(...bytes.subarray(i,i+12288)));
+ return 'data:'+mime+';base64,'+encoded;
+}
+// Produces an in-memory candidate only. No actual restore, credential import or photo decode.
+async function reconstructNativeBackupCandidate(input){
+ const {preview,pr,hi,cf,photoBytes}=await inspectNativeContent(input);
+ let estimated=0;
+ for(const i of pr.items)if(photoBytes.has(i.image)){
+  estimated+=4*Math.ceil(photoBytes.get(i.image).length/3)+64;
+  if(estimated>CANDIDATE_LIMIT)badContent('backup_candidate_size_review');
+ }
+ const photoUrls=new Map([...photoBytes].map(([n,b])=>[n,dataUrl(n,b)]));
+ const items=pr.items.map(i=>{
+  const item={...i},h=hi.items[i.id];
+  if(owns(h,'history'))item.history=h.history;
+  if(owns(h,'consumption'))item.consumption=h.consumption;
+  if(photoUrls.has(i.image))item.image=photoUrls.get(i.image);
+  return item;
+ });
+ const data={schemaVersion:1,items,generalNotes:cf.generalNotes,shopping:cf.shopping,settings:cf.settings,...cf.extra};
+ const candidateJson=JSON.stringify(data),bytes=new TextEncoder().encode(candidateJson);
+ if(bytes.length>CANDIDATE_LIMIT)badContent('backup_candidate_size_review');
+ if(inspectLegacyStartup({getItem(){return candidateJson}}).status!=='loaded')badContent('backup_reconstructed_candidate_review');
+ const candidateSha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ return {...preview,status:'candidate_prepared_in_memory',candidateJson,candidateSha256,candidateBytes:bytes.length,credentialsIncluded:false,photoDecodeVerified:false,restorationAuthorized:false,storageChanged:false};
+}
+
+return {reconstructNativeBackupCandidate};})();
+const {inspectConservativeBackup}=(()=>{
+// Development-only unified conservative backup admission, derived from legacy preview cf06232c80b39159a9e6be0798400ab0e80ddec3.
+// Explicit layout only. Existing validated modules remain unchanged.
+// Exact original UTF-8 JSON retained. No default insertion, hydration, network or migration.
+const LIMIT=8*1024*1024;
+const badContent=code=>{throw Error(code)};
+const dangerous=new Set(['__proto__','prototype','constructor']);
+// Check decoded property names before JSON.parse can silently discard duplicates.
+function rejectDuplicateKeys(raw){
+ let p=0;
+ const ws=()=>{while(p<raw.length&&/[ \t\r\n]/.test(raw[p]))p++};
+ function string(){
+  const start=p;if(raw[p++]!=='"')badContent('backup_json_invalid');
+  while(p<raw.length){
+   const c=raw[p++];
+   if(c==='"')return JSON.parse(raw.slice(start,p));
+   if(c==='\\'){if(p>=raw.length)badContent('backup_json_invalid');p++}
+  }
+  badContent('backup_json_invalid');
+ }
+ function value(depth){
+  if(depth>64)badContent('backup_json_depth_review');ws();
+  if(raw[p]==='{'){
+   p++;ws();const keys=new Set();if(raw[p]==='}'){p++;return}
+   while(true){
+    ws();const k=string();
+    if(keys.has(k))badContent('backup_duplicate_json_key');
+    if(dangerous.has(k))badContent('backup_unsafe_key');
+    keys.add(k);ws();if(raw[p++]!==':')badContent('backup_json_invalid');
+    value(depth+1);ws();const c=raw[p++];if(c==='}')return;if(c!==',')badContent('backup_json_invalid');
+   }
+  }
+  if(raw[p]==='['){
+   p++;ws();if(raw[p]===']'){p++;return}
+   while(true){value(depth+1);ws();const c=raw[p++];if(c===']')return;if(c!==',')badContent('backup_json_invalid')}
+  }
+  if(raw[p]==='"'){string();return}
+  const start=p;while(p<raw.length&&!/[ \t\r\n,\]}]/.test(raw[p]))p++;
+  if(p===start)badContent('backup_json_invalid');
+  const primitive=JSON.parse(raw.slice(start,p));
+  if(typeof primitive==='number'&&(!Number.isFinite(primitive)||(Number.isInteger(primitive)&&!Number.isSafeInteger(primitive))))badContent('backup_number_review');
+ }
+ value(0);ws();if(p!==raw.length)badContent('backup_json_invalid');
+}
+
+const credentialKeys=new Set(['tokens','credentials','apikey','api_key','si5','cosmos','googlecx','ocr','ocrspace','access_token','refresh_token','password','secret']);
+function checkCredentialFields(value){
+ if(!value||typeof value!=='object')return;
+ for(const [key,child] of Object.entries(value)){
+  if(credentialKeys.has(key.toLowerCase()))badContent('backup_credential_field_review');
+  checkCredentialFields(child);
+ }
+}
+async function inspectConservativeBackup(input,{format,decode=globalThis.createImageBitmap}={}){
+ if(!(input instanceof Uint8Array))badContent('backup_input_required');
+ let bytes,layout,split=null;
+ if(format==='json'){
+  if(input.length===0||input.length>LIMIT)badContent('backup_candidate_size_review');
+  bytes=input.slice();layout='legacy_json';
+ }else if(format==='single-json-zip'){
+  const zip=await inspectNativeBackupZip(input);
+  const names=[...zip.entries.keys()];
+  // Only native ZIP dialect containing exactly one unambiguous JSON export.
+  // Generic ZIP, split ZIP and additional entries need their own review path.
+  if(names.length!==1||! /^(?:[^/]+\/)?inventario-backup-\d{4}-\d{2}-\d{2}\.json$/i.test(names[0]))badContent('backup_legacy_zip_layout_review');
+  bytes=zip.entries.get(names[0]);layout='legacy_single_json_zip';
+ }else if(format==='split-zip'){
+  split=await reconstructNativeBackupCandidate(input);
+  if(split.status!=='candidate_prepared_in_memory'||split.storageChanged!==false||split.credentialsIncluded!==false)badContent('backup_reconstructed_candidate_review');
+  bytes=new TextEncoder().encode(split.candidateJson);layout='native_split_zip';
+ }else badContent('backup_format_review');
+ if(!bytes.length||bytes.length>LIMIT)badContent('backup_candidate_size_review');
+ let raw,data;
+ try{
+  raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
+  rejectDuplicateKeys(raw);
+  data=JSON.parse(raw);
+ }catch(e){if(e?.message?.startsWith('backup_'))throw e;badContent('backup_json_invalid')}
+ if(!data||typeof data!=='object'||Array.isArray(data))badContent('backup_legacy_structure_review');
+ checkCredentialFields(data);
+ const validated=inspectLegacyStartup({getItem(){return raw}});
+ if(validated.status!=='loaded')badContent('backup_legacy_structure_review');
+ let activeUnits=0,archivedUnits=0;const products=new Set();
+ for(const item of data.items){
+  products.add(item.productId);
+  if(['Finalizado','Doado','Descartado'].includes(item.status))archivedUnits+=item.quantity;else activeUnits+=item.quantity;
+  if(!Number.isSafeInteger(activeUnits)||!Number.isSafeInteger(archivedUnits))badContent('backup_quantity_overflow');
+  for(const k of ['history','consumption'])if(Object.hasOwn(item,k)&&(!Array.isArray(item[k])||item[k].some(x=>!x||typeof x!=='object'||Array.isArray(x))))badContent('backup_history_entry_review');
+ }
+ const photos=await checkConservativeCandidatePhotos(raw,{decode});
+ if(photos.status!=='photo_checks_passed')badContent('backup_photo_review');
+ const candidateSha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(split&&split.candidateSha256!==candidateSha256)badContent('backup_candidate_hash_review');
+ return {status:'conservative_candidate_prepared_in_memory',layout,candidateJson:raw,candidateSha256,candidateBytes:bytes.length,summary:{...(split?.summary??{}),groups:data.items.length,products:products.size,activeUnits,archivedUnits,photos:photos.uniquePhotos},credentialFilePresent:split?.summary.credentialFilePresent===true,credentialFieldScreened:true,credentialsImported:false,photoDecodeVerified:photos.browserDecoderUsed,variantPolicy:photos.variantPolicy,sourceImagesRewritten:false,restorationAuthorized:false,storageChanged:false};
+}
+
+return {inspectConservativeBackup};})();
+const {prepareProtectiveCopy,verifySelectedProtectiveFile}=(()=>{
+// Experimental local-only protective backup contract. Never writes inventory or credentials.
+// Exact UTF-8 JSON copy, not a substitute for independent physical storage or user review.
+// No claim of durable filesystem persistence from a Blob or matching bytes alone.
+const LIMIT=8*1024*1024;
+const FORMAT='protective-json-copy-v1';
+const hex=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(x);
+const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+const out=(status,extra={})=>({status,restorationAuthorized:false,inventoryChanged:false,physicalPersistenceVerified:false,credentialsAccessed:false,...extra});
+function snapshot(raw){
+ if(typeof raw!=='string'||raw.length>LIMIT)return null;
+ const b=new TextEncoder().encode(raw);
+ if(b.length>LIMIT||new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(b)!==raw)return null;
+ const p=inspectLegacyStartup({getItem(){return raw}});
+ return p.status==='loaded'?{bytes:b,groups:p.data.items.length}:null;
+}
+function validTicket(t){
+ const keys=['format','id','currentSha256','candidateSha256','backupBytes','currentGroups','candidateGroups'];
+ return t&&typeof t==='object'&&Object.keys(t).length===keys.length&&keys.every(k=>Object.hasOwn(t,k))&&t.format===FORMAT&&uuid(t.id)&&hex(t.currentSha256)&&hex(t.candidateSha256)&&Number.isSafeInteger(t.backupBytes)&&t.backupBytes>0&&t.backupBytes<=LIMIT&&Number.isSafeInteger(t.currentGroups)&&t.currentGroups>=0&&Number.isSafeInteger(t.candidateGroups)&&t.candidateGroups>=0;
+}
+// Caller supplies exact current inventory JSON, not hydrated or default fallback data.
+async function prepareProtectiveCopy(currentRaw,candidateRaw,id){
+ if(!uuid(id))return out('review_id_invalid');
+ const current=snapshot(currentRaw),candidate=snapshot(candidateRaw);
+ if(!current)return out('current_inventory_review');
+ if(!candidate)return out('restore_candidate_review');
+ const currentSha256=await hash(current.bytes),candidateSha256=await hash(candidate.bytes);
+ if(currentRaw===candidateRaw)return out('no_change');
+ const ticket=Object.freeze({format:FORMAT,id,currentSha256,candidateSha256,backupBytes:current.bytes.length,currentGroups:current.groups,candidateGroups:candidate.groups});
+ // No new backup fields: exact prior content survives, including unknown fields.
+ return out('protective_copy_prepared',{ticket,copy:new Blob([current.bytes],{type:'application/json'}),fileName:'Meu_Inventario_antes_'+id+'.json'});
+}
+// Re-open the selected saved file via the browser's file picker in the eventual UI.
+// Verify exact copy, current snapshot and the intended restore candidate together.
+// Calling this function alone cannot prove that the selected file is on separate media.
+async function verifyProtectiveCopy(ticket,selectedBytes,currentRaw,candidateRaw){
+ if(!validTicket(ticket))return out('review_ticket_invalid');
+ const t={...ticket};
+ const current=snapshot(currentRaw),candidate=snapshot(candidateRaw);
+ if(!current)return out('current_inventory_review');
+ if(!candidate)return out('restore_candidate_review');
+ if(!(selectedBytes instanceof Uint8Array)||selectedBytes.length!==t.backupBytes||selectedBytes.length>LIMIT)return out('protective_copy_size_mismatch');
+ const selected=selectedBytes.slice();
+ if(await hash(current.bytes)!==t.currentSha256||current.groups!==t.currentGroups)return out('current_inventory_changed');
+ if(await hash(candidate.bytes)!==t.candidateSha256||candidate.groups!==t.candidateGroups)return out('restore_candidate_changed');
+ if(selected.length!==current.bytes.length||selected.some((x,i)=>x!==current.bytes[i])||await hash(selected)!==t.currentSha256)return out('protective_copy_mismatch');
+ return out('protective_copy_bytes_verified',{reviewId:t.id,currentSha256:t.currentSha256,candidateSha256:t.candidateSha256,backupBytes:t.backupBytes,backupContentVerified:true,manualReviewRequired:true});
+}
+async function verifySelectedProtectiveFile(ticket,file,currentRaw,candidateRaw){
+ if(!validTicket(ticket))return out('review_ticket_invalid');
+ if(typeof globalThis.File!=='function'||!(file instanceof File)||file.size!==ticket.backupBytes||file.size>LIMIT)return out('protective_file_review');
+ const t={...ticket};
+ let bytes;
+ try{bytes=new Uint8Array(await file.arrayBuffer())}catch{return out('protective_file_unreadable')}
+ return verifyProtectiveCopy(t,bytes,currentRaw,candidateRaw);
+}
+
+return {prepareProtectiveCopy,verifySelectedProtectiveFile};})();
+return Object.freeze({inspectNativeBackupZip,inspectConservativeBackup,prepareProtectiveCopy,verifySelectedProtectiveFile});
+})();
+
+let restoreBusy07=false;
+function selectProtectiveCopy07(prepared){
+ return new Promise(resolve=>{
+  const d=document.createElement('dialog');
+  const h=document.createElement('h2'),p=document.createElement('p'),status=document.createElement('p');
+  h.textContent='Cópia de proteção obrigatória';
+  p.textContent='Baixe a cópia dos dados atuais e selecione o mesmo arquivo salvo. Nenhum inventário será substituído nesta tela.';
+  const downloadButton=document.createElement('button'),label=document.createElement('label'),input=document.createElement('input'),cancel=document.createElement('button');
+  downloadButton.type=cancel.type='button';downloadButton.className='primary';downloadButton.textContent='Baixar cópia de proteção';
+  label.textContent='Selecionar a cópia salva';input.type='file';input.accept='.json,application/json';input.disabled=true;label.append(input);
+  cancel.textContent='Cancelar';status.setAttribute('role','status');status.textContent='Arquivo esperado: '+prepared.fileName;
+  let done=false,requested=false;
+  const finish=file=>{if(done)return;done=true;try{if(d.open)d.close()}finally{d.remove();resolve(file)}};
+  downloadButton.onclick=()=>{try{download(prepared.copy,prepared.fileName);requested=true;input.disabled=false;status.textContent='Selecione o arquivo que você acabou de salvar.'}catch{status.textContent='Não foi possível iniciar o download. Cancele e confira o armazenamento.'}};
+  input.onchange=()=>{const f=input.files?.[0];if(requested&&f&&f.name===prepared.fileName)finish(f);else{input.value='';status.textContent='Escolha o arquivo de proteção com o nome indicado.'}};
+  cancel.onclick=()=>finish(null);d.addEventListener('cancel',e=>{e.preventDefault();finish(null)});d.addEventListener('close',()=>finish(null));
+  d.append(h,p,downloadButton,label,status,cancel);document.body.append(d);try{d.showModal()}catch{finish(null)}
+ });
+}
+async function restoreFile06(f){
+ if(restoreBusy07||localSessionHeld07)return;
+ restoreBusy07=true;
+ try{
+  if(!globalThis.isSecureContext||typeof navigator.locks?.request!=='function'||!globalThis.crypto?.subtle||typeof crypto.randomUUID!=='function')throw Error('restore_environment_review');
+  if(localGate07.checkCurrent().status!=='current_matches')throw Error('current_inventory_review');
+  const currentRaw=localStorageAdapter07.getItem(key),currentDraft=JSON.stringify(db);
+  if(typeof currentRaw!=='string'||!Number.isSafeInteger(f?.size)||f.size<1||f.size>64*1024*1024)throw Error('backup_candidate_size_review');
+  const isZip=/\.zip$/i.test(f.name)||/zip/.test(f.type);
+  if(!isZip&&f.size>8*1024*1024)throw Error('backup_candidate_size_review');
+  const bytes=new Uint8Array(await f.arrayBuffer());
+  if(bytes.length!==f.size)throw Error('backup_input_required');
+  let format='json';
+  if(isZip){
+   const archive=await restoreProtection07.inspectNativeBackupZip(bytes);
+   const names=[...archive.entries.keys()];
+   format=names.some(n=>n==='produtos.json'||n.endsWith('/produtos.json'))?'split-zip':'single-json-zip';
+  }
+  const r=await restoreProtection07.inspectConservativeBackup(bytes,{format});
+  if(r.status!=='conservative_candidate_prepared_in_memory'||r.restorationAuthorized!==false||r.storageChanged!==false||r.credentialsImported!==false||(r.summary.photos>0&&!r.photoDecodeVerified))throw Error('backup_photo_review');
+  if(!await ask04('Revisar restauração',r.summary.activeUnits+' unidades ativas, '+r.summary.archivedUnits+' arquivadas e '+r.summary.photos+' fotografias locais. A cópia atual será conferida antes da substituição. '+(r.credentialFilePresent?'O arquivo contém chaves de pesquisa; elas não serão importadas. As chaves atuais permanecem.':'As chaves de pesquisa atuais permanecem.')))return;
+  if(localSessionHeld07||localGate07.checkCurrent().status!=='current_matches'||localStorageAdapter07.getItem(key)!==currentRaw||JSON.stringify(db)!==currentDraft)throw Error('current_inventory_review');
+  const prepared=await restoreProtection07.prepareProtectiveCopy(currentRaw,r.candidateJson,crypto.randomUUID());
+  if(prepared.status==='no_change'){toast06('O backup já corresponde aos dados salvos. Nenhuma alteração.');return}
+  if(prepared.status!=='protective_copy_prepared')throw Error('protective_copy_review');
+  const file=await selectProtectiveCopy07(prepared);if(!file)return;
+  const verified=await restoreProtection07.verifySelectedProtectiveFile(prepared.ticket,file,currentRaw,r.candidateJson);
+  if(verified.status!=='protective_copy_bytes_verified')throw Error('protective_copy_review');
+  if(!await ask04('Confirmar substituição do inventário?', 'A cópia selecionada corresponde aos dados salvos anteriormente. Substituir somente os dados locais pelo backup validado? As chaves de pesquisa não serão alteradas.'))return;
+  // A cooperative lock guards this final synchronous save. Old/noncooperating tabs remain a limitation.
+  const outcome=await navigator.locks.request('meu-inventario-v01-exclusive-write-v1',{mode:'exclusive',ifAvailable:true},lock=>{
+   if(!lock||localSessionHeld07||localGate07.checkCurrent().status!=='current_matches'||localStorageAdapter07.getItem(key)!==currentRaw||JSON.stringify(db)!==currentDraft)return 'held';
+   const candidate=JSON.parse(r.candidateJson),result=localGate07.commit(candidate);
+   if(!result.saved){localRecoveryScreen07('A restauração não foi confirmada. Guarde a cópia de proteção e reabra para conferir os dados.',{draft:r.candidateJson});return 'uncertain'}
+   localSessionHeld07=true;db=candidate;clearTimeout(autoT06);autoT06=0;
+   return 'saved';
+  });
+  if(outcome==='saved'){alert('Backup restaurado e gravação conferida. O aplicativo será reaberto.');location.reload();return}
+  if(outcome!=='uncertain')throw Error('current_inventory_review');
+ }catch(e){
+  const messages={backup_candidate_size_review:'O arquivo ultrapassa os limites atuais de restauração.',backup_image_reference_review:'O backup contém referências fotográficas que precisam de revisão.',photo_data_url_review:'Uma fotografia ou referência externa precisa de revisão.',photo_orientation_review:'Uma fotografia contém metadados de orientação que precisam de revisão.',photo_animation_review:'Uma fotografia animada precisa de revisão.',protective_copy_review:'A cópia de proteção não foi confirmada.',current_inventory_review:'Os dados locais mudaram ou não puderam ser confirmados.',restore_environment_review:'O navegador não oferece os recursos de segurança necessários.'};
+  alert('Restauração não concluída. '+(Object.hasOwn(messages,e?.message)?messages[e.message]:'O backup ou a gravação exige revisão. Preserve o arquivo original.'));
+ }finally{restoreBusy07=false}
 }
 $('#import').setAttribute('accept','application/json,.json,application/zip,.zip');
 $('#import').onchange=async e=>{let f=e.target.files[0];e.target.value='';if(f)await restoreFile06(f)};
@@ -1724,13 +2335,10 @@ async function saveToDir06(kind,ask){
     let {blob,name,fotos}=await buildZip06(kind);
     let fh=await dir06.getFileHandle(name,{create:true}),w=await fh.createWritable();await w.write(blob);await w.close();
     pend06=false;bkBar06();setLastBk06({name,where:'pasta',kind,fotos});
-    if(kind==='auto')await prune06();
+    // No automatic deletion of older backups.
     if(view==='Ajustes'&&kind!=='auto')render();
     return true
   }catch(e){pend06=true;bkBar06();if(kind!=='auto')alert('Não consegui gravar na pasta: '+e.message);return false}
-}
-async function prune06(){
-  try{let L=[];for await(const [n,h] of dir06.entries())if(h.kind==='file'&&/^Meu_Inventario_backup_.*_auto\.zip$/.test(n))L.push(n);L.sort().reverse();for(const n of L.slice(10))await dir06.removeEntry(n).catch(()=>{})}catch(e){}
 }
 async function backupNow06(){
   if(dir06){let ok=await saveToDir06('manual',true);if(ok){toast06('Backup salvo na pasta.');return}}
@@ -2228,7 +2836,7 @@ function settings05(){
   const b=(t,i,fn,cls='btn05')=>`<button class="${cls}" onclick="${fn}">${ico(i)} ${t}</button>`;
   const tokRow=(k,name,lim,link,ph)=>`<div class="srow05 tok06">${chip05('key','#ed8b38',40,22)}<span class="tx"><strong>${name}</strong><small>${lim} · usadas hoje: ${used06(k)} · <a href="${link}" target="_blank" rel="noopener noreferrer">criar conta grátis</a></small><input type="password" autocomplete="off" spellcheck="false" placeholder="${ph}" value="${E(T[k]||'')}" onchange="setTok06('${k}',this.value);render()" aria-label="Chave ${name}"></span>${T[k]?tag05('ativa','#24b66d'):tag05('sem chave','#9a9a9a')}</div>`;
   const S6={};S6.backup=`<p class="note05">Os dados ficam só neste aparelho e neste navegador. O backup guarda tudo num arquivo ZIP: produtos, histórico, configurações, chaves e fotos.</p>`+
-  `<div class="list05">${row('folder','#8795a6','Pasta de backup',dir06?E(dirName06):fs?'Nenhuma pasta escolhida. Escolha uma pasta e o app salva os backups lá sozinho.':'Este navegador não deixa escolher pasta: os backups vão para Downloads.',fs?`<span class="rbtns06">${dir06?`<button class="btn05 sm06" onclick="pickDir06()">Trocar</button><button class="btn05 sm06" onclick="forgetDir06()" aria-label="Parar de usar a pasta">${ico('x')}</button>`:`<button class="primary sm06" onclick="pickDir06()">Escolher pasta</button>`}</span>`:'')}${dir06?row('refresh','#5085ee','Backup automático','Depois de cada alteração, um ZIP novo com data e hora. Guarda os 10 mais recentes.',sw6('autoBackup',true,'Backup automático')):''}${row('history','#8795a6','Último backup',lb?`${when06(lb.at)} · ${lb.where==='pasta'?'na pasta':'baixado'}${lb.kind==='auto'?' · automático':''}`:'Nenhum backup feito neste aparelho ainda.','')}</div>`+
+  `<div class="list05">${row('folder','#8795a6','Pasta de backup',dir06?E(dirName06):fs?'Nenhuma pasta escolhida. Escolha uma pasta e o app salva os backups lá sozinho.':'Este navegador não deixa escolher pasta: os backups vão para Downloads.',fs?`<span class="rbtns06">${dir06?`<button class="btn05 sm06" onclick="pickDir06()">Trocar</button><button class="btn05 sm06" onclick="forgetDir06()" aria-label="Parar de usar a pasta">${ico('x')}</button>`:`<button class="primary sm06" onclick="pickDir06()">Escolher pasta</button>`}</span>`:'')}${dir06?row('refresh','#5085ee','Backup automático','Depois de cada alteração, um ZIP novo com data e hora. Mantém os backups anteriores; confira o espaço livre periodicamente.',sw6('autoBackup',true,'Backup automático')):''}${row('history','#8795a6','Último backup',lb?`${when06(lb.at)} · ${lb.where==='pasta'?'na pasta':'baixado'}${lb.kind==='auto'?' · automático':''}`:'Nenhum backup feito neste aparelho ainda.','')}</div>`+
   `<div class="g2_05 gtop06">${b('Fazer backup agora','archive','backupNow06()','primary')}${b('Restaurar backup','upload',"$('#import').click()")}${dir06?b('Restaurar da pasta','folder','restoreDir06()'):''}${b('Exportar JSON (arquivo único)','download','backupJson06()')}${b('Exportar tabela CSV','sheet','csv()')}${b('Exportar imagem','imageDown','png()')}</div>`;
   S6.aparencia=`${logoCard06()}<div class="list05 mt06">${row('moon','#a8a8a8','Tema','',sel05('aria-label="Tema" onchange="db.settings={...db.settings,theme:this.value};change()"',`<option value="dark">Escuro</option><option value="light" ${db.settings?.theme==='light'?'selected':''}>Claro</option>`,true))}${row('layout','#38bdf8','Layout da tela inicial','Escolha entre os layouts salvos',sel05(`aria-label="Layout da tela inicial" onchange="setPref05('homeLayout',this.value)"`,Object.entries(LAYOUTS05).map(([k,v])=>`<option value="${k}" ${k===L?'selected':''}>${v}</option>`).join(''),true))}${row('layers','#5085ee','Layout dos produtos','Como os produtos aparecem na aba Produtos',sel05(`aria-label="Layout dos produtos" onchange="setOpt06('prodLayout',this.value);render()"`,[['F','Cards · foto em destaque'],['E','Cards · 3 por linha, faixa de validade'],['B','Cards · 3 por linha, validade no canto'],['A','Cards · 2 por linha, completo'],['lista','Lista (como antes)']].map(([k,t])=>`<option value="${k}" ${k===opt06('prodLayout','F')?'selected':''}>${t}</option>`).join(''),true))}${row('shapes','#8795a6','Ícones com fundo','Fundo escuro no tom de cada ícone',sw('iconBg','Ícones com fundo'))}${row('blend','#5085ee','Degradê nos cartões','Cartões de situação e resumos',sw('gradient','Degradê nos cartões'))}</div>`;
   S6.alertas=`<div class="list05">${row('percent','#ed8b38','Alerta de pouco conteúdo','Avisa quando o restante fica abaixo deste valor',`<span class="pct05"><input type="number" min="0" max="100" aria-label="Alerta de pouco conteúdo em porcentagem" value="${db.settings?.lowThreshold??20}" onchange="db.settings={...db.settings,lowThreshold:Math.max(0,Math.min(100,+this.value))};save()"><i>%</i></span>`)}<button class="srow05 btnrow05" onclick="categorySettings()">${chip05('tags','#a855f7',40,22)}<span class="tx"><strong>Gerenciar categorias</strong></span>${ico('chev')}</button></div>`;
