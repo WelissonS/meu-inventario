@@ -17,6 +17,72 @@ final class InventoryAuthTransport {
     private static final int MAX_RESPONSE = 32768;
     private String sessionToken;
     private long expiresAt;
+    private String rememberedSubject, rememberedEmail;
+    private android.util.AtomicFile saved;
+    private boolean loaded;
+    private static final String KEY_ALIAS="inventory-v08-session-v1";
+    synchronized void attach(android.content.Context context){
+        saved=new android.util.AtomicFile(new java.io.File(context.getNoBackupFilesDir(),"inventory-v08-session.bin"));
+    }
+    private javax.crypto.SecretKey key(boolean create)throws Exception{
+        java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");ks.load(null);
+        java.security.Key existing=ks.getKey(KEY_ALIAS,null);
+        if(existing instanceof javax.crypto.SecretKey)return (javax.crypto.SecretKey)existing;
+        if(!create)throw new IOException("session_key_missing");
+        javax.crypto.KeyGenerator gen=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore");
+        gen.init(new android.security.keystore.KeyGenParameterSpec.Builder(KEY_ALIAS,
+            android.security.keystore.KeyProperties.PURPOSE_ENCRYPT|android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256).build());
+        return gen.generateKey();
+    }
+    private static boolean validIdentity(String subject,String email){
+        return subject!=null&&subject.matches("[0-9]{1,255}")&&email!=null&&email.length()<=320&&email.matches("[^\\s@]+@[^\\s@]+");
+    }
+    private void clearSaved(){
+        sessionToken=null;expiresAt=0;rememberedSubject=null;rememberedEmail=null;
+        if(saved!=null)saved.delete();
+    }
+    private void restore(){
+        if(loaded)return;
+        loaded=true;
+        if(saved==null)return;
+        try(java.io.DataInputStream in=new java.io.DataInputStream(saved.openRead())){
+            int version=in.readInt(),size=in.readInt();
+            if(version!=1||size<29||size>4096)throw new IOException("session_format_invalid");
+            byte[] iv=new byte[12],encrypted=new byte[size-12];in.readFully(iv);in.readFully(encrypted);
+            if(in.read()!=-1)throw new IOException("session_extra_data");
+            javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE,key(false),new javax.crypto.spec.GCMParameterSpec(128,iv));
+            JSONObject o=new JSONObject(new String(cipher.doFinal(encrypted),StandardCharsets.UTF_8));
+            String token=o.getString("token"),subject=o.getString("subject"),email=o.getString("email");
+            long deadline=o.getLong("expiresAt");
+            if(!token.matches("[a-f0-9]{64}")||!validIdentity(subject,email)||
+                deadline<=System.currentTimeMillis()||deadline>System.currentTimeMillis()+3630000L)
+                throw new IOException("session_invalid");
+            sessionToken=token;expiresAt=deadline;rememberedSubject=subject;rememberedEmail=email;
+        }catch(java.io.FileNotFoundException absent){}catch(Exception invalid){clearSaved();}
+    }
+    synchronized String subject(){restore();return rememberedSubject;}
+    synchronized String email(){restore();return rememberedEmail;}
+    synchronized boolean rememberIdentity(String subject,String email){
+        if(saved==null||sessionToken==null||!validIdentity(subject,email))return false;
+        rememberedSubject=subject;rememberedEmail=email;
+        java.io.FileOutputStream stream=null;
+        try{
+            JSONObject o=new JSONObject().put("token",sessionToken).put("expiresAt",expiresAt)
+                .put("subject",subject).put("email",email);
+            javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,key(true));
+            byte[] iv=cipher.getIV(),encrypted=cipher.doFinal(o.toString().getBytes(StandardCharsets.UTF_8));
+            if(iv.length!=12||encrypted.length+iv.length>4096)throw new IOException("session_format_invalid");
+            stream=saved.startWrite();
+            java.io.DataOutputStream out=new java.io.DataOutputStream(stream);
+            out.writeInt(1);out.writeInt(iv.length+encrypted.length);out.write(iv);out.write(encrypted);out.flush();
+            saved.finishWrite(stream);return true;
+        }catch(Exception e){if(stream!=null)saved.failWrite(stream);saved.delete();return false;}
+    }
 
     static final class Challenge {
         final String nonce;
@@ -109,14 +175,15 @@ final class InventoryAuthTransport {
     }
 
     synchronized State status() throws Exception {
+        restore();
         if (sessionToken == null || expiresAt <= System.currentTimeMillis()) {
-            sessionToken = null; expiresAt = 0;
+            clearSaved();
             return new State(false, false, 0);
         }
         JSONObject r;
         try { r = request("status", "GET", null, sessionToken); }
         catch (IOException e) {
-            if ("credential_rejected".equals(e.getMessage())) { sessionToken = null; expiresAt = 0; }
+            if ("credential_rejected".equals(e.getMessage())) { clearSaved(); }
             throw e;
         }
         if (!Boolean.TRUE.equals(r.opt("identityVerified")) || r.optLong("expiresAt", 0) != expiresAt)
@@ -125,11 +192,11 @@ final class InventoryAuthTransport {
     }
 
     synchronized void logout() throws Exception {
-        if (sessionToken == null) return;
-        if (expiresAt <= System.currentTimeMillis()) { sessionToken = null; expiresAt = 0; return; }
+        restore();
+        if (sessionToken == null || expiresAt <= System.currentTimeMillis()) { clearSaved(); return; }
         // Keep the credential privately in memory on network failure so revocation can retry.
         JSONObject r = request("logout", "POST", null, sessionToken);
         if (!Boolean.TRUE.equals(r.opt("loggedOut"))) throw new IOException("auth_response_invalid");
-        sessionToken = null; expiresAt = 0;
+        clearSaved();
     }
 }
