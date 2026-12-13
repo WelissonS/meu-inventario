@@ -119,7 +119,14 @@ public class InventoryGooglePlugin extends Plugin {
                                     InventoryAuthTransport.State verified = auth.exchange(challenge, jwt);
                                     ownerSubject = verified.verified ? InventoryDriveAuthorization.verifiedSubject(jwt) : null;
                                     clearDrive(); authUntil=verified.expiresAt;
-                                    if(verified.verified && ownerSubject!=null) { getActivity().runOnUiThread(()->requestDrive(call,false,null)); return; }
+                                    // Pin silent Drive recovery to the account selected by Credential Manager.
+                                    // The subsequent userinfo check still verifies the immutable subject.
+                                    String accountId=google.getId();
+                                    if(verified.verified && ownerSubject!=null && accountId!=null &&
+                                            accountId.length()<=320 && accountId.matches("[^\\s@]+@[^\\s@]+")) {
+                                        driveEmail=accountId;
+                                        getActivity().runOnUiThread(()->requestDrive(call,false,null)); return;
+                                    }
                                     JSObject r = state(verified);
                                     r.put("credentialReceived", true);
                                     finish(call, r);
