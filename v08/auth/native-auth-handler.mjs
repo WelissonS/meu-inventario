@@ -56,7 +56,21 @@ export function createAuthHandler({enabled,ownerSubject,challenges,sessions,reco
       if(!ownerSubject)return err(401,'session_rejected');
       const token=tokenFrom(request);
       if(action==='logout'){
-        if(request.body!==null)return err(400,'bad_request');
+        // Some HTTP runtimes expose an empty POST as a non-null stream.
+        // Accept only truly empty bodies, never a non-empty payload.
+        const length=request.headers.get('content-length');
+        if(length!==null&&length!=='0')return err(400,'bad_request');
+        if(request.body!==null){
+          const reader=request.body.getReader();
+          try{
+            const {done,value}=await reader.read();
+            if(!done){
+              // A zero-byte chunk is not sufficient proof of EOF.
+              await reader.cancel();
+              return err(400,'bad_request');
+            }
+          }finally{reader.releaseLock()}
+        }
         await sessions.logout(token);
         return respond(200,{ok:true,loggedOut:true});
       }
