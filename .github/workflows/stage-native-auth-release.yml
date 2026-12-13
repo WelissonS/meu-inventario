@@ -19,7 +19,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: '49116072280'
+          run-id: '49130013564'
           name: Meu-Inventario-native-auth-worker
           path: ${{ runner.temp }}/native-auth-release
       - name: Verify exact approved bundle and stage on development branch
@@ -27,7 +27,7 @@ jobs:
           RELEASE_DIR: ${{ runner.temp }}/native-auth-release
         run: |
           set -euo pipefail
-          test "$(sha256sum "$RELEASE_DIR/dist/worker.mjs" | cut -d' ' -f1)" = eae7abdf605f04e72b06f55ae5920fa65dd38893cbb160db9b5e58e2144e4aea
+          test "$(sha256sum "$RELEASE_DIR/dist/worker.mjs" | cut -d' ' -f1)" = e63344799d4a721ff4c4cb6bbb1db2f3e4e2f8d2dcdcc1879755c396a6dc2554
           cmp "$RELEASE_DIR/schema.sql" v08/auth/schema.sql
           mkdir -p v08/auth/release
           cp "$RELEASE_DIR/dist/worker.mjs" v08/auth/release/worker.mjs
