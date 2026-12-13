@@ -301,6 +301,54 @@ public class InventoryGooglePlugin extends Plugin {
             }catch(Exception e){fail(call,"sync_identity_required");}
         });
     }
+    @PluginMethod public void publishTrialInventory(PluginCall call){
+        if(!begin(call))return;
+        runNetwork(call,()->{
+            try{
+                InventoryAuthTransport.State before=auth.status();
+                if(!before.verified||ownerSubject==null||!driveVerified||driveEmail==null||!foldersReady)
+                    throw new java.io.IOException("sync_identity_required");
+                authUntil=before.expiresAt;
+                final String subject=ownerSubject;
+                final android.accounts.Account account=new android.accounts.Account(driveEmail,"com.google");
+                final InventoryLocalStore.Snapshot snapshot=InventoryTrialPublisher.readLocal(getContext());
+                getActivity().runOnUiThread(()->{
+                    try{
+                        new android.app.AlertDialog.Builder(getActivity())
+                            .setTitle("Enviar inventário experimental")
+                            .setMessage("Enviar "+snapshot.itemCount+" grupo(s) de produtos fictícios deste APK ao seu Google Drive? Serão criados arquivos experimentais. Nenhum dado oficial será substituído.")
+                            .setNegativeButton("Cancelar",(d,w)->fail(call,"cancelled"))
+                            .setOnCancelListener(d->fail(call,"cancelled"))
+                            .setPositiveButton("Enviar",(d,w)->{
+                                try{
+                                    Identity.getAuthorizationClient(getActivity()).authorize(InventoryDriveAuthorization.request(account))
+                                        .addOnSuccessListener(result->{
+                                            if(result.hasResolution()){fail(call,"sync_reauthorization_required");return;}
+                                            runNetwork(call,()->{
+                                                try{
+                                                    if(!subject.equals(ownerSubject)||System.currentTimeMillis()>=authUntil)
+                                                        throw new java.io.IOException("sync_session_expired");
+                                                    InventoryDriveAuthorization.verify(result,subject);
+                                                    InventoryDriveFolderTransport transport=new InventoryDriveFolderTransport(subject,result.getAccessToken(),null,
+                                                        expected->{if(!expected.equals(ownerSubject)||System.currentTimeMillis()>=authUntil)throw new java.io.IOException("sync_session_expired");});
+                                                    org.json.JSONObject resultJson=new InventoryTrialPublisher(getContext(),transport).publish(subject,snapshot);
+                                                    JSObject out=new JSObject();
+                                                    java.util.Iterator<String> keys=resultJson.keys();
+                                                    while(keys.hasNext()){String k=keys.next();out.put(k,resultJson.get(k));}
+                                                    finish(call,out);
+                                                }catch(Exception e){
+                                                    busy.set(false);
+                                                    call.reject("Envio não confirmado. Os arquivos experimentais podem já existir; os dados locais foram preservados.","sync_publication_unconfirmed");
+                                                }
+                                            });
+                                        }).addOnFailureListener(e->fail(call,"sync_authorization_unavailable"));
+                                }catch(Exception e){fail(call,"sync_authorization_unavailable");}
+                            }).show();
+                    }catch(Exception e){fail(call,"sync_confirmation_unavailable");}
+                });
+            }catch(Exception e){fail(call,"sync_publication_not_ready");}
+        });
+    }
     @PluginMethod public void prepareFolders(PluginCall call) {
         if(!begin(call))return;
         runNetwork(call,()->{
