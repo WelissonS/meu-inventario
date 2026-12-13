@@ -42,7 +42,26 @@ export function integratePrimaryScript(source){
 // top-level bindings still work. A native mode failure never loads legacy data.
 export function bootSource(){
  return `(async()=>{
+ // Start the network lookup alongside SQLite opening, not after rendering.
+ // Extend the existing launch branding only up to the network wait budget.
+ const launchAt=Date.now();
+ let splash=null;
+ const closeSplash=()=>{if(splash){splash.close();splash.remove();splash=null}};
+ const updater=window.Capacitor?.Plugins?.InventoryUpdate;
+ if(navigator.onLine!==false&&typeof updater?.check==='function'){
+   splash=document.createElement('dialog');splash.id='inventory-startup-update';
+   splash.setAttribute('aria-label','Inicializando Meu Inventário');
+   splash.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#141815;color:#dce8df;box-sizing:border-box;';
+   const center=document.createElement('div');center.style.cssText='width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;';
+   const logo=document.createElement('img');logo.src='icon-512.png';logo.alt='Meu Inventário';logo.style.cssText='width:112px;height:112px;border-radius:26px;';
+   const text=document.createElement('p');text.textContent='Verificando atualizações…';text.setAttribute('role','status');text.style.cssText='font-size:14px;color:#b7c8bd;';
+   center.append(logo,text);splash.append(center);document.body.append(splash);
+   splash.addEventListener('cancel',e=>e.preventDefault());splash.showModal();
+   const result=Promise.resolve().then(()=>updater.check()).then(value=>({ok:true,value}),()=>({ok:false}));
+   window.__inventoryStartupUpdate={result,startedAt:launchAt,deadline:launchAt+5000,close:closeSplash};
+ }
  const fail=()=>{
+   closeSplash();
    const main=document.createElement('main'),h=document.createElement('h2'),p=document.createElement('p'),b=document.createElement('button');
    h.textContent='Proteção do armazenamento local';p.textContent='Não foi possível confirmar o armazenamento. Nenhum inventário alternativo será aberto. Reabra o aplicativo para conferir.';
    b.textContent='Reabrir aplicativo';b.onclick=()=>location.reload();main.append(h,p,b);document.body.replaceChildren(main);
@@ -62,13 +81,14 @@ export function bootSource(){
    }else await load('inventory-legacy.js');
    if(window.__inventoryMainLoaded!==true){
      // Legacy startup may deliberately show a recovery screen instead of loading.
-     if(result.primaryStorage==='webview'&&document.querySelector('#main h2')?.textContent==='Proteção do inventário')return;
+     if(result.primaryStorage==='webview'&&document.querySelector('#main h2')?.textContent==='Proteção do inventário'){closeSplash();return;}
      throw Error('inventory_startup_unconfirmed');
    }
    await load('inventory-google-ui.js');
    await load('inventory-local-ui.js');
    if(result.primaryStorage==='sqlite')await load('inventory-auto-ui.js');
    await load('inventory-update-ui.js');
+   if(!window.__inventoryStartupUpdate?.claimed)closeSplash();
  }catch{fail()}
  })();`;
 }
