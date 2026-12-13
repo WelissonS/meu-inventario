@@ -72,14 +72,12 @@
   const initial=window.__inventoryStartupUpdate;
   if(!initial){if(safe())check();return}
   initial.claimed=true;busy=true;lastCheck=initial.startedAt;
-  message('Verificando atualizações…');
   let timer;
   try{
    const outcome=await Promise.race([initial.result,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.max(0,initial.deadline-Date.now()))})]);
    clearTimeout(timer);
    initial.close();
    if(outcome===null){
-    message('Consulta de atualização em andamento.');
     const late=await initial.result;
     if(late.ok)accept(late.value);else message('Não foi possível consultar o canal privado.');
    }else if(outcome.ok)accept(outcome.value);
