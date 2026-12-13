@@ -259,6 +259,48 @@ public class InventoryGooglePlugin extends Plugin {
             requestDrive(call,false,id);
         }catch(Exception e){fail(call,"drive_selection_invalid");}
     }
+    // Explicit inspection only; no product transfer or changes to Drive.
+    @PluginMethod public void inspectTrialSync(PluginCall call) {
+        if(!begin(call))return;
+        runNetwork(call,()->{
+            try{
+                InventoryAuthTransport.State before=auth.status();
+                if(!before.verified||ownerSubject==null||!driveVerified||driveEmail==null||!foldersReady)
+                    throw new java.io.IOException("sync_identity_required");
+                authUntil=before.expiresAt;
+                final String subject=ownerSubject;
+                final android.accounts.Account account=new android.accounts.Account(driveEmail,"com.google");
+                getActivity().runOnUiThread(()->{
+                    try{
+                        Identity.getAuthorizationClient(getActivity()).authorize(InventoryDriveAuthorization.request(account))
+                            .addOnSuccessListener(result->{
+                                if(result.hasResolution()){fail(call,"sync_reauthorization_required");return;}
+                                runNetwork(call,()->{
+                                    try{
+                                        if(!subject.equals(ownerSubject)||System.currentTimeMillis()>=authUntil)
+                                            throw new java.io.IOException("sync_session_expired");
+                                        InventoryDriveAuthorization.verify(result,subject);
+                                        InventoryDriveFolderTransport transport=new InventoryDriveFolderTransport(subject,result.getAccessToken(),null,
+                                            expected->{if(!expected.equals(ownerSubject)||System.currentTimeMillis()>=authUntil)throw new java.io.IOException("sync_session_expired");});
+                                        org.json.JSONObject inspection=transport.inspectTrialSync(subject);
+                                        transport.checkOwner(subject);
+                                        JSObject out=new JSObject();
+                                        out.put("ok",inspection.getBoolean("ok"));
+                                        out.put("readOnly",inspection.getBoolean("readOnly"));
+                                        out.put("testOnly",inspection.getBoolean("testOnly"));
+                                        out.put("listingComplete",inspection.getBoolean("listingComplete"));
+                                        out.put("receiptCount",inspection.getInt("receiptCount"));
+                                        out.put("contentVerified",false);
+                                        out.put("inventoryWritesEnabled",false);
+                                        finish(call,out);
+                                    }catch(Exception e){fail(call,"sync_inspection_unconfirmed");}
+                                });
+                            }).addOnFailureListener(e->fail(call,"sync_authorization_unavailable"));
+                    }catch(Exception e){fail(call,"sync_authorization_unavailable");}
+                });
+            }catch(Exception e){fail(call,"sync_identity_required");}
+        });
+    }
     @PluginMethod public void prepareFolders(PluginCall call) {
         if(!begin(call))return;
         runNetwork(call,()->{
