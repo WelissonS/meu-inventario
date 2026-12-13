@@ -216,6 +216,40 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
             checkOwner(expected);return bytes;
         }finally{c.disconnect();}
     }
+    // First recovery only: exactly one verified initial receipt, no branch selection.
+    JSONObject readInitialTrialSnapshot(String expected)throws Exception{
+        String[] scope=verifiedSyncScope(expected);
+        java.util.Set<String> ids=listTrialReceiptIds(expected,scope[1]);
+        if(ids.size()!=1)throw new IOException("sync_initial_receipt_required");
+        String id=ids.iterator().next();
+        JSONObject meta=getFolder(expected,id),props=meta.optJSONObject("appProperties");
+        String digest=props==null?"":props.optString("sha256");
+        byte[] receiptBytes=readTrialObject(expected,scope[1],id,"syncReceiptTrial",digest,4096);
+        String receiptRaw=StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(receiptBytes)).toString();
+        JSONObject receipt=new JSONObject(receiptRaw);
+        String snapshotId=receipt.optString("snapshotId"),hash=receipt.optString("contentHash");
+        Object sizeValue=receipt.opt("byteCount");
+        if(receipt.length()!=6||!"meu-inventario-sync-v1".equals(receipt.optString("format"))||
+            !scope[0].equals(receipt.optString("rootId"))||!InventoryDriveRoot.validId(snapshotId)||
+            id.equals(snapshotId)||!hash.matches("[a-f0-9]{64}")||!receipt.has("parent")||!receipt.isNull("parent")||
+            !(sizeValue instanceof Integer||sizeValue instanceof Long))throw new IOException("sync_receipt_invalid");
+        long size=((Number)sizeValue).longValue();
+        if(size<1||size>4*1024*1024)throw new IOException("sync_snapshot_limit");
+        String canonical="{\"format\":\"meu-inventario-sync-v1\",\"rootId\":\""+scope[0]+
+            "\",\"snapshotId\":\""+snapshotId+"\",\"contentHash\":\""+hash+
+            "\",\"byteCount\":"+size+",\"parent\":null}";
+        if(!canonical.equals(receiptRaw))throw new IOException("sync_receipt_noncanonical");
+        byte[] bytes=readTrialObject(expected,scope[1],snapshotId,"syncSnapshotTrial",hash,(int)size);
+        if(bytes.length!=size)throw new IOException("sync_snapshot_size");
+        String raw=StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+        int items=InventoryLocalStore.validate(raw);
+        if(!ids.equals(listTrialReceiptIds(expected,scope[1])))throw new IOException("sync_history_changed");
+        checkOwner(expected);
+        return new JSONObject().put("ok",true).put("testOnly",true).put("verified",true)
+            .put("raw",raw).put("sha256",hash).put("bytes",size).put("itemCount",items);
+    }
     // This transport is not exposed to the WebView and is not called until a
     // publication journal, owner confirmation and conflict checks are installed.
     void createVerifiedTrialObject(String expected,String expectedRoot,String id,String role,byte[] bytes)throws Exception{
