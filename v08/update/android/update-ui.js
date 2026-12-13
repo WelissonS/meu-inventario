@@ -1,0 +1,76 @@
+// Personal update UI. Never receives the GitHub credential or an arbitrary APK URL.
+(()=>{
+ const plugin=()=>window.Capacitor?.Plugins?.InventoryUpdate;
+ let busy=false,offer=null,lastCheck=0,ready=false,notice=null;
+ const message=t=>{if(notice?.isConnected)notice.textContent=t};
+ function safe(){
+  try{return !document.hidden&&!document.querySelector('dialog[open]')&&view==='Início'&&!localSessionHeld07&&
+    (window.__inventoryNativeBoot?.primaryStorage!=='sqlite'||localGate07.checkCurrent().status==='current_matches')}catch{return false}
+ }
+ function present(){
+  if(!offer||!safe()||document.querySelector('#native-update-prompt'))return;
+  const dlg=document.createElement('dialog');dlg.id='native-update-prompt';
+  const title=document.createElement('h3');title.textContent='Nova atualização disponível';
+  const version=document.createElement('p');version.textContent='Meu Inventário '+offer.versionName;
+  const notes=document.createElement('ul');for(const n of offer.notes||[]){const li=document.createElement('li');li.textContent=n;notes.append(li)}
+  const progress=document.createElement('progress');progress.max=100;progress.value=0;progress.hidden=true;progress.style.width='100%';
+  const status=document.createElement('p');status.setAttribute('role','status');status.textContent=ready?'Atualização pronta para instalar.':'Tamanho: '+(offer.bytes/1048576).toFixed(2)+' MB';
+  const later=document.createElement('button');later.type='button';later.textContent='Mais tarde';
+  const action=document.createElement('button');action.type='button';action.className='primary';action.textContent=ready?'Atualizar agora':'Baixar atualização';
+  let working=false;
+  const close=()=>{dlg.close();dlg.remove()};
+  later.onclick=()=>{if(!working)close()};
+  dlg.addEventListener('cancel',e=>{e.preventDefault();if(!working)close()});
+  action.onclick=async()=>{
+   if(working||busy)return;
+   working=busy=true;action.disabled=later.disabled=true;
+   let timer;
+   try{
+    const p=plugin();
+    if(ready){
+     const r=await p.install();
+     if(r?.ok!==true)throw Error('install_unconfirmed');
+     status.textContent=r.action==='permission_required'?'Autorize a instalação nesta tela do Android. Depois, volte e toque em Atualizar agora.':'Confirme a instalação no Android.';
+    }else{
+     status.textContent='Baixando atualização…';progress.hidden=false;
+     timer=setInterval(async()=>{try{const r=await p.progress();if(r.total>0){const pct=Math.min(100,Math.floor(100*r.bytes/r.total));progress.value=pct;status.textContent='Baixando atualização… '+pct+'%'}}catch{}},300);
+     const r=await p.download();if(r?.ok!==true||r.ready!==true)throw Error('download_unconfirmed');
+     ready=true;progress.value=100;status.textContent='Download concluído e APK conferido.';action.textContent='Atualizar agora';
+    }
+   }catch{status.textContent='Não foi possível concluir a atualização. Tente novamente.'}
+   finally{clearInterval(timer);working=busy=false;action.disabled=later.disabled=false}
+  };
+  dlg.append(title,version,notes,progress,status,later,action);document.body.append(dlg);dlg.showModal();
+ }
+ async function check(interactive=false){
+  if(busy||!plugin()||navigator.onLine===false)return;
+  busy=true;lastCheck=Date.now();
+  try{
+   message('Verificando atualizações…');
+   const r=await plugin().check();if(r?.ok!==true)throw Error('check_unconfirmed');
+   if(r.action==='unconfigured'){offer=null;message('Canal privado ainda não configurado.');return}
+   if(r.action==='current'){offer=null;message('Aplicativo atualizado.');return}
+   if(!['offer','ready'].includes(r.action))throw Error('check_unconfirmed');
+   offer=r;ready=r.action==='ready';message('Nova versão '+r.versionName+' disponível. Abra Início.');
+   if(interactive&&view==='Ajustes'){go('Início')}
+   present();
+  }catch{message('Não foi possível consultar o canal privado.')}
+  finally{busy=false}
+ }
+ function mount(){
+  const main=document.querySelector('#main');if(!main||main.querySelector('#native-update-settings'))return;
+  const box=document.createElement('section');box.id='native-update-settings';box.className='card05';
+  const title=document.createElement('h3');title.textContent='Atualizações do aplicativo';
+  notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Canal privado · GitHub';
+  const setup=document.createElement('button');setup.type='button';setup.textContent='Configurar canal privado';
+  const find=document.createElement('button');find.type='button';find.textContent='Verificar atualizações';
+  const remove=document.createElement('button');remove.type='button';remove.textContent='Desvincular canal';
+  setup.onclick=async()=>{if(busy)return;busy=true;try{await plugin().configure();message('Canal configurado.')}catch{message('Configuração não concluída.')}finally{busy=false}};
+  find.onclick=()=>check(true);
+  remove.onclick=async()=>{if(busy)return;busy=true;try{await plugin().forget();offer=null;ready=false;message('Canal desvinculado. Inventário preservado.')}catch{message('Não foi possível desvincular.')}finally{busy=false}};
+  box.append(title,notice,setup,find,remove);main.prepend(box);
+ }
+ if(typeof settings05==='function'){const original=settings05;settings05=function(...args){const r=original.apply(this,args);mount();return r};if(view==='Ajustes')mount()}
+ setTimeout(()=>{if(safe())check()},3000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&safe()&&Date.now()-lastCheck>=3600000)check()});
+})();
