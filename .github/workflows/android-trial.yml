@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
@@ -30,7 +30,18 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Ensure SDK 36
-        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          test -d "$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$MANAGER" ]; then
+            MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          test -n "$MANAGER" && test -x "$MANAGER"
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-36' 'build-tools;36.0.0'
+          test -f "$SDK/platforms/android-36/android.jar"
       - name: Prepare isolated web bundle
         run: npm run prepareWeb
       - name: Install pinned direct dependencies
