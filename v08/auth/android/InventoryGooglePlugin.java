@@ -409,7 +409,9 @@ public class InventoryGooglePlugin extends Plugin {
     }
     // Pair matching experimental inventories and report future directions.
     // This method never overwrites a product or uploads to Drive.
-    @PluginMethod public void inspectPairedTrial(PluginCall call){
+    @PluginMethod public void inspectPairedTrial(PluginCall call){pairedTrial(call,false);}
+    @PluginMethod public void receivePairedTrial(PluginCall call){pairedTrial(call,true);}
+    private void pairedTrial(PluginCall call,boolean receive){
         if(!begin(call))return;
         runNetwork(call,()->{
             try{
@@ -441,6 +443,33 @@ public class InventoryGooglePlugin extends Plugin {
                                         else if(local.sha256.equals(base))action="pull_candidate";
                                         else if(history.head.contentHash.equals(base))action="push_candidate";
                                         else action="conflict";
+                                        if(receive&&"pull_candidate".equals(action)){
+                                            getActivity().runOnUiThread(()->{
+                                                try{
+                                                    new android.app.AlertDialog.Builder(getActivity())
+                                                        .setTitle("Receber atualização experimental")
+                                                        .setMessage("A versão do Drive tem "+history.itemCount+" grupo(s). Este aparelho não possui alterações desde a última versão confirmada. Receber a atualização?")
+                                                        .setNegativeButton("Cancelar",(d,w)->fail(call,"cancelled"))
+                                                        .setOnCancelListener(d->fail(call,"cancelled"))
+                                                        .setPositiveButton("Receber",(d,w)->runNetwork(call,()->{
+                                                            try{
+                                                                transport.checkOwner(subject);
+                                                                InventoryLocalStore.Snapshot now=InventoryTrialPublisher.readLocal(getContext());
+                                                                if(now.revision!=local.revision||!now.sha256.equals(local.sha256)||
+                                                                    !now.raw.equals(local.raw)||!history.fileIds.equals(transport.listTrialReceiptIds(subject,history.folder))||
+                                                                    !local.sha256.equals(checkpoint.base(subject,history)))throw new java.io.IOException("sync_state_changed");
+                                                                JSObject out=new JSObject();
+                                                                out.put("ok",true);out.put("testOnly",true);out.put("action","receive_candidate");
+                                                                out.put("raw",history.raw);out.put("sha256",history.head.contentHash);
+                                                                out.put("bytes",history.head.bytes);out.put("itemCount",history.itemCount);
+                                                                out.put("expectedLocalHash",local.sha256);out.put("automaticSync",false);
+                                                                out.put("inventoryWritesEnabled",false);finish(call,out);
+                                                            }catch(Exception e){fail(call,"sync_receive_unconfirmed");}
+                                                        })).show();
+                                                }catch(Exception e){fail(call,"sync_confirmation_unavailable");}
+                                            });
+                                            return;
+                                        }
                                         JSObject out=new JSObject();
                                         out.put("ok",true);out.put("testOnly",true);out.put("action",action);
                                         out.put("localItemCount",local.itemCount);out.put("remoteItemCount",history.itemCount);
