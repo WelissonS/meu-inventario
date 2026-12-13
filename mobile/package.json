@@ -1,0 +1,20 @@
+{
+  "name": "meu-inventario-android-trial",
+  "version": "0.8.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "prepareWeb": "node scripts/prepare-web.mjs",
+    "android": "npm run prepareWeb && cap add android && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.0.0",
+    "@capacitor/android": "8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.0.0"
+  }
+}
