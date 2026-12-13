@@ -75,7 +75,33 @@
        }catch{status.textContent='Não foi possível confirmar a pasta. Confira a conexão com Google e tente novamente. Seus dados locais permanecem intactos.'}
        finally{busy=false;sync.disabled=button.disabled=false}
      };
-     box.append(sync,status);
+     const publish=document.createElement('button');publish.type='button';publish.textContent='Enviar primeira cópia experimental';publish.disabled=busy;
+     const publication=document.createElement('p');publication.setAttribute('role','status');
+     publish.onclick=async()=>{
+       if(busy)return;
+       if(localSessionHeld07||localGate07.checkCurrent().status!=='current_matches'){publication.textContent='Conclua a edição antes de enviar.';return}
+       try{
+         if(JSON.stringify(db)!==JSON.stringify(JSON.parse(localGate07.getConfirmedRaw()))){publication.textContent='Existem alterações não gravadas. Salve antes de enviar.';return}
+       }catch{publication.textContent='Dados locais não confirmados.';return}
+       busy=true;publish.disabled=sync.disabled=button.disabled=true;
+       const block=e=>{e.preventDefault();e.stopImmediatePropagation()};
+       const events=['click','submit','change','input','keydown','pointerdown'];
+       for(const event of events)document.addEventListener(event,block,true);
+       publication.textContent='Preparando publicação experimental…';
+       try{
+         const p=window.Capacitor?.Plugins?.InventoryGoogle;
+         if(!p||typeof p.publishTrialInventory!=='function')throw Error('unavailable');
+         const r=await p.publishTrialInventory();
+         if(r?.ok!==true||r.testOnly!==true||r.published!==true||r.verified!==true||r.inventoryWritesEnabled!==false||r.automaticSync!==false)throw Error('unconfirmed');
+         publication.textContent='Cópia experimental enviada e conferida: '+r.itemCount+' grupo(s). Nenhum dado local substituído.';
+       }catch(e){
+         publication.textContent=e?.code==='cancelled'?'Envio cancelado.':'Envio não confirmado. Não apague arquivos nem altere o inventário experimental antes de conferir. A cópia local foi preservada.';
+       }finally{
+         for(const event of events)document.removeEventListener(event,block,true);
+         busy=false;publish.disabled=sync.disabled=button.disabled=false;
+       }
+     };
+     box.append(sync,status,publish,publication);
    }
    main.prepend(box);
  }
