@@ -32,6 +32,8 @@ const viewport='width=device-width,initial-scale=1,maximum-scale=1,user-scalable
 if(html.split(viewport).length!==2||!html.includes('</head>')||!html.includes('</body>'))throw Error('HTML anchor missing');
 html=html.replace(viewport,viewport+',viewport-fit=cover').replace('</head>','<style>body{padding-top:max(env(safe-area-inset-top,0px),var(--inventory-native-top,0px))}</style></head>');
 const ui=await readFile(resolve(src,'google-auth-ui.js'),'utf8');new Script(ui);
-const localUi=await readFile(resolve(root,'v08/storage/android/local-storage-ui.js'),'utf8');new Script(localUi);
+const copyModule=await readFile(resolve(root,'v08/storage/copy-preflight.mjs'),'utf8');
+if(copyModule.split('export async function prepareLocalCopy').length!==2)throw Error('copy preflight anchor missing');
+const localUi=copyModule.replace('export async function prepareLocalCopy','async function prepareLocalCopy')+'\n'+await readFile(resolve(root,'v08/storage/android/local-storage-ui.js'),'utf8');new Script(localUi);
 html=html.replace('</body>','<script>'+ui+'</script><script>'+localUi+'</script></body>');await writeFile(htmlPath,html);
 console.log('Native server-auth integration and top inset correction installed; OAuth configuration '+(client?'present':'pending')+'.');
