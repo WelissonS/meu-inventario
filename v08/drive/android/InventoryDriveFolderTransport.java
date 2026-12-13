@@ -216,12 +216,26 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
             checkOwner(expected);return bytes;
         }finally{c.disconnect();}
     }
-    // First recovery only: exactly one verified initial receipt, no branch selection.
-    JSONObject readInitialTrialSnapshot(String expected)throws Exception{
-        String[] scope=verifiedSyncScope(expected);
-        java.util.Set<String> ids=listTrialReceiptIds(expected,scope[1]);
-        if(ids.size()!=1)throw new IOException("sync_initial_receipt_required");
-        String id=ids.iterator().next();
+    static final class TrialReceipt {
+        final String fileId,receiptHash,snapshotId,contentHash,parent;
+        final int bytes;
+        TrialReceipt(String fileId,String receiptHash,String snapshotId,String contentHash,String parent,int bytes){
+            this.fileId=fileId;this.receiptHash=receiptHash;this.snapshotId=snapshotId;this.contentHash=contentHash;this.parent=parent;this.bytes=bytes;
+        }
+    }
+    static final class TrialHistory {
+        final String root,folder;
+        final java.util.Map<String,TrialReceipt> receipts;
+        final java.util.Set<String> fileIds;
+        final TrialReceipt head;
+        final String raw;
+        final int itemCount;
+        TrialHistory(String root,String folder,java.util.Map<String,TrialReceipt> receipts,java.util.Set<String> fileIds,TrialReceipt head,String raw,int itemCount){
+            this.root=root;this.folder=folder;this.receipts=java.util.Collections.unmodifiableMap(receipts);
+            this.fileIds=fileIds;this.head=head;this.raw=raw;this.itemCount=itemCount;
+        }
+    }
+    private TrialReceipt readReceipt(String expected,String[] scope,String id)throws Exception{
         JSONObject meta=getFolder(expected,id),props=meta.optJSONObject("appProperties");
         String digest=props==null?"":props.optString("sha256");
         byte[] receiptBytes=readTrialObject(expected,scope[1],id,"syncReceiptTrial",digest,4096);
@@ -229,26 +243,64 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
             .decode(java.nio.ByteBuffer.wrap(receiptBytes)).toString();
         JSONObject receipt=new JSONObject(receiptRaw);
         String snapshotId=receipt.optString("snapshotId"),hash=receipt.optString("contentHash");
-        Object sizeValue=receipt.opt("byteCount");
+        Object sizeValue=receipt.opt("byteCount"),parentValue=receipt.opt("parent");
+        String parent=parentValue instanceof String?(String)parentValue:null;
         if(receipt.length()!=6||!"meu-inventario-sync-v1".equals(receipt.optString("format"))||
             !scope[0].equals(receipt.optString("rootId"))||!InventoryDriveRoot.validId(snapshotId)||
-            id.equals(snapshotId)||!hash.matches("[a-f0-9]{64}")||!receipt.has("parent")||!receipt.isNull("parent")||
+            id.equals(snapshotId)||!hash.matches("[a-f0-9]{64}")||!receipt.has("parent")||
+            !(parentValue==JSONObject.NULL||(parent!=null&&parent.matches("[a-f0-9]{64}")&&!parent.equals(digest)))||
             !(sizeValue instanceof Integer||sizeValue instanceof Long))throw new IOException("sync_receipt_invalid");
         long size=((Number)sizeValue).longValue();
         if(size<1||size>4*1024*1024)throw new IOException("sync_snapshot_limit");
         String canonical="{\"format\":\"meu-inventario-sync-v1\",\"rootId\":\""+scope[0]+
             "\",\"snapshotId\":\""+snapshotId+"\",\"contentHash\":\""+hash+
-            "\",\"byteCount\":"+size+",\"parent\":null}";
+            "\",\"byteCount\":"+size+",\"parent\":"+(parent==null?"null":"\""+parent+"\"")+"}";
         if(!canonical.equals(receiptRaw))throw new IOException("sync_receipt_noncanonical");
-        byte[] bytes=readTrialObject(expected,scope[1],snapshotId,"syncSnapshotTrial",hash,(int)size);
-        if(bytes.length!=size)throw new IOException("sync_snapshot_size");
+        return new TrialReceipt(id,digest,snapshotId,hash,parent,(int)size);
+    }
+    TrialHistory readTrialHistory(String expected)throws Exception{
+        String[] scope=verifiedSyncScope(expected);
+        java.util.Set<String> ids=listTrialReceiptIds(expected,scope[1]);
+        // Bounded experimental history. Never treat a partial history as complete.
+        if(ids.isEmpty()||ids.size()>32)throw new IOException("sync_history_limit");
+        java.util.Map<String,TrialReceipt> graph=new java.util.HashMap<>();
+        java.util.Set<String> parents=new java.util.HashSet<>(),snapshots=new java.util.HashSet<>();
+        int roots=0;
+        for(String id:ids){
+            TrialReceipt r=readReceipt(expected,scope,id);
+            if(graph.put(r.receiptHash,r)!=null||!snapshots.add(r.snapshotId)||ids.contains(r.snapshotId))
+                throw new IOException("sync_duplicate_receipt");
+            if(r.parent==null)roots++;else parents.add(r.parent);
+        }
+        if(roots!=1||!graph.keySet().containsAll(parents))throw new IOException("sync_history_conflict");
+        TrialReceipt head=null;
+        for(TrialReceipt r:graph.values())if(!parents.contains(r.receiptHash)){
+            if(head!=null)throw new IOException("sync_history_conflict");
+            head=r;
+        }
+        if(head==null)throw new IOException("sync_history_conflict");
+        java.util.Set<String> seen=new java.util.HashSet<>();
+        TrialReceipt cursor=head;
+        while(cursor!=null){
+            if(!seen.add(cursor.receiptHash))throw new IOException("sync_history_cycle");
+            cursor=cursor.parent==null?null:graph.get(cursor.parent);
+        }
+        if(seen.size()!=graph.size())throw new IOException("sync_history_conflict");
+        // Only the current snapshot is downloaded; old manifests prove ancestry.
+        byte[] bytes=readTrialObject(expected,scope[1],head.snapshotId,"syncSnapshotTrial",head.contentHash,head.bytes);
+        if(bytes.length!=head.bytes)throw new IOException("sync_snapshot_size");
         String raw=StandardCharsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
             .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
         int items=InventoryLocalStore.validate(raw);
         if(!ids.equals(listTrialReceiptIds(expected,scope[1])))throw new IOException("sync_history_changed");
         checkOwner(expected);
+        return new TrialHistory(scope[0],scope[1],graph,ids,head,raw,items);
+    }
+    JSONObject readInitialTrialSnapshot(String expected)throws Exception{
+        TrialHistory history=readTrialHistory(expected);
+        if(history.receipts.size()!=1||history.head.parent!=null)throw new IOException("sync_initial_receipt_required");
         return new JSONObject().put("ok",true).put("testOnly",true).put("verified",true)
-            .put("raw",raw).put("sha256",hash).put("bytes",size).put("itemCount",items);
+            .put("raw",history.raw).put("sha256",history.head.contentHash).put("bytes",history.head.bytes).put("itemCount",history.itemCount);
     }
     // This transport is not exposed to the WebView and is not called until a
     // publication journal, owner confirmation and conflict checks are installed.
