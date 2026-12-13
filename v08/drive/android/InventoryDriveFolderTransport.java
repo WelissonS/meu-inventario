@@ -113,4 +113,51 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
             !"root".equals(properties.optString("inventoryRole")))throw new IOException("drive_marker_invalid");
         return request(expected,"PATCH",BASE+"/"+id+"?fields="+enc(InventoryDriveRoot.FIELDS),new JSONObject().put("appProperties",properties));
     }
+    // Trial namespace only, derived from the verified root, never supplied by JS.
+    // Listing is read-only; an incomplete search is not evidence of an empty folder.
+    JSONObject inspectTrialSync(String expected) throws Exception {
+        checkOwner(expected);
+        JSONObject found=discover(expected);
+        if(!"found".equals(found.optString("status")))throw new IOException("sync_root_unconfirmed");
+        String root=found.getString("rootId"),folder=found.getJSONObject("folders").getJSONObject("sync").getString("id");
+        if(!InventoryDriveRoot.validId(root)||!InventoryDriveRoot.validId(folder)||root.equals(folder))
+            throw new IOException("sync_folder_invalid");
+        JSONObject parent=getFolder(expected,folder);
+        JSONObject props=parent.optJSONObject("appProperties");
+        org.json.JSONArray parents=parent.optJSONArray("parents");
+        if(!folder.equals(parent.optString("id"))||!InventoryDriveRoot.MIME.equals(parent.optString("mimeType"))||
+            !Boolean.FALSE.equals(parent.opt("trashed"))||!Boolean.TRUE.equals(parent.opt("ownedByMe"))||
+            props==null||!InventoryDriveRoot.MARK.equals(props.optString("inventoryApp"))||
+            !"sync".equals(props.optString("inventoryRole"))||parents==null||parents.length()!=1||!root.equals(parents.optString(0)))
+            throw new IOException("sync_folder_unconfirmed");
+        String query="'"+folder+"' in parents and trashed = false and appProperties has { key='inventoryApp' and value='"+InventoryDriveRoot.MARK+"' } and appProperties has { key='inventoryRole' and value='syncReceiptTrial' }";
+        java.util.HashSet<String> ids=new java.util.HashSet<>(),pages=new java.util.HashSet<>();
+        String page=null;
+        for(int i=0;i<10;i++){
+            JSONObject result=request(expected,"GET",BASE+"?spaces=drive&corpora=user&pageSize=100&fields="+enc(FIELDS)+"&q="+enc(query)
+                +(page==null?"":"&pageToken="+enc(page)),null);
+            if(!Boolean.FALSE.equals(result.opt("incompleteSearch")))throw new IOException("sync_search_incomplete");
+            org.json.JSONArray files=result.getJSONArray("files");
+            if(files.length()>100)throw new IOException("sync_page_invalid");
+            for(int j=0;j<files.length();j++){
+                JSONObject file=files.getJSONObject(j),p=file.optJSONObject("appProperties");
+                org.json.JSONArray ps=file.optJSONArray("parents");
+                String id=file.optString("id");
+                if(!InventoryDriveRoot.validId(id)||!ids.add(id)||!"application/json".equals(file.optString("mimeType"))||
+                    !Boolean.TRUE.equals(file.opt("ownedByMe"))||!Boolean.FALSE.equals(file.opt("trashed"))||
+                    ps==null||ps.length()!=1||!folder.equals(ps.optString(0))||
+                    p==null||!InventoryDriveRoot.MARK.equals(p.optString("inventoryApp"))||!"syncReceiptTrial".equals(p.optString("inventoryRole")))
+                    throw new IOException("sync_receipt_metadata_invalid");
+            }
+            page=result.optString("nextPageToken","");
+            if(page.isEmpty()){
+                checkOwner(expected);
+                return new JSONObject().put("ok",true).put("readOnly",true).put("testOnly",true)
+                    .put("listingComplete",true).put("receiptCount",ids.size())
+                    .put("contentVerified",false).put("inventoryWritesEnabled",false);
+            }
+            if(page.length()>4096||!pages.add(page))throw new IOException("sync_page_invalid");
+        }
+        throw new IOException("sync_listing_limit");
+    }
 }
