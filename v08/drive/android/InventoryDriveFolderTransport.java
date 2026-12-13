@@ -296,6 +296,27 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
         checkOwner(expected);
         return new TrialHistory(scope[0],scope[1],graph,ids,head,raw,items);
     }
+    // A device without a checkpoint may safely bind to an older version only
+    // if its durable local bytes exactly match that verified ancestor. Never
+    // infer a match from product counts, names or timestamps.
+    TrialReceipt matchLocalAncestor(String expected,TrialHistory history,InventoryLocalStore.Snapshot local)throws Exception{
+        checkOwner(expected);
+        TrialReceipt cursor=history.head;
+        while(cursor!=null){
+            if(cursor.contentHash.equals(local.sha256)&&cursor.bytes==local.bytes){
+                byte[] bytes=readTrialObject(expected,history.folder,cursor.snapshotId,"syncSnapshotTrial",cursor.contentHash,cursor.bytes);
+                byte[] localBytes=local.raw.getBytes(StandardCharsets.UTF_8);
+                if(bytes.length!=cursor.bytes||!java.util.Arrays.equals(bytes,localBytes))
+                    throw new IOException("sync_ancestor_content_mismatch");
+                if(!history.fileIds.equals(listTrialReceiptIds(expected,history.folder)))
+                    throw new IOException("sync_history_changed");
+                checkOwner(expected);
+                return cursor;
+            }
+            cursor=cursor.parent==null?null:history.receipts.get(cursor.parent);
+        }
+        return null;
+    }
     JSONObject readInitialTrialSnapshot(String expected)throws Exception{
         TrialHistory history=readTrialHistory(expected);
         if(history.receipts.size()!=1||history.head.parent!=null)throw new IOException("sync_initial_receipt_required");
