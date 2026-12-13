@@ -59,9 +59,30 @@ jobs:
         env:
           INVENTORY_GOOGLE_WEB_CLIENT_ID: ${{ vars.INVENTORY_GOOGLE_WEB_CLIENT_ID }}
         run: node ../v08/android/prepare-native.mjs && npx --no-install cap sync android
+      - name: Cache public Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-inventory-gradle-v1-${{ hashFiles('mobile/package.json', 'v08/android/prepare-native.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-inventory-gradle-v1-
       - name: Build debug APK
         working-directory: mobile/android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/inventory-gradle-build.log"
+          if ./gradlew assembleDebug --no-daemon 2>&1 | tee "$LOG"; then
+            exit 0
+          fi
+          if grep -Eq 'status code 429|HTTP 429|429 Too Many Requests' "$LOG"; then
+            echo "Maven rate limit detected; one bounded retry after 45 seconds."
+            sleep 45
+            ./gradlew assembleDebug --no-daemon
+          else
+            exit 1
+          fi
       - name: Optional stable trial signature
         working-directory: mobile/android
         env:
