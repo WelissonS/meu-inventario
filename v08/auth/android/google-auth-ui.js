@@ -12,8 +12,10 @@
   const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Verificar conexão';
   const logout=document.createElement('button');logout.type='button';logout.textContent='Encerrar sessão';
   const authorize=document.createElement('button');authorize.type='button';authorize.textContent='Autorizar Google Drive';authorize.disabled=true;
+  const select=document.createElement('button');select.type='button';select.textContent='Selecionar pasta principal';select.disabled=true;
+  const root=document.createElement('p');root.setAttribute('role','status');
   const drive=document.createElement('p');drive.textContent='Google Drive: não autorizado. A sincronização ainda não está ativa.';
-  box.append(title,note,sign,refresh,logout,authorize,drive);main.prepend(box);
+  box.append(title,note,sign,refresh,logout,authorize,drive,root,select);main.prepend(box);
   const controls={box,note,sign,refresh,logout};active=controls;
   function render(r){
     if(active!==controls||!box.isConnected)return;
@@ -21,6 +23,9 @@
     logout.disabled=r?.identityVerified!==true;
     refresh.disabled=false;
     authorize.disabled=r?.identityVerified!==true;
+    select.disabled=r?.identityVerified!==true||r?.driveConnectionVerified!==true||r?.rootBound===true;
+    select.hidden=r?.rootBound===true;
+    root.textContent=r?.rootBound===true?'Pasta principal: '+r.rootName+' · Vinculada à conta Google.':r?.driveConnectionVerified===true?'Selecione a pasta principal que você já criou no Drive.':'A pasta será procurada após a conexão com o Drive.';
     drive.textContent=r?.driveConnectionVerified===true?'Google Drive: conexão e conta confirmadas. Nenhum arquivo criado; sincronização ainda inativa.':'Google Drive: conexão ainda não verificada. Sincronização inativa.';
     if(r?.ownerApprovalPending===true)note.textContent='Identidade recebida e verificada. Aguardando aprovação do proprietário; sessão não liberada.';
     else if(r?.identityVerified===true)note.textContent='Sessão verificada pelo servidor.';
@@ -29,8 +34,8 @@
   }
   async function run(action){
     if(busy)return;
-    busy=true;sign.disabled=refresh.disabled=logout.disabled=authorize.disabled=true;
-    note.textContent=action==='authorizeDrive'?'Confirmando autorização Google Drive…':action==='signIn'?'Conectando ao servidor de autenticação…':'Verificando estado da sessão…';
+    busy=true;sign.disabled=refresh.disabled=logout.disabled=authorize.disabled=select.disabled=true;
+    note.textContent=action==='selectRoot'?'Selecionando pasta no Google Drive…':action==='authorizeDrive'?'Confirmando autorização Google Drive…':action==='signIn'?'Conectando ao servidor de autenticação…':'Verificando estado da sessão…';
     try{
       const p=plugin();if(!p||typeof p[action]!=='function')throw Error('plugin_unavailable');
       const r=await p[action]();
@@ -40,13 +45,13 @@
       }else render(r);
     }catch{
       if(active===controls&&box.isConnected){
-        note.textContent=action==='authorizeDrive'?'Não foi possível confirmar a autorização do Drive. Verifique a conta e tente novamente.':action==='logout'?'Não foi possível confirmar o encerramento. Tente novamente.':'Não foi possível confirmar a conexão. O servidor pode estar indisponível.';
-        sign.disabled=false;refresh.disabled=false;logout.disabled=false;authorize.disabled=false;
+        note.textContent=action==='selectRoot'?'Seleção não concluída. Verifique a conexão antes de tentar novamente.':action==='authorizeDrive'?'Não foi possível confirmar a autorização do Drive. Verifique a conta e tente novamente.':action==='logout'?'Não foi possível confirmar o encerramento. Tente novamente.':'Não foi possível confirmar a conexão. O servidor pode estar indisponível.';
+        sign.disabled=false;refresh.disabled=false;logout.disabled=false;authorize.disabled=false;select.disabled=true;
       }
     }finally{busy=false;if(active!==controls&&active?.box.isConnected)active.refresh.click()}
   }
-  sign.onclick=()=>run('signIn');refresh.onclick=()=>run('status');logout.onclick=()=>run('logout');authorize.onclick=()=>run('authorizeDrive');
-  if(busy){sign.disabled=refresh.disabled=logout.disabled=authorize.disabled=true;note.textContent='Operação em andamento…'}else run('status');
+  sign.onclick=()=>run('signIn');refresh.onclick=()=>run('status');logout.onclick=()=>run('logout');authorize.onclick=()=>run('authorizeDrive');select.onclick=()=>run('selectRoot');
+  if(busy){sign.disabled=refresh.disabled=logout.disabled=authorize.disabled=select.disabled=true;note.textContent='Operação em andamento…'}else run('status');
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active?.box.isConnected&&!busy)active.refresh.click()});
  if(typeof settings05==='function'){const original=settings05;settings05=function(...args){const r=original.apply(this,args);panel();return r};if(typeof view!=='undefined'&&view==='Ajustes')panel()}
