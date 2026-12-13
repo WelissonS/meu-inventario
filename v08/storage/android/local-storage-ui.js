@@ -146,7 +146,23 @@
            busy=false;recover.disabled=sync.disabled=publish.disabled=button.disabled=false;}
        }
      };
-     box.append(sync,status,publish,publication,recover,recovery);
+     const pair=document.createElement('button');pair.type='button';pair.textContent='Conferir versões dos aparelhos';pair.disabled=busy;
+     const paired=document.createElement('p');paired.setAttribute('role','status');
+     pair.onclick=async()=>{
+       if(busy||localSessionHeld07||localGate07.checkCurrent().status!=='current_matches')return;
+       busy=true;pair.disabled=button.disabled=true;
+       paired.textContent='Comparando inventário local com a versão do Drive…';
+       try{
+         const p=window.Capacitor?.Plugins?.InventoryGoogle;
+         if(!p||typeof p.inspectPairedTrial!=='function')throw Error('unavailable');
+         const r=await p.inspectPairedTrial();
+         const labels={equal:'Versões iguais. Referência de sincronização registrada neste aparelho.',unpaired:'Dados diferentes e sem referência comum. Revisão necessária.',push_candidate:'Alterações locais identificadas. Envio ainda desativado.',pull_candidate:'Nova versão no Drive identificada. Recebimento ainda desativado.',conflict:'Alterações nos dois lados. Nenhum dado substituído.'};
+         if(r?.ok!==true||r.testOnly!==true||r.inventoryWritesEnabled!==false||r.automaticSync!==false||!Object.hasOwn(labels,r.action))throw Error('unconfirmed');
+         paired.textContent=labels[r.action];
+       }catch{paired.textContent='Não foi possível confirmar as versões. Nenhum produto foi alterado.'}
+       finally{busy=false;pair.disabled=button.disabled=false}
+     };
+     box.append(sync,status,publish,publication,recover,recovery,pair,paired);
    }
    main.prepend(box);
  }
