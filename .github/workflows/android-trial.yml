@@ -1,0 +1,57 @@
+name: Android APK experimental
+on:
+  push:
+    branches:
+      - dev/v08-apk-drive-handoff
+    paths:
+      - '.github/workflows/android-trial.yml'
+      - 'mobile/**'
+permissions:
+  contents: read
+concurrency:
+  group: android-trial-v08
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Ensure SDK 36
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Prepare isolated web bundle
+        run: npm run prepareWeb
+      - name: Install pinned direct dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate Android project
+        run: npx --no-install cap add android && npx --no-install cap sync android
+      - name: Build debug APK
+        working-directory: mobile/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Verify APK and record certificate
+        working-directory: mobile/android
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+          sha256sum "$APK" > app/build/outputs/apk/debug/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Meu-Inventario-0.8-experimental-debug
+          path: |
+            mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            mobile/android/app/build/outputs/apk/debug/SHA256SUMS.txt
+          retention-days: 1
+          if-no-files-found: error
