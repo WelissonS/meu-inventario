@@ -60,18 +60,40 @@
   if(ready){progress.hidden=false;progress.value=100}
   page.append(brand,mark,title,version,label,notes,space,progress,status,buttons);dlg.append(page);document.body.append(dlg);dlg.showModal();
  }
+ function accept(r){
+  if(r?.ok!==true)throw Error('check_unconfirmed');
+  if(r.action==='unconfigured'){offer=null;message('Canal privado ainda não configurado.');return}
+  if(r.action==='current'){offer=null;message('Aplicativo atualizado. Verificado às '+checkedAt()+'.');return}
+  if(!['offer','ready'].includes(r.action))throw Error('check_unconfirmed');
+  offer=r;ready=r.action==='ready';message('Nova versão '+r.versionName+' disponível.');
+  present();
+ }
+ async function startup(){
+  const initial=window.__inventoryStartupUpdate;
+  if(!initial){if(safe())check();return}
+  initial.claimed=true;busy=true;lastCheck=initial.startedAt;
+  message('Verificando atualizações…');
+  let timer;
+  try{
+   const outcome=await Promise.race([initial.result,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.max(0,initial.deadline-Date.now()))})]);
+   clearTimeout(timer);
+   initial.close();
+   if(outcome===null){
+    message('Consulta de atualização em andamento.');
+    const late=await initial.result;
+    if(late.ok)accept(late.value);else message('Não foi possível consultar o canal privado.');
+   }else if(outcome.ok)accept(outcome.value);
+   else message('Não foi possível consultar o canal privado.');
+  }catch{message('Não foi possível consultar o canal privado.')}
+  finally{clearTimeout(timer);initial.close();busy=false}
+ }
  async function check(interactive=false){
   if(busy||!plugin()||navigator.onLine===false)return;
   if(interactive)dismissedVersion=null;
   busy=true;lastCheck=Date.now();
   try{
    message('Verificando atualizações…');
-   const r=await plugin().check();if(r?.ok!==true)throw Error('check_unconfirmed');
-   if(r.action==='unconfigured'){offer=null;message('Canal privado ainda não configurado.');return}
-   if(r.action==='current'){offer=null;message('Aplicativo atualizado. Verificado às '+checkedAt()+'.');return}
-   if(!['offer','ready'].includes(r.action))throw Error('check_unconfirmed');
-   offer=r;ready=r.action==='ready';message('Nova versão '+r.versionName+' disponível.');
-   present();
+   accept(await plugin().check());
   }catch{message('Não foi possível consultar o canal privado.')}
   finally{busy=false}
  }
@@ -89,7 +111,7 @@
   box.append(title,notice,setup,find,remove);main.prepend(box);
  }
  if(typeof settings05==='function'){const original=settings05;settings05=function(...args){const r=original.apply(this,args);mount();return r};if(view==='Ajustes')mount()}
- setTimeout(()=>{if(safe())check()},500);
+ startup();
  setInterval(()=>{if(!safe()||busy)return;if(offer)present();if(Date.now()-lastCheck>=3600000)check()},15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&safe()&&Date.now()-lastCheck>=3600000)check()});
 })();
