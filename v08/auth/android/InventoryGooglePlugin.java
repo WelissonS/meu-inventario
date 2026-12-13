@@ -409,9 +409,10 @@ public class InventoryGooglePlugin extends Plugin {
     }
     // Pair matching experimental inventories and report future directions.
     // This method never overwrites a product or uploads to Drive.
-    @PluginMethod public void inspectPairedTrial(PluginCall call){pairedTrial(call,false);}
-    @PluginMethod public void receivePairedTrial(PluginCall call){pairedTrial(call,true);}
-    private void pairedTrial(PluginCall call,boolean receive){
+    @PluginMethod public void inspectPairedTrial(PluginCall call){pairedTrial(call,false,false);}
+    @PluginMethod public void receivePairedTrial(PluginCall call){pairedTrial(call,true,false);}
+    @PluginMethod public void sendPairedTrial(PluginCall call){pairedTrial(call,false,true);}
+    private void pairedTrial(PluginCall call,boolean receive,boolean send){
         if(!begin(call))return;
         runNetwork(call,()->{
             try{
@@ -443,6 +444,30 @@ public class InventoryGooglePlugin extends Plugin {
                                         else if(local.sha256.equals(base))action="pull_candidate";
                                         else if(history.head.contentHash.equals(base))action="push_candidate";
                                         else action="conflict";
+                                        if(send&&"push_candidate".equals(action)){
+                                            getActivity().runOnUiThread(()->{
+                                                try{
+                                                    new android.app.AlertDialog.Builder(getActivity())
+                                                        .setTitle("Enviar atualização experimental")
+                                                        .setMessage("Publicar as alterações locais de "+local.itemCount+" grupo(s) como nova versão no Drive? A versão anterior será preservada.")
+                                                        .setNegativeButton("Cancelar",(d,w)->fail(call,"cancelled"))
+                                                        .setOnCancelListener(d->fail(call,"cancelled"))
+                                                        .setPositiveButton("Enviar",(d,w)->runNetwork(call,()->{
+                                                            try{
+                                                                org.json.JSONObject resultJson=new InventoryTrialPublisher(getContext(),transport).publishUpdate(subject,local,history);
+                                                                JSObject out=new JSObject();
+                                                                java.util.Iterator<String> keys=resultJson.keys();
+                                                                while(keys.hasNext()){String k=keys.next();out.put(k,resultJson.get(k));}
+                                                                finish(call,out);
+                                                            }catch(Exception e){
+                                                                busy.set(false);
+                                                                call.reject("Envio não confirmado. Uma cópia experimental pode já existir no Drive. O inventário local foi preservado.","sync_update_unconfirmed");
+                                                            }
+                                                        })).show();
+                                                }catch(Exception e){fail(call,"sync_confirmation_unavailable");}
+                                            });
+                                            return;
+                                        }
                                         if(receive&&"pull_candidate".equals(action)){
                                             getActivity().runOnUiThread(()->{
                                                 try{
