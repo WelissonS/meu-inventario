@@ -13,7 +13,7 @@ import org.json.JSONObject;
 // Never return Google ID tokens or session tokens across the Capacitor bridge.
 final class InventoryAuthTransport {
     private static final String BASE =
-        "https://meu-inventario-api.welissonsantos-wsgj.workers.dev/v08/native-auth/";
+        "https://meu-inventario-auth.welissonsantos-wsgj.workers.dev/v08/native-auth/";
     private static final int MAX_RESPONSE = 32768;
     private String sessionToken;
     private long expiresAt;
