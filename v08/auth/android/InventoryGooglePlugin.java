@@ -157,14 +157,16 @@ public class InventoryGooglePlugin extends Plugin {
     }
     private void requestDrive(PluginCall call, boolean interactive, String bindId) {
         try {
-            Identity.getAuthorizationClient(getActivity()).authorize(InventoryDriveAuthorization.request())
+            android.accounts.Account account=driveEmail==null?null:new android.accounts.Account(driveEmail,"com.google");
+            Identity.getAuthorizationClient(getActivity()).authorize(InventoryDriveAuthorization.request(account))
                 .addOnSuccessListener(result -> {
                     if(result.hasResolution()) {
-                        if(!interactive || bindId!=null){ finishWithoutDrive(call); return; }
+                        if(bindId!=null){ fail(call,"drive_reauthorization_required"); return; }
+                        if(!interactive){ finishWithoutDrive(call); return; }
                         launchConsent(call,result,"driveConsentResult");
                     } else verifyDrive(call,result,bindId);
-                }).addOnFailureListener(e -> {if(!interactive)finishWithoutDrive(call);else fail(call,"drive_consent_unavailable");});
-        } catch(Exception e){if(!interactive)finishWithoutDrive(call);else fail(call,"drive_consent_unavailable");}
+                }).addOnFailureListener(e -> {if(bindId!=null)fail(call,"drive_reauthorization_required");else if(!interactive)finishWithoutDrive(call);else fail(call,"drive_consent_unavailable");});
+        } catch(Exception e){if(bindId!=null)fail(call,"drive_reauthorization_required");else if(!interactive)finishWithoutDrive(call);else fail(call,"drive_consent_unavailable");}
     }
     private void finishWithoutDrive(PluginCall call) {
         runNetwork(call,()->{try{clearDrive();finish(call,state(auth.status()));}catch(Exception e){fail(call,"drive_verification_failed");}});
