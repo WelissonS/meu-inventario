@@ -349,6 +349,64 @@ public class InventoryGooglePlugin extends Plugin {
             }catch(Exception e){fail(call,"sync_publication_not_ready");}
         });
     }
+    // Return only an explicitly approved, verified experimental snapshot.
+    // The existing SQLite gate performs the actual conditional local save.
+    @PluginMethod public void recoverInitialTrial(PluginCall call){
+        if(!begin(call))return;
+        runNetwork(call,()->{
+            try{
+                InventoryAuthTransport.State before=auth.status();
+                if(!before.verified||ownerSubject==null||!driveVerified||driveEmail==null||!foldersReady)
+                    throw new java.io.IOException("sync_identity_required");
+                authUntil=before.expiresAt;
+                final String subject=ownerSubject;
+                final android.accounts.Account account=new android.accounts.Account(driveEmail,"com.google");
+                final InventoryLocalStore.Snapshot local=InventoryTrialPublisher.readLocal(getContext());
+                if(local.itemCount!=0||new InventoryTrialOutbox(getContext()).read()!=null)
+                    throw new java.io.IOException("sync_local_not_empty");
+                getActivity().runOnUiThread(()->{
+                    try{
+                        Identity.getAuthorizationClient(getActivity()).authorize(InventoryDriveAuthorization.request(account))
+                            .addOnSuccessListener(result->{
+                                if(result.hasResolution()){fail(call,"sync_reauthorization_required");return;}
+                                runNetwork(call,()->{
+                                    try{
+                                        if(!subject.equals(ownerSubject)||System.currentTimeMillis()>=authUntil)throw new java.io.IOException("sync_session_expired");
+                                        InventoryDriveAuthorization.verify(result,subject);
+                                        InventoryDriveFolderTransport transport=new InventoryDriveFolderTransport(subject,result.getAccessToken(),null,
+                                            expected->{if(!expected.equals(ownerSubject)||System.currentTimeMillis()>=authUntil)throw new java.io.IOException("sync_session_expired");});
+                                        org.json.JSONObject recovered=transport.readInitialTrialSnapshot(subject);
+                                        int count=recovered.getInt("itemCount");
+                                        getActivity().runOnUiThread(()->{
+                                            try{
+                                                new android.app.AlertDialog.Builder(getActivity())
+                                                    .setTitle("Recuperar cópia experimental")
+                                                    .setMessage("Foram conferidos "+count+" grupo(s) no seu Drive. Importar a cópia de teste neste inventário vazio, incluindo suas configurações? Nenhum arquivo do Drive será alterado.")
+                                                    .setNegativeButton("Cancelar",(d,w)->fail(call,"cancelled"))
+                                                    .setOnCancelListener(d->fail(call,"cancelled"))
+                                                    .setPositiveButton("Recuperar",(d,w)->runNetwork(call,()->{
+                                                        try{
+                                                            transport.checkOwner(subject);
+                                                            InventoryLocalStore.Snapshot now=InventoryTrialPublisher.readLocal(getContext());
+                                                            if(now.revision!=local.revision||!now.sha256.equals(local.sha256))
+                                                                throw new java.io.IOException("sync_local_changed");
+                                                            JSObject out=new JSObject();
+                                                            java.util.Iterator<String> keys=recovered.keys();
+                                                            while(keys.hasNext()){String k=keys.next();out.put(k,recovered.get(k));}
+                                                            out.put("expectedLocalHash",local.sha256);
+                                                            finish(call,out);
+                                                        }catch(Exception e){fail(call,"sync_recovery_unconfirmed");}
+                                                    })).show();
+                                            }catch(Exception e){fail(call,"sync_confirmation_unavailable");}
+                                        });
+                                    }catch(Exception e){fail(call,"sync_recovery_unconfirmed");}
+                                });
+                            }).addOnFailureListener(e->fail(call,"sync_authorization_unavailable"));
+                    }catch(Exception e){fail(call,"sync_authorization_unavailable");}
+                });
+            }catch(Exception e){fail(call,"sync_recovery_not_ready");}
+        });
+    }
     @PluginMethod public void prepareFolders(PluginCall call) {
         if(!begin(call))return;
         runNetwork(call,()->{
