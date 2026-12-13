@@ -1,0 +1,39 @@
+name: Stage verified native auth release
+on:
+  push:
+    branches:
+      - dev/v08-apk-drive-handoff
+    paths:
+      - '.github/workflows/stage-native-auth-release.yml'
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev/v08-apk-drive-handoff
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: '49116072280'
+          name: Meu-Inventario-native-auth-worker
+          path: ${{ runner.temp }}/native-auth-release
+      - name: Verify exact approved bundle and stage on development branch
+        env:
+          RELEASE_DIR: ${{ runner.temp }}/native-auth-release
+        run: |
+          set -euo pipefail
+          test "$(sha256sum "$RELEASE_DIR/dist/worker.mjs" | cut -d' ' -f1)" = eae7abdf605f04e72b06f55ae5920fa65dd38893cbb160db9b5e58e2144e4aea
+          cmp "$RELEASE_DIR/schema.sql" v08/auth/schema.sql
+          mkdir -p v08/auth/release
+          cp "$RELEASE_DIR/dist/worker.mjs" v08/auth/release/worker.mjs
+          git add -- v08/auth/release/worker.mjs
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Stage exact verified native auth bundle for isolated deployment'
+          git push origin HEAD:refs/heads/dev/v08-apk-drive-handoff
