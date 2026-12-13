@@ -1,0 +1,49 @@
+name: Native auth verification
+on:
+  push:
+    branches:
+      - dev/v08-apk-drive-handoff
+    paths:
+      - 'v08/auth/*.mjs'
+      - 'v08/auth/*.sql'
+      - 'v08/auth/package.json'
+      - '.github/workflows/native-auth.yml'
+permissions:
+  contents: read
+concurrency:
+  group: native-auth-v08
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: v08/auth
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned direct dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test real cryptography and SQLite
+        run: npm test
+      - name: Bundle isolated Worker
+        run: npm run build
+      - name: Verify artifact
+        run: |
+          test -s dist/worker.mjs
+          node --check dist/worker.mjs
+          sha256sum dist/worker.mjs > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Meu-Inventario-native-auth-worker
+          path: |
+            v08/auth/dist/worker.mjs
+            v08/auth/dist/SHA256SUMS.txt
+            v08/auth/schema.sql
+          retention-days: 1
+          if-no-files-found: error
