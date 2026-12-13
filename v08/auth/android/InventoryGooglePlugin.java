@@ -35,6 +35,11 @@ public class InventoryGooglePlugin extends Plugin {
     private final InventoryAuthTransport auth = new InventoryAuthTransport();
     private String ownerSubject;
     private boolean driveVerified;
+    private String driveEmail, rootName, pendingRoot;
+    private long pendingUntil, authUntil;
+    private boolean foldersReady;
+    private void clearDrive() { driveVerified=false; driveEmail=null; rootName=null; pendingRoot=null; pendingUntil=0; foldersReady=false; }
+    private void acceptRoot(org.json.JSONObject r) { rootName=r.optBoolean("bound")?r.optString("name",null):null; foldersReady=r.optBoolean("foldersReady"); }
 
     private String clientId() {
         int res = getContext().getResources().getIdentifier("inventory_google_web_client_id", "string", getContext().getPackageName());
@@ -47,9 +52,12 @@ public class InventoryGooglePlugin extends Plugin {
         r.put("identityVerified", s.verified);
         r.put("ownerApprovalPending", s.approvalPending);
         r.put("expiresAt", s.expiresAt);
-        if (!s.verified) { ownerSubject = null; driveVerified = false; }
+        if (!s.verified) { ownerSubject = null; clearDrive(); authUntil=0; }
         r.put("driveAuthorized", false);
         r.put("driveConnectionVerified", s.verified && driveVerified);
+        r.put("rootBound",s.verified && rootName!=null);
+        if(s.verified && rootName!=null) r.put("rootName",rootName);
+        r.put("foldersReady",s.verified && foldersReady);
         return r;
     }
     private void fail(PluginCall call, String code) {
@@ -110,7 +118,8 @@ public class InventoryGooglePlugin extends Plugin {
                                 try {
                                     InventoryAuthTransport.State verified = auth.exchange(challenge, jwt);
                                     ownerSubject = verified.verified ? InventoryDriveAuthorization.verifiedSubject(jwt) : null;
-                                    driveVerified = false;
+                                    clearDrive(); authUntil=verified.expiresAt;
+                                    if(verified.verified && ownerSubject!=null) { getActivity().runOnUiThread(()->requestDrive(call,false,null)); return; }
                                     JSObject r = state(verified);
                                     r.put("credentialReceived", true);
                                     finish(call, r);
@@ -127,7 +136,7 @@ public class InventoryGooglePlugin extends Plugin {
         runNetwork(call, () -> {
             try {
                 auth.logout();
-                ownerSubject = null; driveVerified = false;
+                ownerSubject = null; clearDrive(); authUntil=0;
                 JSObject r = new JSObject();
                 r.put("loggedOut", true);
                 r.put("identityVerified", false);
@@ -136,52 +145,110 @@ public class InventoryGooglePlugin extends Plugin {
             } catch (Exception e) { fail(call, "logout_unconfirmed"); }
         });
     }
-    // Explicit user action, no background authorization or Drive writes.
+    // Automatic recovery is read-only and never launches a consent screen.
     @PluginMethod public void authorizeDrive(PluginCall call) {
         if (!begin(call)) return;
         runNetwork(call, () -> {
             try {
-                if (!auth.status().verified || ownerSubject == null) { fail(call, "drive_identity_required"); return; }
-                driveVerified = false;
-                getActivity().runOnUiThread(() -> {
-                    try {
-                        Identity.getAuthorizationClient(getActivity()).authorize(InventoryDriveAuthorization.request())
-                            .addOnSuccessListener(result -> {
-                                try {
-                                    if (result.hasResolution()) {
-                                        PendingIntent pending = result.getPendingIntent();
-                                        if (pending == null) { fail(call, "drive_consent_unavailable"); return; }
-                                        Intent intent = new Intent(getActivity(), DriveConsentActivity.class);
-                                        intent.putExtra("pending", pending);
-                                        startActivityForResult(call, intent, "driveConsentResult");
-                                    } else verifyDrive(call, result);
-                                } catch (Exception e) { fail(call, "drive_consent_unavailable"); }
-                            }).addOnFailureListener(e -> fail(call, "drive_consent_unavailable"));
-                    } catch (Exception e) { fail(call, "drive_consent_unavailable"); }
-                });
-            } catch (Exception e) { fail(call, "drive_identity_required"); }
+                if (!auth.status().verified || ownerSubject == null) { fail(call,"drive_identity_required"); return; }
+                getActivity().runOnUiThread(()->requestDrive(call,true,null));
+            } catch(Exception e){fail(call,"drive_identity_required");}
         });
     }
-    @ActivityCallback private void driveConsentResult(PluginCall call, ActivityResult result) {
-        if (call == null) { busy.set(false); return; }
-        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
-            fail(call, "drive_consent_cancelled"); return;
-        }
-        try { verifyDrive(call, Identity.getAuthorizationClient(getActivity())
-            .getAuthorizationResultFromIntent(result.getData())); }
-        catch (Exception e) { fail(call, "drive_consent_unavailable"); }
+    private void requestDrive(PluginCall call, boolean interactive, String bindId) {
+        try {
+            Identity.getAuthorizationClient(getActivity()).authorize(InventoryDriveAuthorization.request())
+                .addOnSuccessListener(result -> {
+                    if(result.hasResolution()) {
+                        if(!interactive || bindId!=null){ finishWithoutDrive(call); return; }
+                        launchConsent(call,result,"driveConsentResult");
+                    } else verifyDrive(call,result,bindId);
+                }).addOnFailureListener(e -> {if(!interactive)finishWithoutDrive(call);else fail(call,"drive_consent_unavailable");});
+        } catch(Exception e){if(!interactive)finishWithoutDrive(call);else fail(call,"drive_consent_unavailable");}
     }
-    private void verifyDrive(PluginCall call, AuthorizationResult result) {
-        runNetwork(call, () -> {
+    private void finishWithoutDrive(PluginCall call) {
+        runNetwork(call,()->{try{clearDrive();finish(call,state(auth.status()));}catch(Exception e){fail(call,"drive_verification_failed");}});
+    }
+    private void launchConsent(PluginCall call, AuthorizationResult result, String callback) {
+        try {
+            PendingIntent pending=result.getPendingIntent();
+            if(pending==null){fail(call,"drive_consent_unavailable");return;}
+            Intent intent=new Intent(getActivity(),DriveConsentActivity.class);
+            intent.putExtra("pending",pending);
+            startActivityForResult(call,intent,callback);
+        }catch(Exception e){fail(call,"drive_consent_unavailable");}
+    }
+    @ActivityCallback private void driveConsentResult(PluginCall call,ActivityResult result) {
+        if(call==null){busy.set(false);return;}
+        if(result.getResultCode()!=Activity.RESULT_OK||result.getData()==null){fail(call,"drive_consent_cancelled");return;}
+        try{verifyDrive(call,Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(result.getData()),null);}
+        catch(Exception e){fail(call,"drive_consent_unavailable");}
+    }
+    private void verifyDrive(PluginCall call,AuthorizationResult result,String bindId) {
+        runNetwork(call,()->{
             try {
-                if (!auth.status().verified || ownerSubject == null) throw new Exception("drive_identity_required");
-                InventoryDriveAuthorization.verify(result, ownerSubject);
-                InventoryAuthTransport.State verified = auth.status();
-                if (!verified.verified) throw new Exception("drive_identity_required");
-                driveVerified = true;
-                finish(call, state(verified));
-            } catch (Exception e) { driveVerified = false; fail(call, "drive_verification_failed"); }
+                InventoryAuthTransport.State before=auth.status();
+                if(!before.verified||ownerSubject==null)throw new Exception("drive_identity_required");
+                authUntil=before.expiresAt;
+                driveEmail=InventoryDriveAuthorization.verify(result,ownerSubject);
+                InventoryDriveFolderTransport transport=new InventoryDriveFolderTransport(ownerSubject,result.getAccessToken(),bindId,
+                    subject->{if(!subject.equals(ownerSubject)||System.currentTimeMillis()>=authUntil)throw new java.io.IOException("drive_session_expired");});
+                InventoryDriveRoot root=new InventoryDriveRoot(transport);
+                if(bindId!=null){
+                    // Display the selected name in a native confirmation dialog before changing metadata.
+                    org.json.JSONObject inspected=root.inspect(ownerSubject,bindId);
+                    String name=inspected.getString("name");
+                    getActivity().runOnUiThread(()->new android.app.AlertDialog.Builder(getActivity())
+                        .setTitle("Vincular pasta principal")
+                        .setMessage("Usar a pasta "+name+" como pasta principal do Meu Inventário? Nenhum arquivo será movido ou excluído.")
+                        .setNegativeButton("Cancelar",(d,w)->finishWithoutDrive(call))
+                        .setPositiveButton("Vincular",(d,w)->runNetwork(call,()->{
+                            try {
+                                if(!auth.status().verified)throw new Exception("drive_identity_required");
+                                acceptRoot(root.bind(ownerSubject,bindId,true));
+                                InventoryAuthTransport.State after=auth.status();
+                                driveVerified=after.verified;finish(call,state(after));
+                            }catch(Exception e){clearDrive();fail(call,"drive_binding_unconfirmed");}
+                        })).setOnCancelListener(d->finishWithoutDrive(call)).show());
+                    return;
+                }
+                acceptRoot(root.restore(ownerSubject));
+                InventoryAuthTransport.State after=auth.status();
+                driveVerified=after.verified;
+                finish(call,state(after));
+            }catch(Exception e){clearDrive();fail(call,"drive_verification_failed");}
         });
+    }
+    @PluginMethod public void selectRoot(PluginCall call) {
+        if(!begin(call))return;
+        runNetwork(call,()->{
+            try{
+                if(!auth.status().verified||ownerSubject==null||!driveVerified||driveEmail==null||rootName!=null)
+                    throw new Exception("drive_selection_not_ready");
+                android.accounts.Account account=new android.accounts.Account(driveEmail,"com.google");
+                getActivity().runOnUiThread(()->{
+                    try{
+                        Identity.getAuthorizationClient(getActivity()).authorize(InventoryDriveRoot.pickerRequest(account))
+                            .addOnSuccessListener(result->{if(result.hasResolution())launchConsent(call,result,"rootPickerResult");else finishPicker(call,result);})
+                            .addOnFailureListener(e->fail(call,"drive_picker_unavailable"));
+                    }catch(Exception e){fail(call,"drive_picker_unavailable");}
+                });
+            }catch(Exception e){fail(call,"drive_selection_not_ready");}
+        });
+    }
+    @ActivityCallback private void rootPickerResult(PluginCall call,ActivityResult result){
+        if(call==null){busy.set(false);return;}
+        if(result.getResultCode()!=Activity.RESULT_OK||result.getData()==null){fail(call,"drive_picker_cancelled");return;}
+        try{finishPicker(call,Identity.getAuthorizationClient(getActivity()).getAuthorizationResultFromIntent(result.getData()));}
+        catch(Exception e){fail(call,"drive_picker_unavailable");}
+    }
+    private void finishPicker(PluginCall call,AuthorizationResult result){
+        try{
+            String id=InventoryDriveRoot.selectedId(result);
+            // Discard Picker-only token. Request a new combined token and verify its subject
+            // before reading or marking the chosen folder.
+            requestDrive(call,false,id);
+        }catch(Exception e){fail(call,"drive_selection_invalid");}
     }
     // Non-exported activity forwards the system consent result only to the native plugin.
     public static class DriveConsentActivity extends Activity {
