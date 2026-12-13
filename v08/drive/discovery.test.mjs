@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createDriveDiscovery,DRIVE_FILE_SCOPE} from './discovery.mjs';
+const subject='fixture-account';
+const folder=(role,id,parents=[])=>({id,name:role,mimeType:'application/vnd.google-apps.folder',trashed:false,ownedByMe:true,parents,appProperties:{inventoryApp:'meu-inventario-v08',inventoryRole:role}});
+const auth=()=>({configured:true,subject,accountMatched:true,scopes:[DRIVE_FILE_SCOPE]});
+const make=(fn,session=auth)=>createDriveDiscovery({nativeSession:session,requestJson:fn});
+test('no folder: no writes, no automatic creation',async()=>{let n=0;const r=await make(async req=>{n++;assert.equal(req.method,'GET');return {files:[]}}).discover(subject);assert.equal(n,1);assert.deepEqual(r,{status:'not_found',creationRequired:true,created:false})});
+test('recognize only tagged folders, all five roles',async()=>{const r=await make(async req=>{assert.equal(req.expectedSubject,subject);assert.equal(req.path,'/drive/v3/files');const role=req.query.q.match(/key='inventoryRole' and value='([^']+)'/)[1];return {files:[folder(role,role,role==='root'?[]:['root'])]}}).discover(subject);assert.equal(r.status,'found');assert.equal(r.folders.images.id,'images')});
+test('ambiguous root not selected',async()=>{const r=await make(async()=>({files:[folder('root','a'),folder('root','b')]})).discover(subject);assert.equal(r.status,'root_conflict')});
+test('wrong account blocks request',async()=>{await assert.rejects(make(async()=>{throw Error('unexpected_call')},()=>({...auth(),subject:'another'})).discover(subject),/drive_authorization_required/)});
+test('broader scope blocked',async()=>{await assert.rejects(make(async()=>{throw Error('unexpected_call')},()=>({...auth(),scopes:[DRIVE_FILE_SCOPE,'https://www.googleapis.com/auth/drive']})).discover(subject),/drive_authorization_required/)});
+test('incomplete listing cannot trigger creation',async()=>{await assert.rejects(make(async()=>({files:[],incompleteSearch:true})).discover(subject),/drive_listing_unconfirmed/)});
+test('account changes while request runs',async()=>{let active=subject;await assert.rejects(make(async()=>{active='another';return {files:[]}},()=>({...auth(),subject:active})).discover(subject),/drive_authorization_required/)});
+test('pagination follows continuation',async()=>{let calls=0;const r=await make(async req=>{calls++;if(calls===1)return {files:[],nextPageToken:'p2'};assert.equal(req.query.pageToken,'p2');return {files:[]}}).discover(subject);assert.equal(r.status,'not_found');assert.equal(calls,2)});
+test('malformed folder is not trusted',async()=>{await assert.rejects(make(async()=>({files:[{...folder('root','x'),ownedByMe:false}]})).discover(subject),/drive_root_invalid/)});
