@@ -33,8 +33,8 @@ public class InventoryLocalPlugin extends Plugin {
         JSObject out=new JSObject();
         out.put("ok",true);
         out.put("copyExists",snapshot!=null);
-        out.put("primaryStorage","webview");
-        out.put("inventoryWritesEnabled",false);
+        out.put("primaryStorage",active()?"sqlite":"webview");
+        out.put("inventoryWritesEnabled",active());
         if(snapshot!=null){
             out.put("revision",snapshot.revision);
             out.put("sha256",snapshot.sha256);
@@ -74,6 +74,7 @@ public class InventoryLocalPlugin extends Plugin {
                     .setOnCancelListener(d->{busy.set(false);call.reject("Preparação cancelada.","cancelled");})
                     .setPositiveButton("Preparar",(d,w)->executor.execute(()->{
                         try(InventoryLocalStore store=new InventoryLocalStore(getContext())){
+                            if(active())throw new java.io.IOException("sqlite_already_active");
                             InventoryLocalStore.validate(raw);
                             InventoryLocalStore.Snapshot snapshot=store.read();
                             if(snapshot==null)snapshot=store.commit(raw,0,null);
@@ -92,6 +93,95 @@ public class InventoryLocalPlugin extends Plugin {
                         finally{busy.set(false);}
                     })).show();
             }catch(Exception e){busy.set(false);call.reject("Preparação indisponível.","sqlite_copy_unavailable");}
+        });
+    }
+    // Persistent, one-way trial activation. The old WebView data is never erased.
+    // A missing or corrupt SQLite database after activation must stop startup.
+    private android.content.SharedPreferences modePrefs(){
+        return getContext().getApplicationContext().getSharedPreferences("inventory_local_mode_v08",Context.MODE_PRIVATE);
+    }
+    private boolean active(){
+        return modePrefs().getBoolean("sqlite_primary",false);
+    }
+    private JSObject activeSnapshot(InventoryLocalStore.Snapshot snapshot)throws Exception{
+        if(!active()||snapshot==null)throw new java.io.IOException("sqlite_primary_unavailable");
+        JSObject out=new JSObject();
+        out.put("ok",true);out.put("primaryStorage","sqlite");
+        out.put("inventoryWritesEnabled",true);out.put("raw",snapshot.raw);
+        out.put("revision",snapshot.revision);out.put("sha256",snapshot.sha256);
+        out.put("bytes",snapshot.bytes);out.put("itemCount",snapshot.itemCount);
+        return out;
+    }
+    @PluginMethod public void storageMode(PluginCall call){
+        if(!beginCopy(call))return;
+        executor.execute(()->{
+            try{
+                JSObject out=new JSObject();out.put("ok",true);
+                out.put("primaryStorage",active()?"sqlite":"webview");
+                out.put("activationAvailable",true);
+                call.resolve(out);
+            }catch(Exception e){call.reject("Modo de armazenamento não confirmado.","sqlite_mode_unconfirmed");}
+            finally{busy.set(false);}
+        });
+    }
+    // Do not call until the APK startup and every mutation path use the new gate.
+    public void activateTrialStorage(PluginCall call){
+        String raw=call.getString("raw");
+        if(raw==null||raw.isEmpty()||raw.length()>InventoryLocalStore.MAX_BYTES){
+            call.reject("Dados não confirmados.","sqlite_activation_invalid");return;
+        }
+        if(!beginCopy(call))return;
+        getActivity().runOnUiThread(()->{
+            try{
+                new android.app.AlertDialog.Builder(getActivity())
+                    .setTitle("Ativar armazenamento SQLite")
+                    .setMessage("Usar o banco local neste APK experimental? A cópia antiga será preservada e a sincronização permanecerá desativada.")
+                    .setNegativeButton("Cancelar",(d,w)->{busy.set(false);call.reject("Ativação cancelada.","cancelled");})
+                    .setOnCancelListener(d->{busy.set(false);call.reject("Ativação cancelada.","cancelled");})
+                    .setPositiveButton("Ativar",(d,w)->executor.execute(()->{
+                        try(InventoryLocalStore store=new InventoryLocalStore(getContext())){
+                            if(active())throw new java.io.IOException("sqlite_already_active");
+                            InventoryLocalStore.Snapshot copy=store.read();
+                            if(copy==null||copy.revision!=1||!raw.equals(copy.raw))throw new java.io.IOException("sqlite_copy_conflict");
+                            if(!modePrefs().edit().putBoolean("sqlite_primary",true).commit()||!active())
+                                throw new java.io.IOException("sqlite_activation_unconfirmed");
+                            JSObject out=new JSObject();out.put("ok",true);out.put("primaryStorage","sqlite");
+                            out.put("reloadRequired",true);call.resolve(out);
+                        }catch(Exception e){call.reject("Ativação não confirmada. Reabra o aplicativo antes de editar.","sqlite_activation_unconfirmed");}
+                        finally{busy.set(false);}
+                    })).show();
+            }catch(Exception e){busy.set(false);call.reject("Ativação indisponível.","sqlite_activation_unavailable");}
+        });
+    }
+    @PluginMethod public void readPrimary(PluginCall call){
+        if(!beginCopy(call))return;
+        executor.execute(()->{
+            try{
+                if(!active()||!getContext().getDatabasePath(InventoryLocalStore.DB_NAME).isFile())
+                    throw new java.io.IOException("sqlite_primary_unavailable");
+                try(InventoryLocalStore store=new InventoryLocalStore(getContext())){call.resolve(activeSnapshot(store.read()));}
+            }catch(Exception e){call.reject("Banco principal não confirmado.","sqlite_primary_unavailable");}
+            finally{busy.set(false);}
+        });
+    }
+    @PluginMethod public void commitPrimary(PluginCall call){
+        String raw=call.getString("raw"), hash=call.getString("expectedHash");
+        Long revision=call.getLong("expectedRevision");
+        if(raw==null||raw.isEmpty()||raw.length()>InventoryLocalStore.MAX_BYTES||
+                hash==null||!hash.matches("[a-f0-9]{64}")||revision==null||revision<1||revision>=9007199254740991L){
+            call.reject("Gravação inválida.","sqlite_commit_invalid");return;
+        }
+        if(!beginCopy(call))return;
+        executor.execute(()->{
+            try{
+                if(!active()||!getContext().getDatabasePath(InventoryLocalStore.DB_NAME).isFile())
+                    throw new java.io.IOException("sqlite_primary_unavailable");
+                try(InventoryLocalStore store=new InventoryLocalStore(getContext())){
+                    InventoryLocalStore.Snapshot saved=store.commit(raw,revision,hash);
+                    call.resolve(activeSnapshot(saved));
+                }
+            }catch(Exception e){call.reject("Gravação não confirmada.","sqlite_commit_unconfirmed");}
+            finally{busy.set(false);}
         });
     }
     @PluginMethod public void diagnostic(PluginCall call){
