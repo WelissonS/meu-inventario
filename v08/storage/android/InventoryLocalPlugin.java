@@ -116,9 +116,17 @@ public class InventoryLocalPlugin extends Plugin {
         if(!beginCopy(call))return;
         executor.execute(()->{
             try{
+                boolean sqlite=active();
+                if(getContext().getDatabasePath(InventoryLocalStore.DB_NAME).isFile()){
+                    try(InventoryLocalStore store=new InventoryLocalStore(getContext())){
+                        InventoryLocalStore.Snapshot snapshot=store.read();
+                        if((sqlite&&snapshot==null)||(!sqlite&&snapshot!=null&&snapshot.revision>1))
+                            throw new java.io.IOException("sqlite_mode_conflict");
+                    }
+                }else if(sqlite)throw new java.io.IOException("sqlite_primary_missing");
                 JSObject out=new JSObject();out.put("ok",true);
-                out.put("primaryStorage",active()?"sqlite":"webview");
-                out.put("activationAvailable",true);
+                out.put("primaryStorage",sqlite?"sqlite":"webview");
+                out.put("activationAvailable",false);
                 call.resolve(out);
             }catch(Exception e){call.reject("Modo de armazenamento não confirmado.","sqlite_mode_unconfirmed");}
             finally{busy.set(false);}
@@ -166,7 +174,8 @@ public class InventoryLocalPlugin extends Plugin {
     }
     @PluginMethod public void commitPrimary(PluginCall call){
         String raw=call.getString("raw"), hash=call.getString("expectedHash");
-        Long revision=call.getLong("expectedRevision");
+        Object rev=call.getData().opt("expectedRevision");
+        Long revision=(rev instanceof Integer||rev instanceof Long)?((Number)rev).longValue():null;
         if(raw==null||raw.isEmpty()||raw.length()>InventoryLocalStore.MAX_BYTES||
                 hash==null||!hash.matches("[a-f0-9]{64}")||revision==null||revision<1||revision>=9007199254740991L){
             call.reject("Gravação inválida.","sqlite_commit_invalid");return;
