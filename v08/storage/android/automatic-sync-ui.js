@@ -5,17 +5,33 @@
  const plugin=()=>window.Capacitor?.Plugins?.InventoryGoogle;
  const prefs={enabled:false,identityVerified:false,driveVerified:false};
  let busy=false,blocked=false,failures=0,lastAttemptAt=null,lastEditAt=Date.now(),lastStatus='Desativada.';
- const interval=300000;
+ const interval=60000;
  const activity=()=>{lastEditAt=Date.now()};
  for(const e of ['pointerdown','keydown','input','change','touchstart','scroll'])document.addEventListener(e,activity,{capture:true,passive:true});
- function show(message){lastStatus=message;const node=document.querySelector('#native-auto-status');if(node)node.textContent=message}
- function idle(){
-  if(document.hidden||navigator.onLine===false||localSessionHeld07||view!=='Início'||
-     document.querySelector('dialog[open]')||localGate07.checkCurrent().status!=='current_matches')return false;
-  const focus=document.activeElement;
-  if(focus?.matches?.('input,textarea,select,[contenteditable=true]'))return false;
-  try{return JSON.stringify(db)===JSON.stringify(JSON.parse(localGate07.getConfirmedRaw()))}catch{return false}
+ let lastReportAt=null,lastRecoveryAt=0;
+ function show(message){
+  if(message!==lastStatus){lastStatus=message;lastReportAt=Date.now()}
+  const text=lastStatus+(lastReportAt?' · '+new Date(lastReportAt).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'');
+  for(const node of document.querySelectorAll('#native-auto-status,#native-auto-home-status'))node.textContent=text;
  }
+ function mountHome(){
+  if(view!=='Início')return;
+  const main=document.querySelector('#main');if(!main||main.querySelector('#native-auto-home-status'))return;
+  const p=document.createElement('p');p.id='native-auto-home-status';p.setAttribute('role','status');p.style.cssText='font-size:12px;opacity:.8;padding:4px 8px';
+  main.prepend(p);show(lastStatus);
+ }
+ function idleReason(){
+  if(document.hidden)return 'Aplicativo em segundo plano.';
+  if(navigator.onLine===false)return 'Sem internet.';
+  if(localSessionHeld07)return 'Armazenamento em revisão.';
+  if(view!=='Início')return 'Abra a tela Início para sincronizar.';
+  if(document.querySelector('dialog[open]'))return 'Feche a edição para sincronizar.';
+  if(localGate07.checkCurrent().status!=='current_matches')return 'Aguardando gravação local.';
+  if(document.activeElement?.matches?.('input,textarea,select,[contenteditable=true]'))return 'Aguardando fim da edição.';
+  try{return JSON.stringify(db)===JSON.stringify(JSON.parse(localGate07.getConfirmedRaw()))?null:'Dados em memória diferentes do SQLite; confira o armazenamento.'}
+  catch{return 'Não foi possível conferir os dados locais.'}
+ }
+ const idle=()=>idleReason()===null;
  async function state(){
   const p=plugin();if(typeof p?.automaticTrialState!=='function')return null;
   const r=await p.automaticTrialState();
@@ -25,18 +41,29 @@
  }
  const digest=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,'0')).join('');
  async function tick(){
-  if(busy||blocked||!idle())return;
+  if(busy||blocked||document.hidden||view!=='Início')return;
+  mountHome();
   busy=true;
   try{
    const r=await state();
    if(!r||r.busy!==false)return;
    if(!prefs.enabled){show('Desativada.');return}
-   if(!prefs.identityVerified||!prefs.driveVerified){show('Pausada: conexão Google não confirmada.');return}
+   if(!prefs.identityVerified||!prefs.driveVerified){
+    const now=Date.now();
+    if(navigator.onLine!==false&&now-lastRecoveryAt>=300000){
+     lastRecoveryAt=now;try{await plugin().status();await state()}catch{}
+    }
+    if(!prefs.identityVerified||!prefs.driveVerified){show('Pausada: conexão Google não confirmada.');return}
+   }
+   const reason=idleReason();if(reason){show(reason);return}
    const now=Date.now();
    const admission=automaticSyncAdmission({enabled:true,foreground:!document.hidden,online:navigator.onLine!==false,
     identityVerified:prefs.identityVerified,driveVerified:prefs.driveVerified,paired:true,busy:false,draft:!idle(),
     conflict:blocked,lastAttemptAt,lastEditAt,failures},now);
-   if(!admission.allowed||lastAttemptAt!==null&&now-lastAttemptAt<interval)return;
+   if(!admission.allowed||lastAttemptAt!==null&&now-lastAttemptAt<interval){
+    if(lastAttemptAt===null)show('Aguardando fim da atividade para sincronizar.');
+    return;
+   }
    const original=localGate07.getConfirmedRaw(),interaction=lastEditAt;
    const hash=await digest(original);
    if(!idle()||interaction!==lastEditAt||original!==localGate07.getConfirmedRaw())return;
@@ -47,7 +74,7 @@
    if(result.action==='conflict'||result.action==='unpaired'){
     blocked=true;show('Pausada: versões conflitantes ou sem referência comum. Confira manualmente nos Ajustes.');return;
    }
-   if(result.action==='cooldown'){failures=0;show('Aguardando próximo intervalo de sincronização.');return}
+   if(result.action==='cooldown'){failures=0;show(result.reason==='daily_limit'?'Limite diário experimental atingido.':'Aguardando próximo intervalo de sincronização.');return}
    if(result.action==='equal'||result.action==='published'&&result.verified===true){
     failures=0;show(result.action==='published'?'Alterações enviadas e conferidas.':'Inventário atualizado.');return;
    }
@@ -82,10 +109,11 @@
     // If save or acknowledgement is uncertain, retain the local save hold.
     if(!blocked)localSessionHeld07=false;
    }
-  }catch{
+  }catch(e){
    failures++;
-   if(failures>=AUTO_POLICY.maxFailures){blocked=true;show('Pausada após falhas. Confira a conexão e as versões manualmente.')}
-   else show('Tentativa não confirmada. Dados locais preservados.');
+   const code=typeof e?.code==='string'&&/^[a-z_]{1,80}$/.test(e.code)?e.code:'automatic_unconfirmed';
+   if(failures>=AUTO_POLICY.maxFailures){blocked=true;show('Pausada após falhas ('+code+'). Confira a conexão e as versões.')}
+   else show('Tentativa não confirmada ('+code+'). Dados locais preservados.');
   }finally{busy=false}
  }
  function mount(){
@@ -95,7 +123,7 @@
   const title=document.createElement('h3');title.textContent='Sincronização automática · experimental';
   const note=document.createElement('p');note.id='native-auto-status';note.setAttribute('role','status');note.textContent=lastStatus;
   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='Ativar sincronização automática';toggle.disabled=true;
-  const refresh=async()=>{try{const r=await state();if(!r)return;toggle.textContent=prefs.enabled?'Desativar sincronização automática':'Ativar sincronização automática';toggle.disabled=false;note.textContent=prefs.enabled?(blocked?lastStatus:'Ativa na tela Início, com internet e sem edição.'):'Desativada.'}catch{note.textContent='Preferência não confirmada.'}};
+  const refresh=async()=>{try{const r=await state();if(!r)return;toggle.textContent=prefs.enabled?'Desativar sincronização automática':'Ativar sincronização automática';toggle.disabled=false;note.textContent=prefs.enabled?(lastStatus==='Desativada.'?'Ativada. Abra a tela Início.':lastStatus):'Desativada.'}catch{note.textContent='Preferência não confirmada.'}};
   toggle.onclick=async()=>{
    if(busy)return;busy=true;toggle.disabled=true;
    try{
@@ -112,7 +140,9 @@
   const original=settings05;settings05=function(...args){const result=original.apply(this,args);mount();return result};
   if(view==='Ajustes')mount();
  }
- setInterval(tick,20000);
+ if(typeof home05==='function'){const original=home05;home05=function(...args){const result=original.apply(this,args);mountHome();return result}}
+ mountHome();
+ setInterval(tick,10000);
  addEventListener('online',()=>{lastEditAt=Date.now()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastEditAt=Date.now()});
 })();
