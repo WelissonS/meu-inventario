@@ -1,0 +1,13 @@
+{
+  "appId": "br.com.meuinventario.dev",
+  "appName": "Meu Inventário Teste",
+  "webDir": "www",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
