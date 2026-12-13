@@ -9,7 +9,7 @@ await mkdir(pkg,{recursive:true});
 await copyFile(resolve(src,'InventoryGooglePlugin.java'),resolve(pkg,'InventoryGooglePlugin.java'));
 await copyFile(resolve(src,'InventoryAuthTransport.java'),resolve(pkg,'InventoryAuthTransport.java'));
 await copyFile(resolve(src,'InventoryDriveAuthorization.java'),resolve(pkg,'InventoryDriveAuthorization.java'));
-for(const file of ['InventoryDriveRoot.java','InventoryDriveDiscovery.java','InventoryDriveFolderTransport.java','InventoryDriveProvision.java'])await copyFile(resolve(root,'v08/drive/android',file),resolve(pkg,file));
+for(const file of ['InventoryDriveRoot.java','InventoryDriveDiscovery.java','InventoryDriveFolderTransport.java','InventoryDriveProvision.java','InventoryTrialOutbox.java'])await copyFile(resolve(root,'v08/drive/android',file),resolve(pkg,file));
 for(const file of ['InventoryLocalStore.java','InventoryLocalPlugin.java'])await copyFile(resolve(root,'v08/storage/android',file),resolve(pkg,file));
 const manifest=resolve(mobile,'android/app/src/main/AndroidManifest.xml');
 const xml=await readFile(manifest,'utf8');
