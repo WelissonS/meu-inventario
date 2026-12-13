@@ -518,9 +518,10 @@ public class InventoryGooglePlugin extends Plugin {
                     if(!expectedHash.matches("[a-f0-9]{64}")||c==null||!c.subject.equals(p.getString("owner",""))||
                         !c.root.equals(p.getString("root",""))||!c.subject.equals(ownerSubject)||!getActivity().hasWindowFocus())
                         throw new java.io.IOException("sync_automatic_not_ready");
-                    if(last>now||now-last<300000L||count>=120){
+                    if(last>now||now-last<60000L||count>=120){
                         JSObject out=new JSObject();out.put("ok",true);out.put("testOnly",true);out.put("action","cooldown");
-                        out.put("automaticSync",true);out.put("inventoryWritesEnabled",false);finish(call,out);return;
+                        out.put("automaticSync",true);out.put("inventoryWritesEnabled",false);
+                        out.put("reason",count>=120?"daily_limit":"interval");finish(call,out);return;
                     }
                     if(!p.edit().putLong("lastAttempt",now).putString("day",day).putInt("count",count+1).commit())
                         throw new java.io.IOException("sync_preference_unconfirmed");
@@ -645,12 +646,19 @@ public class InventoryGooglePlugin extends Plugin {
                                         out.put("localItemCount",local.itemCount);out.put("remoteItemCount",history.itemCount);
                                         out.put("inventoryWritesEnabled",false);out.put("automaticSync",automatic);
                                         finish(call,out);
-                                    }catch(Exception e){fail(call,"sync_inspection_unconfirmed");}
+                                    }catch(Exception e){
+                                        String code=e.getMessage();
+                                        if(automatic&&code!=null&&code.matches("(sync|drive)_[a-z_]{1,60}"))fail(call,code);
+                                        else fail(call,"sync_inspection_unconfirmed");
+                                    }
                                 });
                             }).addOnFailureListener(e->fail(call,"sync_authorization_unavailable"));
                     }catch(Exception e){fail(call,"sync_authorization_unavailable");}
                 });
-            }catch(Exception e){fail(call,"sync_identity_required");}
+            }catch(Exception e){
+                String code=e.getMessage();
+                fail(call,automatic&&code!=null&&code.matches("sync_[a-z_]{1,60}")?code:"sync_identity_required");
+            }
         });
     }
     @PluginMethod public void prepareFolders(PluginCall call) {
