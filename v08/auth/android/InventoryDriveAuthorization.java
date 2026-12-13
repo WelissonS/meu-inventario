@@ -40,7 +40,7 @@ final class InventoryDriveAuthorization {
         if (!sub.matches("[0-9]{1,255}")) throw new IOException("identity_invalid");
         return sub;
     }
-    static void verify(AuthorizationResult result, String expectedSubject) throws Exception {
+    static String verify(AuthorizationResult result, String expectedSubject) throws Exception {
         if (result == null || result.hasResolution() || expectedSubject == null ||
             !expectedSubject.matches("[0-9]{1,255}")) throw new IOException("drive_identity_required");
         List<String> scopes = result.getGrantedScopes();
@@ -60,6 +60,9 @@ final class InventoryDriveAuthorization {
         JSONObject drive = get(endpoint, token);
         if (drive.optJSONArray("files") == null || drive.optBoolean("incompleteSearch", false))
             throw new IOException("drive_probe_invalid");
+        String email=user.optString("email","");
+        if (!Boolean.TRUE.equals(user.opt("email_verified")) || email.length()>320 || !email.matches("[^\\s@]+@[^\\s@]+")) throw new IOException("drive_account_invalid");
+        return email;
     }
     private static JSONObject get(String endpoint, String token) throws Exception {
         HttpsURLConnection c = (HttpsURLConnection)new URL(endpoint).openConnection();
