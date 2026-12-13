@@ -1,0 +1,21 @@
+name: APK updater verification
+on:
+  push:
+    branches: [dev/v08-apk-drive-handoff]
+    paths:
+      - 'v08/update/**'
+      - '.github/workflows/update-verification.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test v08/update/*.test.mjs
