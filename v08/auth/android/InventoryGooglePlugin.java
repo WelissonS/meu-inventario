@@ -437,6 +437,17 @@ public class InventoryGooglePlugin extends Plugin {
                                         InventoryLocalStore.Snapshot local=InventoryTrialPublisher.readLocal(getContext());
                                         InventoryTrialCheckpoint checkpoint=new InventoryTrialCheckpoint(getContext());
                                         String base=checkpoint.base(subject,history),action;
+                                        if(base==null&&!local.sha256.equals(history.head.contentHash)){
+                                            InventoryDriveFolderTransport.TrialReceipt ancestor=transport.matchLocalAncestor(subject,history,local);
+                                            if(ancestor!=null){
+                                                InventoryLocalStore.Snapshot now=InventoryTrialPublisher.readLocal(getContext());
+                                                if(now.revision!=local.revision||!now.raw.equals(local.raw)||!now.sha256.equals(local.sha256))
+                                                    throw new java.io.IOException("sync_local_changed");
+                                                transport.checkOwner(subject);
+                                                checkpoint.bootstrapAncestor(subject,history,ancestor,now);
+                                                base=checkpoint.base(subject,history);
+                                            }
+                                        }
                                         if(local.sha256.equals(history.head.contentHash)&&local.raw.equals(history.raw)){
                                             transport.checkOwner(subject);
                                             checkpoint.acknowledge(subject,history,local);action="equal";
