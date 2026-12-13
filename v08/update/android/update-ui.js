@@ -1,14 +1,15 @@
 // Personal update UI. Never receives the GitHub credential or an arbitrary APK URL.
 (()=>{
  const plugin=()=>window.Capacitor?.Plugins?.InventoryUpdate;
- let busy=false,offer=null,lastCheck=0,ready=false,notice=null;
- const message=t=>{if(notice?.isConnected)notice.textContent=t};
+ let busy=false,offer=null,lastCheck=0,ready=false,notice=null,lastMessage='Canal privado · GitHub',dismissedVersion=null;
+ const message=t=>{lastMessage=t;if(notice?.isConnected)notice.textContent=t};
+ const checkedAt=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
  function safe(){
   try{return !document.hidden&&!document.querySelector('dialog[open]')&&view==='Início'&&!localSessionHeld07&&
     (window.__inventoryNativeBoot?.primaryStorage!=='sqlite'||localGate07.checkCurrent().status==='current_matches')}catch{return false}
  }
  function present(){
-  if(!offer||!safe()||document.querySelector('#native-update-prompt'))return;
+  if(!offer||dismissedVersion===offer.versionCode||!safe()||document.querySelector('#native-update-prompt'))return;
   const dlg=document.createElement('dialog');dlg.id='native-update-prompt';
   const title=document.createElement('h3');title.textContent='Nova atualização disponível';
   const version=document.createElement('p');version.textContent='Meu Inventário '+offer.versionName;
@@ -18,7 +19,7 @@
   const later=document.createElement('button');later.type='button';later.textContent='Mais tarde';
   const action=document.createElement('button');action.type='button';action.className='primary';action.textContent=ready?'Atualizar agora':'Baixar atualização';
   let working=false;
-  const close=()=>{dlg.close();dlg.remove()};
+  const close=()=>{dismissedVersion=offer?.versionCode;dlg.close();dlg.remove()};
   later.onclick=()=>{if(!working)close()};
   dlg.addEventListener('cancel',e=>{e.preventDefault();if(!working)close()});
   action.onclick=async()=>{
@@ -48,12 +49,13 @@
  }
  async function check(interactive=false){
   if(busy||!plugin()||navigator.onLine===false)return;
+  if(interactive)dismissedVersion=null;
   busy=true;lastCheck=Date.now();
   try{
    message('Verificando atualizações…');
    const r=await plugin().check();if(r?.ok!==true)throw Error('check_unconfirmed');
    if(r.action==='unconfigured'){offer=null;message('Canal privado ainda não configurado.');return}
-   if(r.action==='current'){offer=null;message('Aplicativo atualizado.');return}
+   if(r.action==='current'){offer=null;message('Aplicativo atualizado. Verificado às '+checkedAt()+'.');return}
    if(!['offer','ready'].includes(r.action))throw Error('check_unconfirmed');
    offer=r;ready=r.action==='ready';message('Nova versão '+r.versionName+' disponível. Abra Início.');
    if(interactive&&view==='Ajustes'){go('Início')}
@@ -65,7 +67,7 @@
   const main=document.querySelector('#main');if(!main||main.querySelector('#native-update-settings'))return;
   const box=document.createElement('section');box.id='native-update-settings';box.className='card05';
   const title=document.createElement('h3');title.textContent='Atualizações do aplicativo';
-  notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent='Canal privado · GitHub';
+  notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent=lastMessage;
   const setup=document.createElement('button');setup.type='button';setup.textContent='Configurar canal privado';
   const find=document.createElement('button');find.type='button';find.textContent='Verificar atualizações';
   const remove=document.createElement('button');remove.type='button';remove.textContent='Desvincular canal';
@@ -76,5 +78,6 @@
  }
  if(typeof settings05==='function'){const original=settings05;settings05=function(...args){const r=original.apply(this,args);mount();return r};if(view==='Ajustes')mount()}
  setTimeout(()=>{if(safe())check()},3000);
+ setInterval(()=>{if(!safe()||busy)return;if(offer)present();if(Date.now()-lastCheck>=3600000)check()},15000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&safe()&&Date.now()-lastCheck>=3600000)check()});
 })();
