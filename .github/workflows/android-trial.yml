@@ -10,6 +10,7 @@ on:
       - 'v08/auth/android/**'
       - 'v08/drive/android/**'
       - 'v08/storage/**'
+      - 'v08/update/**'
 permissions:
   contents: read
 concurrency:
@@ -78,6 +79,29 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
           sha256sum "$APK" > app/build/outputs/apk/debug/SHA256SUMS.txt
+      - name: Prepare verified standalone APK and update manifest
+        env:
+          INVENTORY_TRIAL_SIGNING_SHA1: ${{ vars.INVENTORY_TRIAL_SIGNING_SHA1 }}
+        run: node ../v08/update/prepare-release.mjs android/app/build/outputs/apk/debug/app-debug.apk update-release
+      - name: Publish to explicitly enabled private distribution channel
+        if: ${{ vars.INVENTORY_PRIVATE_UPDATES_ENABLED == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.INVENTORY_PRIVATE_RELEASE_WRITE_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          REPO=WelissonS/meu-inventario-atualizacoes
+          test "$(gh repo view "$REPO" --json isPrivate --jq .isPrivate)" = true
+          CODE=$((1000+GITHUB_RUN_NUMBER))
+          TAG="personal-$CODE"
+          test -s "update-release/meu-inventario-$CODE.apk"
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Version already exists; refusing replacement."
+            exit 1
+          fi
+          gh release create "$TAG" --repo "$REPO" --draft --title "Meu Inventário 0.8.$GITHUB_RUN_NUMBER" --notes-file update-release/notes.txt "update-release/meu-inventario-$CODE.apk" update-release/inventory-update.json
+          test "$(gh repo view "$REPO" --json isPrivate --jq .isPrivate)" = true
+          gh release edit "$TAG" --repo "$REPO" --draft=false --latest
       - uses: actions/upload-artifact@v4
         with:
           name: Meu-Inventario-0.8-experimental-debug
