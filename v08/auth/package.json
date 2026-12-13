@@ -1,0 +1,16 @@
+{
+  "name": "meu-inventario-native-auth",
+  "version": "0.8.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild isolated-entry.mjs --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=dist/worker.mjs",
+    "test": "node --test auth.test.mjs"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
