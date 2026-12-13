@@ -38,6 +38,21 @@ public class InventoryGooglePlugin extends Plugin {
     private String driveEmail, rootName, pendingRoot;
     private long pendingUntil, authUntil;
     private boolean foldersReady;
+    private long lastSilentDriveAttempt;
+    @Override public void load(){auth.attach(getContext());}
+    private boolean restoreDriveIfNeeded(PluginCall call,InventoryAuthTransport.State current){
+        if(!current.verified)return false;
+        if(ownerSubject==null)ownerSubject=auth.subject();
+        if(driveEmail==null)driveEmail=auth.email();
+        authUntil=current.expiresAt;
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(!driveVerified&&ownerSubject!=null&&driveEmail!=null&&
+            (lastSilentDriveAttempt==0||now-lastSilentDriveAttempt>=60000L)){
+            lastSilentDriveAttempt=now;
+            getActivity().runOnUiThread(()->requestDrive(call,false,null));return true;
+        }
+        return false;
+    }
     private void clearDrive() { driveVerified=false; driveEmail=null; rootName=null; pendingRoot=null; pendingUntil=0; foldersReady=false; }
     private void acceptRoot(org.json.JSONObject r) { rootName=r.optBoolean("bound")?r.optString("name",null):null; foldersReady=r.optBoolean("foldersReady"); }
 
@@ -81,7 +96,10 @@ public class InventoryGooglePlugin extends Plugin {
     @PluginMethod public void status(PluginCall call) {
         if (!begin(call)) return;
         runNetwork(call, () -> {
-            try { finish(call, state(auth.status())); }
+            try {
+                InventoryAuthTransport.State current=auth.status();
+                if(!restoreDriveIfNeeded(call,current))finish(call,state(current));
+            }
             catch (Exception e) { fail(call, "auth_status_unavailable"); }
         });
     }
@@ -93,7 +111,9 @@ public class InventoryGooglePlugin extends Plugin {
         runNetwork(call, () -> {
             try {
                 InventoryAuthTransport.State existing = auth.status();
-                if (existing.verified) { finish(call, state(existing)); return; }
+                if (existing.verified) {
+                    if(!restoreDriveIfNeeded(call,existing))finish(call,state(existing));return;
+                }
                 InventoryAuthTransport.Challenge challenge = auth.challenge();
                 getActivity().runOnUiThread(() -> requestGoogle(call, challenge));
             } catch (Exception e) { fail(call, "auth_unavailable"); }
@@ -125,6 +145,8 @@ public class InventoryGooglePlugin extends Plugin {
                                     if(verified.verified && ownerSubject!=null && accountId!=null &&
                                             accountId.length()<=320 && accountId.matches("[^\\s@]+@[^\\s@]+")) {
                                         driveEmail=accountId;
+                                        auth.rememberIdentity(ownerSubject,accountId);
+                                        lastSilentDriveAttempt=android.os.SystemClock.elapsedRealtime();
                                         getActivity().runOnUiThread(()->requestDrive(call,false,null)); return;
                                     }
                                     JSObject r = state(verified);
@@ -143,7 +165,7 @@ public class InventoryGooglePlugin extends Plugin {
         runNetwork(call, () -> {
             try {
                 auth.logout();
-                ownerSubject = null; clearDrive(); authUntil=0;
+                ownerSubject = null; clearDrive(); authUntil=0;lastSilentDriveAttempt=0;
                 JSObject r = new JSObject();
                 r.put("loggedOut", true);
                 r.put("identityVerified", false);
