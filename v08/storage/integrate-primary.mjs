@@ -68,6 +68,7 @@ export function bootSource(){
    await load('inventory-google-ui.js');
    await load('inventory-local-ui.js');
    if(result.primaryStorage==='sqlite')await load('inventory-auto-ui.js');
+   await load('inventory-update-ui.js');
  }catch{fail()}
  })();`;
 }
