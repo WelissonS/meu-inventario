@@ -162,7 +162,50 @@
        }catch{paired.textContent='Não foi possível confirmar as versões. Nenhum produto foi alterado.'}
        finally{busy=false;pair.disabled=button.disabled=false}
      };
-     box.append(sync,status,publish,publication,recover,recovery,pair,paired);
+     const receive=document.createElement('button');receive.type='button';receive.textContent='Receber atualização experimental';receive.disabled=busy;
+     const received=document.createElement('p');received.setAttribute('role','status');
+     receive.onclick=async()=>{
+       if(busy||localSessionHeld07||localGate07.checkCurrent().status!=='current_matches')return;
+       const gate=localGate07;
+       const original=gate.getConfirmedRaw();
+       const digest=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,'0')).join('');
+       try{if(JSON.stringify(db)!==JSON.stringify(JSON.parse(original)))throw Error('unsaved')}
+       catch{received.textContent='Conclua a edição antes de receber uma atualização.';return}
+       busy=true;receive.disabled=true;
+       const block=e=>{e.preventDefault();e.stopImmediatePropagation()};
+       const events=['click','submit','change','input','keydown','pointerdown'];
+       for(const event of events)document.addEventListener(event,block,true);
+       let saving=false;
+       received.textContent='Verificando a versão comum e as alterações do Drive…';
+       try{
+         const p=window.Capacitor?.Plugins?.InventoryGoogle;
+         if(!p||typeof p.receivePairedTrial!=='function')throw Error('unavailable');
+         const r=await p.receivePairedTrial();
+         if(r?.ok!==true||r.testOnly!==true||r.automaticSync!==false||r.inventoryWritesEnabled!==false)throw Error('unconfirmed');
+         if(r.action!=='receive_candidate'){
+           const labels={equal:'O inventário já está atualizado.',unpaired:'Sem versão comum registrada. Nenhum dado substituído.',push_candidate:'Há alterações locais. Nenhum dado substituído.',conflict:'Conflito entre aparelhos. Nenhum dado substituído.'};
+           if(!Object.hasOwn(labels,r.action))throw Error('unconfirmed');
+           received.textContent=labels[r.action];return;
+         }
+         if(typeof r.raw!=='string'||new TextEncoder().encode(r.raw).length!==r.bytes||
+            await digest(r.raw)!==r.sha256||await digest(original)!==r.expectedLocalHash)throw Error('integrity');
+         const candidate=JSON.parse(r.raw);
+         if(candidate.schemaVersion!==1||!Array.isArray(candidate.items)||candidate.items.length!==r.itemCount||
+            JSON.stringify(candidate)!==r.raw)throw Error('format');
+         if(localSessionHeld07||gate.checkCurrent().status!=='current_matches'||gate.getConfirmedRaw()!==original||
+            JSON.stringify(db)!==JSON.stringify(JSON.parse(original)))throw Error('local_changed');
+         saving=true;localSessionHeld07=true;
+         const saved=await gate.commit(candidate);
+         if(saved?.saved!==true||gate.getConfirmedRaw()!==r.raw)throw Error('save');
+         location.reload();
+       }catch(e){
+         received.textContent=e?.code==='cancelled'?'Recebimento cancelado.':'Recebimento não confirmado. Nenhum arquivo do Drive foi alterado.';
+         if(saving)location.reload();
+       }finally{
+         if(!saving){for(const event of events)document.removeEventListener(event,block,true);busy=false;receive.disabled=false}
+       }
+     };
+     box.append(sync,status,publish,publication,recover,recovery,pair,paired,receive,received);
    }
    main.prepend(box);
  }
