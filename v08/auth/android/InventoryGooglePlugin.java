@@ -165,6 +165,7 @@ public class InventoryGooglePlugin extends Plugin {
         runNetwork(call, () -> {
             try {
                 auth.logout();
+                automaticPrefs().edit().remove("owner").remove("root").commit();
                 ownerSubject = null; clearDrive(); authUntil=0;lastSilentDriveAttempt=0;
                 JSObject r = new JSObject();
                 r.put("loggedOut", true);
@@ -431,13 +432,75 @@ public class InventoryGooglePlugin extends Plugin {
     }
     // Pair matching experimental inventories and report future directions.
     // This method never overwrites a product or uploads to Drive.
-    @PluginMethod public void inspectPairedTrial(PluginCall call){pairedTrial(call,false,false);}
-    @PluginMethod public void receivePairedTrial(PluginCall call){pairedTrial(call,true,false);}
-    @PluginMethod public void sendPairedTrial(PluginCall call){pairedTrial(call,false,true);}
-    private void pairedTrial(PluginCall call,boolean receive,boolean send){
+    private android.content.SharedPreferences automaticPrefs(){
+        return getContext().getSharedPreferences("inventory_trial_auto_v08",android.content.Context.MODE_PRIVATE);
+    }
+    // A persistent device-local opt-in is bound to the verified owner and root.
+    // Until the foreground scheduler is integrated, no code invokes this path.
+    @PluginMethod public void setAutomaticTrial(PluginCall call){
         if(!begin(call))return;
+        if(Boolean.FALSE.equals(call.getBoolean("enabled"))){
+            boolean ok=automaticPrefs().edit().remove("owner").remove("root").commit();
+            if(!ok){fail(call,"sync_preference_unconfirmed");return;}
+            JSObject out=new JSObject();out.put("ok",true);out.put("enabled",false);finish(call,out);return;
+        }
+        if(!Boolean.TRUE.equals(call.getBoolean("enabled"))){fail(call,"sync_preference_invalid");return;}
         runNetwork(call,()->{
             try{
+                InventoryAuthTransport.State state=auth.status();
+                InventoryTrialCheckpoint.Entry c=new InventoryTrialCheckpoint(getContext()).read();
+                if(!state.verified||!driveVerified||!foldersReady||c==null||!c.subject.equals(ownerSubject))
+                    throw new java.io.IOException("sync_pairing_required");
+                getActivity().runOnUiThread(()->{
+                    try{
+                        new android.app.AlertDialog.Builder(getActivity())
+                            .setTitle("Sincronização automática experimental")
+                            .setMessage("Permitir enviar e receber alterações fictícias enquanto o aplicativo estiver aberto e conectado? Em caso de conflito, a sincronização será interrompida.")
+                            .setNegativeButton("Cancelar",(d,w)->fail(call,"cancelled"))
+                            .setOnCancelListener(d->fail(call,"cancelled"))
+                            .setPositiveButton("Ativar",(d,w)->{
+                                if(!c.subject.equals(ownerSubject)||!automaticPrefs().edit().putString("owner",c.subject).putString("root",c.root).commit()){
+                                    fail(call,"sync_preference_unconfirmed");return;
+                                }
+                                JSObject out=new JSObject();out.put("ok",true);out.put("enabled",true);finish(call,out);
+                            }).show();
+                    }catch(Exception e){fail(call,"sync_confirmation_unavailable");}
+                });
+            }catch(Exception e){fail(call,"sync_pairing_required");}
+        });
+    }
+    @PluginMethod public void automaticTrialState(PluginCall call){
+        JSObject out=new JSObject();
+        out.put("ok",true);out.put("enabled",automaticPrefs().contains("owner")&&automaticPrefs().contains("root"));
+        call.resolve(out);
+    }
+    @PluginMethod public void inspectPairedTrial(PluginCall call){pairedTrial(call,false,false,false);}
+    @PluginMethod public void receivePairedTrial(PluginCall call){pairedTrial(call,true,false,false);}
+    @PluginMethod public void sendPairedTrial(PluginCall call){pairedTrial(call,false,true,false);}
+    @PluginMethod public void automaticPairedTrial(PluginCall call){pairedTrial(call,true,true,true);}
+    private void pairedTrial(PluginCall call,boolean receive,boolean send,boolean automatic){
+        if(!begin(call))return;
+        final String expectedHash=call.getString("expectedLocalHash","");
+        runNetwork(call,()->{
+            try{
+                if(automatic){
+                    android.content.SharedPreferences p=automaticPrefs();
+                    long now=System.currentTimeMillis(),last=p.getLong("lastAttempt",0);
+                    java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT);
+                    format.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                    String day=format.format(new java.util.Date(now));
+                    int count=day.equals(p.getString("day",""))?p.getInt("count",0):0;
+                    InventoryTrialCheckpoint.Entry c=new InventoryTrialCheckpoint(getContext()).read();
+                    if(!expectedHash.matches("[a-f0-9]{64}")||c==null||!c.subject.equals(p.getString("owner",""))||
+                        !c.root.equals(p.getString("root",""))||!c.subject.equals(ownerSubject)||!getActivity().hasWindowFocus())
+                        throw new java.io.IOException("sync_automatic_not_ready");
+                    if(last>now||now-last<300000L||count>=120){
+                        JSObject out=new JSObject();out.put("ok",true);out.put("testOnly",true);out.put("action","cooldown");
+                        out.put("automaticSync",true);out.put("inventoryWritesEnabled",false);finish(call,out);return;
+                    }
+                    if(!p.edit().putLong("lastAttempt",now).putString("day",day).putInt("count",count+1).commit())
+                        throw new java.io.IOException("sync_preference_unconfirmed");
+                }
                 InventoryAuthTransport.State before=auth.status();
                 if(!before.verified||ownerSubject==null||!driveVerified||driveEmail==null||!foldersReady)
                     throw new java.io.IOException("sync_identity_required");
@@ -459,6 +522,10 @@ public class InventoryGooglePlugin extends Plugin {
                                         InventoryLocalStore.Snapshot local=InventoryTrialPublisher.readLocal(getContext());
                                         InventoryTrialCheckpoint checkpoint=new InventoryTrialCheckpoint(getContext());
                                         String base=checkpoint.base(subject,history),action;
+                                        if(automatic&&(!expectedHash.equals(local.sha256)||base==null||
+                                            !subject.equals(automaticPrefs().getString("owner",""))||
+                                            !history.root.equals(automaticPrefs().getString("root",""))||
+                                            !getActivity().hasWindowFocus()))throw new java.io.IOException("sync_automatic_state_changed");
                                         if(base==null&&!local.sha256.equals(history.head.contentHash)){
                                             InventoryDriveFolderTransport.TrialReceipt ancestor=transport.matchLocalAncestor(subject,history,local);
                                             if(ancestor!=null){
@@ -477,6 +544,26 @@ public class InventoryGooglePlugin extends Plugin {
                                         else if(local.sha256.equals(base))action="pull_candidate";
                                         else if(history.head.contentHash.equals(base))action="push_candidate";
                                         else action="conflict";
+                                        if(automatic&&"push_candidate".equals(action)){
+                                            org.json.JSONObject resultJson=new InventoryTrialPublisher(getContext(),transport).publishUpdate(subject,local,history);
+                                            JSObject out=new JSObject();
+                                            java.util.Iterator<String> keys=resultJson.keys();
+                                            while(keys.hasNext()){String k=keys.next();out.put(k,resultJson.get(k));}
+                                            out.put("automaticSync",true);finish(call,out);return;
+                                        }
+                                        if(automatic&&"pull_candidate".equals(action)){
+                                            transport.checkOwner(subject);
+                                            InventoryLocalStore.Snapshot now=InventoryTrialPublisher.readLocal(getContext());
+                                            if(now.revision!=local.revision||!now.raw.equals(local.raw)||
+                                                !history.fileIds.equals(transport.listTrialReceiptIds(subject,history.folder))||
+                                                !local.sha256.equals(checkpoint.base(subject,history)))throw new java.io.IOException("sync_state_changed");
+                                            JSObject out=new JSObject();
+                                            out.put("ok",true);out.put("testOnly",true);out.put("action","receive_candidate");
+                                            out.put("raw",history.raw);out.put("sha256",history.head.contentHash);
+                                            out.put("bytes",history.head.bytes);out.put("itemCount",history.itemCount);
+                                            out.put("expectedLocalHash",local.sha256);out.put("automaticSync",true);
+                                            out.put("inventoryWritesEnabled",false);finish(call,out);return;
+                                        }
                                         if(send&&"push_candidate".equals(action)){
                                             getActivity().runOnUiThread(()->{
                                                 try{
@@ -531,7 +618,7 @@ public class InventoryGooglePlugin extends Plugin {
                                         JSObject out=new JSObject();
                                         out.put("ok",true);out.put("testOnly",true);out.put("action",action);
                                         out.put("localItemCount",local.itemCount);out.put("remoteItemCount",history.itemCount);
-                                        out.put("inventoryWritesEnabled",false);out.put("automaticSync",false);
+                                        out.put("inventoryWritesEnabled",false);out.put("automaticSync",automatic);
                                         finish(call,out);
                                     }catch(Exception e){fail(call,"sync_inspection_unconfirmed");}
                                 });
