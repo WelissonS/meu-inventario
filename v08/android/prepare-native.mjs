@@ -42,7 +42,9 @@ const legacy=html.slice(start+8,end);
 const primary=integratePrimaryScript(legacy);
 const gate=(await readFile(resolve(root,'v08/storage/sqlite-gate.mjs'),'utf8')).replace('export async function openSqliteGate','async function openSqliteGate');
 const bootstrap=(await readFile(resolve(root,'v08/storage/native-storage-bootstrap.mjs'),'utf8')).replace("import {openSqliteGate} from './sqlite-gate.mjs';",'').replace('export async function openNativeStorage','async function openNativeStorage');
-const assets={'inventory-primary.js':primary,'inventory-legacy.js':legacy+'\nwindow.__inventoryMainLoaded=true;\n','inventory-google-ui.js':ui,'inventory-local-ui.js':localUi,'inventory-boot.js':gate+'\n'+bootstrap+'\n'+bootSource()};
+const autoPolicy=(await readFile(resolve(root,'v08/sync/automatic-policy.mjs'),'utf8')).replace('export const AUTO_POLICY','const AUTO_POLICY').replace('export function automaticSyncAdmission','function automaticSyncAdmission');
+const autoUi=autoPolicy+'\n'+await readFile(resolve(root,'v08/storage/android/automatic-sync-ui.js'),'utf8');new Script(autoUi);
+const assets={'inventory-auto-ui.js':autoUi,'inventory-primary.js':primary,'inventory-legacy.js':legacy+'\nwindow.__inventoryMainLoaded=true;\n','inventory-google-ui.js':ui,'inventory-local-ui.js':localUi,'inventory-boot.js':gate+'\n'+bootstrap+'\n'+bootSource()};
 for(const [file,source] of Object.entries(assets)){new Script(source);await writeFile(resolve(mobile,'www',file),source);}
 html=html.slice(0,start)+'<script src="inventory-boot.js"></script>'+html.slice(end+9);
 await writeFile(htmlPath,html);
