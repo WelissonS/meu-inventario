@@ -60,7 +60,24 @@
      }catch{copyNote.textContent=activationStarted?'Transição não confirmada nesta tela. Reabra o aplicativo para verificar.':'Cópia não confirmada. Nenhum dado anterior foi substituído.';if(activationStarted)location.reload()}
      finally{if(!activationStarted){for(const event of events)document.removeEventListener(event,block,true);busy=false;button.disabled=copy.disabled=false;}}
    };
-   box.append(title,note,button);if(!primary)box.append(copy,copyNote);main.prepend(box);
+   box.append(title,note,button);if(!primary)box.append(copy,copyNote);
+   if(primary){
+     const sync=document.createElement('button');sync.type='button';sync.textContent='Conferir sincronização no Drive';sync.disabled=busy;
+     const status=document.createElement('p');status.setAttribute('role','status');status.textContent='Verificação experimental, sem enviar ou baixar produtos.';
+     sync.onclick=async()=>{
+       if(busy)return;busy=true;sync.disabled=button.disabled=true;status.textContent='Conferindo pasta Sincronização…';
+       try{
+         const p=window.Capacitor?.Plugins?.InventoryGoogle;
+         if(!p||typeof p.inspectTrialSync!=='function')throw Error('unavailable');
+         const r=await p.inspectTrialSync();
+         if(r?.ok!==true||r.readOnly!==true||r.testOnly!==true||r.listingComplete!==true||r.inventoryWritesEnabled!==false||!Number.isSafeInteger(r.receiptCount)||r.receiptCount<0)throw Error('unconfirmed');
+         status.textContent='Pasta conferida: '+r.receiptCount+' registro(s) experimental(is) de versão. Nenhum produto enviado ou recebido.';
+       }catch{status.textContent='Não foi possível confirmar a pasta. Confira a conexão com Google e tente novamente. Seus dados locais permanecem intactos.'}
+       finally{busy=false;sync.disabled=button.disabled=false}
+     };
+     box.append(sync,status);
+   }
+   main.prepend(box);
  }
  if(typeof settings05==='function'){
    const original=settings05;settings05=function(...args){const result=original.apply(this,args);mount();return result;};
