@@ -10,6 +10,7 @@ await copyFile(resolve(src,'InventoryGooglePlugin.java'),resolve(pkg,'InventoryG
 await copyFile(resolve(src,'InventoryAuthTransport.java'),resolve(pkg,'InventoryAuthTransport.java'));
 await copyFile(resolve(src,'InventoryDriveAuthorization.java'),resolve(pkg,'InventoryDriveAuthorization.java'));
 for(const file of ['InventoryDriveRoot.java','InventoryDriveDiscovery.java','InventoryDriveFolderTransport.java','InventoryDriveProvision.java'])await copyFile(resolve(root,'v08/drive/android',file),resolve(pkg,file));
+for(const file of ['InventoryLocalStore.java','InventoryLocalPlugin.java'])await copyFile(resolve(root,'v08/storage/android',file),resolve(pkg,file));
 const manifest=resolve(mobile,'android/app/src/main/AndroidManifest.xml');
 const xml=await readFile(manifest,'utf8');
 if(xml.split('</application>').length!==2)throw Error('manifest anchor missing');
@@ -17,7 +18,7 @@ await writeFile(manifest,xml.replace('</application>','<activity android:name=".
 const activity=resolve(pkg,'MainActivity.java');
 const original=await readFile(activity,'utf8');
 if(!/public class MainActivity extends BridgeActivity\s*\{\s*\}/.test(original))throw Error('unexpected MainActivity');
-await writeFile(activity,original.replace(/public class MainActivity extends BridgeActivity\s*\{\s*\}/,'public class MainActivity extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InventoryGooglePlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}'));
+await writeFile(activity,original.replace(/public class MainActivity extends BridgeActivity\s*\{\s*\}/,'public class MainActivity extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InventoryGooglePlugin.class);\n        registerPlugin(InventoryLocalPlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}'));
 const gradle=resolve(mobile,'android/app/build.gradle');
 const build=await readFile(gradle,'utf8');
 if(!build.includes('dependencies {'))throw Error('Gradle anchor missing');
@@ -31,5 +32,6 @@ const viewport='width=device-width,initial-scale=1,maximum-scale=1,user-scalable
 if(html.split(viewport).length!==2||!html.includes('</head>')||!html.includes('</body>'))throw Error('HTML anchor missing');
 html=html.replace(viewport,viewport+',viewport-fit=cover').replace('</head>','<style>body{padding-top:max(env(safe-area-inset-top,0px),var(--inventory-native-top,0px))}</style></head>');
 const ui=await readFile(resolve(src,'google-auth-ui.js'),'utf8');new Script(ui);
-html=html.replace('</body>','<script>'+ui+'</script></body>');await writeFile(htmlPath,html);
+const localUi=await readFile(resolve(root,'v08/storage/android/local-storage-ui.js'),'utf8');new Script(localUi);
+html=html.replace('</body>','<script>'+ui+'</script><script>'+localUi+'</script></body>');await writeFile(htmlPath,html);
 console.log('Native server-auth integration and top inset correction installed; OAuth configuration '+(client?'present':'pending')+'.');
