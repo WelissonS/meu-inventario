@@ -23,11 +23,14 @@ final class InventoryDriveAuthorization {
     static final String PROFILE = "https://www.googleapis.com/auth/userinfo.profile";
     private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
         DRIVE, EMAIL, PROFILE, "openid", "email", "profile"));
-    static AuthorizationRequest request() {
-        return AuthorizationRequest.builder()
+    static AuthorizationRequest request() { return request(null); }
+    static AuthorizationRequest request(android.accounts.Account account) {
+        AuthorizationRequest.Builder builder = AuthorizationRequest.builder()
             .setRequestedScopes(Arrays.asList(new Scope(DRIVE), new Scope("openid"),
                 new Scope(EMAIL), new Scope(PROFILE)))
-            .setOptOutIncludingGrantedScopes(true).build();
+            .setOptOutIncludingGrantedScopes(true);
+        if (account != null) builder.setAccount(account);
+        return builder.build();
     }
     // Only call after successful server verification of this EXACT ID token.
     static String verifiedSubject(String jwt) throws Exception {
