@@ -101,7 +101,52 @@
          busy=false;publish.disabled=sync.disabled=button.disabled=false;
        }
      };
-     box.append(sync,status,publish,publication);
+     const recover=document.createElement('button');recover.type='button';recover.textContent='Recuperar primeira cópia experimental';recover.disabled=busy;
+     const recovery=document.createElement('p');recovery.setAttribute('role','status');
+     recover.onclick=async()=>{
+       if(busy||localSessionHeld07)return;
+       const gate=localGate07;
+       const digest=async raw=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),b=>b.toString(16).padStart(2,'0')).join('');
+       let original;
+       try{
+         original=gate.getConfirmedRaw();
+         const data=JSON.parse(original);
+         if(gate.checkCurrent().status!=='current_matches'||JSON.stringify(db)!==JSON.stringify(data)||
+            data.items.length||(data.generalNotes||[]).length||(data.shopping||[]).length){
+           recovery.textContent='A recuperação inicial exige inventário vazio, sem notas ou compras locais.';return;
+         }
+       }catch{recovery.textContent='Dados locais não confirmados.';return}
+       busy=true;recover.disabled=sync.disabled=publish.disabled=button.disabled=true;
+       const block=e=>{e.preventDefault();e.stopImmediatePropagation()};
+       const events=['click','submit','change','input','keydown','pointerdown'];
+       for(const event of events)document.addEventListener(event,block,true);
+       let saving=false;
+       recovery.textContent='Conferindo a cópia experimental no Drive…';
+       try{
+         const p=window.Capacitor?.Plugins?.InventoryGoogle;
+         if(!p||typeof p.recoverInitialTrial!=='function')throw Error('unavailable');
+         const r=await p.recoverInitialTrial();
+         if(r?.ok!==true||r.testOnly!==true||r.verified!==true||typeof r.raw!=='string'||
+            new TextEncoder().encode(r.raw).length!==r.bytes||await digest(r.raw)!==r.sha256||
+            await digest(original)!==r.expectedLocalHash)throw Error('recovery_integrity');
+         const candidate=JSON.parse(r.raw);
+         if(candidate.schemaVersion!==1||!Array.isArray(candidate.items)||candidate.items.length!==r.itemCount||
+            JSON.stringify(candidate)!==r.raw)throw Error('recovery_format');
+         if(localSessionHeld07||gate.checkCurrent().status!=='current_matches'||gate.getConfirmedRaw()!==original||
+            JSON.stringify(db)!==JSON.stringify(JSON.parse(original)))throw Error('recovery_local_changed');
+         saving=true;localSessionHeld07=true;
+         const saved=await gate.commit(candidate);
+         if(saved?.saved!==true||gate.getConfirmedRaw()!==r.raw)throw Error('recovery_save');
+         location.reload();
+       }catch(e){
+         recovery.textContent=e?.code==='cancelled'?'Recuperação cancelada.':'Recuperação não confirmada. Nenhum arquivo no Drive foi alterado.';
+         if(saving){location.reload();}
+       }finally{
+         if(!saving){for(const event of events)document.removeEventListener(event,block,true);
+           busy=false;recover.disabled=sync.disabled=publish.disabled=button.disabled=false;}
+       }
+     };
+     box.append(sync,status,publish,publication,recover,recovery);
    }
    main.prepend(box);
  }
