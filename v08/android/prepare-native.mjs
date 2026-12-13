@@ -11,16 +11,24 @@ await copyFile(resolve(src,'InventoryAuthTransport.java'),resolve(pkg,'Inventory
 await copyFile(resolve(src,'InventoryDriveAuthorization.java'),resolve(pkg,'InventoryDriveAuthorization.java'));
 for(const file of ['InventoryDriveRoot.java','InventoryDriveDiscovery.java','InventoryDriveFolderTransport.java','InventoryDriveProvision.java','InventoryTrialOutbox.java','InventoryTrialPublisher.java','InventoryTrialCheckpoint.java'])await copyFile(resolve(root,'v08/drive/android',file),resolve(pkg,file));
 for(const file of ['InventoryLocalStore.java','InventoryLocalPlugin.java'])await copyFile(resolve(root,'v08/storage/android',file),resolve(pkg,file));
+for(const file of ['InventoryUpdateVerifier.java','InventoryUpdateTransport.java','InventoryUpdateCredential.java','InventoryUpdatePlugin.java'])await copyFile(resolve(root,'v08/update/android',file),resolve(pkg,file));
 const manifest=resolve(mobile,'android/app/src/main/AndroidManifest.xml');
 const xml=await readFile(manifest,'utf8');
 if(xml.split('</application>').length!==2)throw Error('manifest anchor missing');
-await writeFile(manifest,xml.replace('</application>','<activity android:name=".InventoryGooglePlugin$DriveConsentActivity" android:exported="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" /></application>'));
+await writeFile(manifest,xml.replace('<application','<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" /><application').replace('</application>','<provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.inventoryupdate" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/inventory_update_paths" /></provider><activity android:name=".InventoryGooglePlugin$DriveConsentActivity" android:exported="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" /></application>'));
+const updatePaths=resolve(mobile,'android/app/src/main/res/xml');
+await mkdir(updatePaths,{recursive:true});
+await writeFile(resolve(updatePaths,'inventory_update_paths.xml'),'<?xml version="1.0" encoding="utf-8"?><paths><cache-path name="inventory_update" path="inventory-update-v08/" /></paths>');
 const activity=resolve(pkg,'MainActivity.java');
 const original=await readFile(activity,'utf8');
 if(!/public class MainActivity extends BridgeActivity\s*\{\s*\}/.test(original))throw Error('unexpected MainActivity');
-await writeFile(activity,original.replace(/public class MainActivity extends BridgeActivity\s*\{\s*\}/,'public class MainActivity extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InventoryGooglePlugin.class);\n        registerPlugin(InventoryLocalPlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}'));
+await writeFile(activity,original.replace(/public class MainActivity extends BridgeActivity\s*\{\s*\}/,'public class MainActivity extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InventoryGooglePlugin.class);\n        registerPlugin(InventoryLocalPlugin.class);\n        registerPlugin(InventoryUpdatePlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}'));
 const gradle=resolve(mobile,'android/app/build.gradle');
-const build=await readFile(gradle,'utf8');
+let build=await readFile(gradle,'utf8');
+const runNumber=Number(process.env.GITHUB_RUN_NUMBER||'1');
+if(!Number.isSafeInteger(runNumber)||runNumber<1||runNumber>2000000000)throw Error('invalid build version');
+if(!/\bversionCode\s+\d+/.test(build)||!/\bversionName\s+["'][^"']+["']/.test(build))throw Error('Gradle version anchor missing');
+build=build.replace(/\bversionCode\s+\d+/,'versionCode '+(1000+runNumber)).replace(/\bversionName\s+["'][^"']+["']/,'versionName "0.8.'+runNumber+'"');
 if(!build.includes('dependencies {'))throw Error('Gradle anchor missing');
 await writeFile(gradle,build+"\ndependencies {\n implementation 'androidx.credentials:credentials:1.5.0'\n implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'\n implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'\n implementation 'com.google.android.gms:play-services-auth:22.0.0'\n}\n");
 const client=(process.env.INVENTORY_GOOGLE_WEB_CLIENT_ID||'').trim();
@@ -44,7 +52,8 @@ const gate=(await readFile(resolve(root,'v08/storage/sqlite-gate.mjs'),'utf8')).
 const bootstrap=(await readFile(resolve(root,'v08/storage/native-storage-bootstrap.mjs'),'utf8')).replace("import {openSqliteGate} from './sqlite-gate.mjs';",'').replace('export async function openNativeStorage','async function openNativeStorage');
 const autoPolicy=(await readFile(resolve(root,'v08/sync/automatic-policy.mjs'),'utf8')).replace('export const AUTO_POLICY','const AUTO_POLICY').replace('export function automaticSyncAdmission','function automaticSyncAdmission');
 const autoUi=autoPolicy+'\n'+await readFile(resolve(root,'v08/storage/android/automatic-sync-ui.js'),'utf8');new Script(autoUi);
-const assets={'inventory-auto-ui.js':autoUi,'inventory-primary.js':primary,'inventory-legacy.js':legacy+'\nwindow.__inventoryMainLoaded=true;\n','inventory-google-ui.js':ui,'inventory-local-ui.js':localUi,'inventory-boot.js':gate+'\n'+bootstrap+'\n'+bootSource()};
+const updateUi=await readFile(resolve(root,'v08/update/android/update-ui.js'),'utf8');new Script(updateUi);
+const assets={'inventory-update-ui.js':updateUi,'inventory-auto-ui.js':autoUi,'inventory-primary.js':primary,'inventory-legacy.js':legacy+'\nwindow.__inventoryMainLoaded=true;\n','inventory-google-ui.js':ui,'inventory-local-ui.js':localUi,'inventory-boot.js':gate+'\n'+bootstrap+'\n'+bootSource()};
 for(const [file,source] of Object.entries(assets)){new Script(source);await writeFile(resolve(mobile,'www',file),source);}
 html=html.slice(0,start)+'<script src="inventory-boot.js"></script>'+html.slice(end+9);
 await writeFile(htmlPath,html);
