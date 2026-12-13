@@ -35,5 +35,15 @@ const ui=await readFile(resolve(src,'google-auth-ui.js'),'utf8');new Script(ui);
 const copyModule=await readFile(resolve(root,'v08/storage/copy-preflight.mjs'),'utf8');
 if(copyModule.split('export async function prepareLocalCopy').length!==2)throw Error('copy preflight anchor missing');
 const localUi=copyModule.replace('export async function prepareLocalCopy','async function prepareLocalCopy')+'\n'+await readFile(resolve(root,'v08/storage/android/local-storage-ui.js'),'utf8');new Script(localUi);
-html=html.replace('</body>','<script>'+ui+'</script><script>'+localUi+'</script></body>');await writeFile(htmlPath,html);
+const {integratePrimaryScript,bootSource}=await import('../storage/integrate-primary.mjs');
+const start=html.indexOf('<script>'),end=html.lastIndexOf('</script>');
+if(start<0||end<=start||html.slice(start+8,end).includes('</script>'))throw Error('unexpected main script');
+const legacy=html.slice(start+8,end);
+const primary=integratePrimaryScript(legacy);
+const gate=(await readFile(resolve(root,'v08/storage/sqlite-gate.mjs'),'utf8')).replace('export async function openSqliteGate','async function openSqliteGate');
+const bootstrap=(await readFile(resolve(root,'v08/storage/native-storage-bootstrap.mjs'),'utf8')).replace("import {openSqliteGate} from './sqlite-gate.mjs';",'').replace('export async function openNativeStorage','async function openNativeStorage');
+const assets={'inventory-primary.js':primary,'inventory-legacy.js':legacy+'\nwindow.__inventoryMainLoaded=true;\n','inventory-google-ui.js':ui,'inventory-local-ui.js':localUi,'inventory-boot.js':gate+'\n'+bootstrap+'\n'+bootSource()};
+for(const [file,source] of Object.entries(assets)){new Script(source);await writeFile(resolve(mobile,'www',file),source);}
+html=html.slice(0,start)+'<script src="inventory-boot.js"></script>'+html.slice(end+9);
+await writeFile(htmlPath,html);
 console.log('Native server-auth integration and top inset correction installed; OAuth configuration '+(client?'present':'pending')+'.');
