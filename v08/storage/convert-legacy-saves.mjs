@@ -36,7 +36,8 @@ export function convertLegacySaves(source){
  // return a plain value; await supports both during the transition.
  const old='const result=localGate07.commit(db);';
  if(output.split(old).length!==2)throw Error('save_gate_anchor_changed');
- output=output.replace(old,'const result=await localGate07.commit(db);');
+ if(output.split('function save(){if(localSessionHeld07)').length!==2)throw Error('save_declaration_anchor_changed');
+ output=output.replace('function save(){if(localSessionHeld07)','async function save(){if(localSessionHeld07)').replace(old,'const result=await localGate07.commit(db);');
  astOf(output);
  return {output,sites,edits:edits.size};
 }
