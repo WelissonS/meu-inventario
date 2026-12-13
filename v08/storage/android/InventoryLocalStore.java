@@ -25,7 +25,16 @@ final class InventoryLocalStore extends SQLiteOpenHelper {
     static final int CHUNK=128*1024;
     private static final HashSet<String> STATUS=new HashSet<>(Arrays.asList(
         "Estoque","Em uso","Para doação","Para descarte","Finalizado","Doado","Descartado"));
-    InventoryLocalStore(Context context){super(context.getApplicationContext(),DB_NAME,null,1);}
+    InventoryLocalStore(Context context){this(context,DB_NAME);}
+    // Only native code may choose a diagnostic database name.
+    InventoryLocalStore(Context context,String name){
+        super(context.getApplicationContext(),name,null,1,db->{
+            // Do not use Android's default corruption handler, which may delete files.
+            throw new android.database.sqlite.SQLiteDatabaseCorruptException("inventory_corrupt_review_required");
+        });
+        if(!DB_NAME.equals(name)&&!name.matches("inventory-v08-diagnostic-[a-f0-9-]{36}\\.sqlite"))
+            throw new IllegalArgumentException("inventory_database_name_invalid");
+    }
     @Override public void onConfigure(SQLiteDatabase db){
         super.onConfigure(db);
         db.setForeignKeyConstraintsEnabled(true);
