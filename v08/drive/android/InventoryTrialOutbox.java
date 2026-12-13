@@ -16,8 +16,13 @@ final class InventoryTrialOutbox {
     private static final int MAGIC=0x494E5631;
     private static final Object LOCK=new Object();
     private final AtomicFile file;
-    InventoryTrialOutbox(Context context){
-        file=new AtomicFile(new File(context.getApplicationContext().getFilesDir(),"inventory-v08-trial-outbox.bin"));
+    private final String parent;
+    InventoryTrialOutbox(Context context){this(context,null);}
+    InventoryTrialOutbox(Context context,String parent){
+        if(parent!=null&&!parent.matches("[a-f0-9]{64}"))throw new IllegalArgumentException("sync_parent_invalid");
+        this.parent=parent;
+        file=new AtomicFile(new File(context.getApplicationContext().getFilesDir(),
+            parent==null?"inventory-v08-trial-outbox.bin":"inventory-v08-trial-outbox-"+parent+".bin"));
     }
     static String hash(byte[] bytes)throws Exception{
         StringBuilder s=new StringBuilder(64);
@@ -26,10 +31,15 @@ final class InventoryTrialOutbox {
         return s.toString();
     }
     static final class Entry {
-        final String subject,root,snapshotId,receiptId,digest;
+        final String subject,root,snapshotId,receiptId,digest,parent;
         final byte[] bytes;
         final long revision;
         Entry(String subject,String root,String snapshotId,String receiptId,long revision,byte[] bytes)throws Exception{
+            this(subject,root,snapshotId,receiptId,revision,bytes,null);
+        }
+        Entry(String subject,String root,String snapshotId,String receiptId,long revision,byte[] bytes,String parent)throws Exception{
+            if(parent!=null&&!parent.matches("[a-f0-9]{64}"))throw new IOException("sync_parent_invalid");
+            this.parent=parent;
             if(subject==null||!subject.matches("[0-9]{1,255}")||!InventoryDriveRoot.validId(root)||
                !InventoryDriveRoot.validId(snapshotId)||!InventoryDriveRoot.validId(receiptId)||
                root.equals(snapshotId)||root.equals(receiptId)||snapshotId.equals(receiptId)||
@@ -46,12 +56,12 @@ final class InventoryTrialOutbox {
         byte[] receiptBytes(){
             String text="{\"format\":\"meu-inventario-sync-v1\",\"rootId\":\""+root+
                 "\",\"snapshotId\":\""+snapshotId+"\",\"contentHash\":\""+digest+
-                "\",\"byteCount\":"+bytes.length+",\"parent\":null}";
+                "\",\"byteCount\":"+bytes.length+",\"parent\":"+(parent==null?"null":"\""+parent+"\"")+"}";
             return text.getBytes(StandardCharsets.UTF_8);
         }
         boolean same(Entry e){
             return subject.equals(e.subject)&&root.equals(e.root)&&snapshotId.equals(e.snapshotId)&&
-                receiptId.equals(e.receiptId)&&revision==e.revision&&Arrays.equals(bytes,e.bytes);
+                receiptId.equals(e.receiptId)&&java.util.Objects.equals(parent,e.parent)&&revision==e.revision&&Arrays.equals(bytes,e.bytes);
         }
     }
     Entry read()throws Exception{
@@ -65,7 +75,7 @@ final class InventoryTrialOutbox {
                 if(size<1||size>MAX)throw new IOException("sync_outbox_size");
                 byte[] bytes=new byte[size];in.readFully(bytes);
                 if(in.read()!=-1)throw new IOException("sync_outbox_extra_data");
-                Entry e=new Entry(subject,root,snapshot,receipt,revision,bytes);
+                Entry e=new Entry(subject,root,snapshot,receipt,revision,bytes,parent);
                 if(!e.digest.equals(hash))throw new IOException("sync_outbox_integrity");
                 return e;
             }
@@ -73,6 +83,7 @@ final class InventoryTrialOutbox {
     }
     Entry stage(Entry candidate)throws Exception{
         synchronized(LOCK){
+            if(!java.util.Objects.equals(parent,candidate.parent))throw new IOException("sync_parent_invalid");
             Entry current=read();
             if(current!=null){
                 if(!current.same(candidate))throw new IOException("sync_outbox_conflict");
