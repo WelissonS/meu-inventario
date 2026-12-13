@@ -7,7 +7,7 @@
    if(!main||main.querySelector('#native-sqlite-diagnostic'))return;
    const box=document.createElement('section');box.id='native-sqlite-diagnostic';box.className='card05';
    const title=document.createElement('h3');title.textContent='Armazenamento local · experimental';
-   const note=document.createElement('p');note.setAttribute('role','status');note.textContent=primary?'SQLite ativo neste aparelho. Sincronização desativada.':'O inventário ainda utiliza o armazenamento anterior.';
+   const note=document.createElement('p');note.setAttribute('role','status');note.textContent=primary?'SQLite ativo neste aparelho. Consulte a seção de sincronização automática.':'O inventário ainda utiliza o armazenamento anterior.';
    const button=document.createElement('button');button.type='button';button.textContent='Verificar banco local';button.disabled=busy;
    button.onclick=async()=>{
      if(busy)return;busy=true;button.disabled=true;note.textContent='Verificando SQLite com dados fictícios…';
