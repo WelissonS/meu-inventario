@@ -115,7 +115,7 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
     }
     // Trial namespace only, derived from the verified root, never supplied by JS.
     // Listing is read-only; an incomplete search is not evidence of an empty folder.
-    JSONObject inspectTrialSync(String expected) throws Exception {
+    private String[] verifiedSyncScope(String expected) throws Exception {
         checkOwner(expected);
         JSONObject found=discover(expected);
         if(!"found".equals(found.optString("status")))throw new IOException("sync_root_unconfirmed");
@@ -130,6 +130,11 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
             props==null||!InventoryDriveRoot.MARK.equals(props.optString("inventoryApp"))||
             !"sync".equals(props.optString("inventoryRole"))||parents==null||parents.length()!=1||!root.equals(parents.optString(0)))
             throw new IOException("sync_folder_unconfirmed");
+        return new String[]{root,folder};
+    }
+    JSONObject inspectTrialSync(String expected) throws Exception {
+        String[] scope=verifiedSyncScope(expected);
+        String folder=scope[1];
         String query="'"+folder+"' in parents and trashed = false and appProperties has { key='inventoryApp' and value='"+InventoryDriveRoot.MARK+"' } and appProperties has { key='inventoryRole' and value='syncReceiptTrial' }";
         java.util.HashSet<String> ids=new java.util.HashSet<>(),pages=new java.util.HashSet<>();
         String page=null;
@@ -159,5 +164,85 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
             if(page.length()>4096||!pages.add(page))throw new IOException("sync_page_invalid");
         }
         throw new IOException("sync_listing_limit");
+    }
+    // Immutable trial objects: create only, never PATCH or DELETE. IDs must be
+    // generated and journaled by the native publication coordinator before upload.
+    private static boolean trialRole(String role){
+        return "syncSnapshotTrial".equals(role)||"syncReceiptTrial".equals(role);
+    }
+    private static String syncDigest(byte[] bytes)throws Exception{
+        byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+        StringBuilder b=new StringBuilder(64);
+        for(byte v:hash)b.append(String.format(Locale.ROOT,"%02x",v&255));
+        return b.toString();
+    }
+    private static void verifySyncMetadata(JSONObject meta,String id,String folder,String role,String digest)throws Exception{
+        JSONObject p=meta.optJSONObject("appProperties");
+        org.json.JSONArray parents=meta.optJSONArray("parents");
+        if(!id.equals(meta.optString("id"))||!"application/json".equals(meta.optString("mimeType"))||
+            !Boolean.FALSE.equals(meta.opt("trashed"))||!Boolean.TRUE.equals(meta.opt("ownedByMe"))||
+            parents==null||parents.length()!=1||!folder.equals(parents.optString(0))||
+            p==null||!InventoryDriveRoot.MARK.equals(p.optString("inventoryApp"))||
+            !role.equals(p.optString("inventoryRole"))||!digest.equals(p.optString("sha256")))
+            throw new IOException("sync_object_scope_invalid");
+    }
+    private byte[] readTrialObject(String expected,String folder,String id,String role,String digest,int limit)throws Exception{
+        if(!InventoryDriveRoot.validId(id)||!trialRole(role)||!digest.matches("[a-f0-9]{64}")||limit<1||limit>4*1024*1024)
+            throw new IOException("sync_object_invalid");
+        verifySyncMetadata(getFolder(expected,id),id,folder,role,digest);
+        checkOwner(expected);
+        HttpsURLConnection c=(HttpsURLConnection)new URL(BASE+"/"+id+"?alt=media").openConnection();
+        try{
+            c.setInstanceFollowRedirects(false);c.setUseCaches(false);
+            c.setConnectTimeout(10000);c.setReadTimeout(15000);
+            c.setRequestMethod("GET");c.setRequestProperty("Authorization","Bearer "+token);
+            if(c.getResponseCode()!=200)throw new IOException("sync_download_unconfirmed");
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            try(InputStream in=c.getInputStream()){
+                byte[] buffer=new byte[8192];int n;
+                while((n=in.read(buffer))!=-1){
+                    if(n>limit-out.size())throw new IOException("sync_download_limit");
+                    out.write(buffer,0,n);
+                }
+            }
+            byte[] bytes=out.toByteArray();
+            if(bytes.length==0||!digest.equals(syncDigest(bytes)))throw new IOException("sync_content_unconfirmed");
+            checkOwner(expected);return bytes;
+        }finally{c.disconnect();}
+    }
+    // This transport is not exposed to the WebView and is not called until a
+    // publication journal, owner confirmation and conflict checks are installed.
+    void createVerifiedTrialObject(String expected,String expectedRoot,String id,String role,byte[] bytes)throws Exception{
+        int limit="syncReceiptTrial".equals(role)?4096:4*1024*1024;
+        if(!trialRole(role)||!InventoryDriveRoot.validId(id)||bytes==null||bytes.length<1||bytes.length>limit)
+            throw new IOException("sync_upload_invalid");
+        String[] scope=verifiedSyncScope(expected);
+        if(!scope[0].equals(expectedRoot))throw new IOException("sync_root_changed");
+        String folder=scope[1],digest=syncDigest(bytes);
+        JSONObject previous=readChild(expected,id);
+        if(previous==null){
+            String boundary="inventory_"+java.util.UUID.randomUUID().toString().replace("-","");
+            JSONObject meta=new JSONObject().put("id",id).put("name",
+                ("syncReceiptTrial".equals(role)?"experimental-versao-":"experimental-inventario-")+digest+".json")
+                .put("mimeType","application/json").put("parents",new org.json.JSONArray().put(folder))
+                .put("appProperties",new JSONObject().put("inventoryApp",InventoryDriveRoot.MARK)
+                    .put("inventoryRole",role).put("sha256",digest));
+            byte[] prefix=("--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+meta+
+                "\r\n--"+boundary+"\r\nContent-Type: application/json\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+            byte[] suffix=("\r\n--"+boundary+"--\r\n").getBytes(StandardCharsets.UTF_8);
+            checkOwner(expected);
+            HttpsURLConnection c=(HttpsURLConnection)new URL("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id").openConnection();
+            try{
+                c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setConnectTimeout(10000);c.setReadTimeout(15000);
+                c.setRequestMethod("POST");c.setRequestProperty("Authorization","Bearer "+token);
+                c.setRequestProperty("Content-Type","multipart/related; boundary="+boundary);
+                c.setDoOutput(true);c.setFixedLengthStreamingMode(prefix.length+bytes.length+suffix.length);
+                try(OutputStream out=c.getOutputStream()){out.write(prefix);out.write(bytes);out.write(suffix);}
+                int status=c.getResponseCode();
+                if(status!=200&&status!=201&&status!=409)throw new HttpFailure(status);
+            }finally{c.disconnect();}
+        }else verifySyncMetadata(previous,id,folder,role,digest);
+        byte[] verified=readTrialObject(expected,folder,id,role,digest,limit);
+        if(!java.util.Arrays.equals(bytes,verified))throw new IOException("sync_readback_mismatch");
     }
 }
