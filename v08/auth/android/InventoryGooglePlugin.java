@@ -165,6 +165,7 @@ public class InventoryGooglePlugin extends Plugin {
         runNetwork(call, () -> {
             try {
                 auth.logout();
+                pendingAutoReceive=null;pendingAutoSubject=null;
                 automaticPrefs().edit().remove("owner").remove("root").commit();
                 ownerSubject = null; clearDrive(); authUntil=0;lastSilentDriveAttempt=0;
                 JSObject r = new JSObject();
@@ -472,7 +473,30 @@ public class InventoryGooglePlugin extends Plugin {
     @PluginMethod public void automaticTrialState(PluginCall call){
         JSObject out=new JSObject();
         out.put("ok",true);out.put("enabled",automaticPrefs().contains("owner")&&automaticPrefs().contains("root"));
+        out.put("identityVerified",ownerSubject!=null&&System.currentTimeMillis()<authUntil);
+        out.put("driveVerified",driveVerified&&foldersReady);
+        out.put("busy",busy.get());
         call.resolve(out);
+    }
+    private InventoryDriveFolderTransport.TrialHistory pendingAutoReceive;
+    private String pendingAutoSubject;
+    @PluginMethod public void acknowledgeAutomaticReceive(PluginCall call){
+        if(!begin(call))return;
+        runNetwork(call,()->{
+            try{
+                InventoryDriveFolderTransport.TrialHistory history=pendingAutoReceive;
+                String subject=pendingAutoSubject;
+                if(history==null||subject==null||!subject.equals(ownerSubject)||
+                    System.currentTimeMillis()>=authUntil||
+                    !subject.equals(automaticPrefs().getString("owner",""))||
+                    !history.root.equals(automaticPrefs().getString("root","")))
+                    throw new java.io.IOException("sync_acknowledgement_unconfirmed");
+                InventoryLocalStore.Snapshot local=InventoryTrialPublisher.readLocal(getContext());
+                new InventoryTrialCheckpoint(getContext()).acknowledge(subject,history,local);
+                pendingAutoReceive=null;pendingAutoSubject=null;
+                JSObject out=new JSObject();out.put("ok",true);finish(call,out);
+            }catch(Exception e){fail(call,"sync_acknowledgement_unconfirmed");}
+        });
     }
     @PluginMethod public void inspectPairedTrial(PluginCall call){pairedTrial(call,false,false,false);}
     @PluginMethod public void receivePairedTrial(PluginCall call){pairedTrial(call,true,false,false);}
@@ -562,6 +586,7 @@ public class InventoryGooglePlugin extends Plugin {
                                             out.put("raw",history.raw);out.put("sha256",history.head.contentHash);
                                             out.put("bytes",history.head.bytes);out.put("itemCount",history.itemCount);
                                             out.put("expectedLocalHash",local.sha256);out.put("automaticSync",true);
+                                            pendingAutoReceive=history;pendingAutoSubject=subject;
                                             out.put("inventoryWritesEnabled",false);finish(call,out);return;
                                         }
                                         if(send&&"push_candidate".equals(action)){
