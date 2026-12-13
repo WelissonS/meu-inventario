@@ -6,12 +6,10 @@ set -euo pipefail
 apk=app/build/outputs/apk/debug/app-debug.apk
 signer="$ANDROID_HOME/build-tools/36.0.0/apksigner"
 test -s "$apk"
-# With no Google client and no stable signing configuration, the trial stays
-# debug-signed and cannot request a real Google login.
-if [[ -z "${INVENTORY_GOOGLE_WEB_CLIENT_ID:-}" && -z "${INVENTORY_TRIAL_SIGNING_JKS_B64:-}" && -z "${INVENTORY_TRIAL_SIGNING_SHA1:-}" ]]; then
-  echo "Ephemeral debug certificate; Google integration remains disabled."
-  exit 0
-fi
+# OAuth trial now requires the owner's stable certificate and configured client.
+# Never publish an ephemeral debug-signed artifact after enrollment.
+: "${INVENTORY_GOOGLE_WEB_CLIENT_ID:?Google Web client ID required}"
+[[ "$INVENTORY_GOOGLE_WEB_CLIENT_ID" =~ ^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$ ]] || { echo "Invalid Google Web client ID."; exit 1; }
 : "${INVENTORY_TRIAL_SIGNING_JKS_B64:?Stable signing keystore required}"
 : "${INVENTORY_TRIAL_SIGNING_STORE_PASS:?Keystore password required}"
 : "${INVENTORY_TRIAL_SIGNING_KEY_PASS:?Key password required}"
