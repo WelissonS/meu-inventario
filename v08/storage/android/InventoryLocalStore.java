@@ -19,7 +19,7 @@ import org.json.JSONObject;
 // Native local storage, independent of Google login and network.
 // Preserve the entire schemaVersion:1 document, including unknown fields.
 // No automatic import, replacement, empty initialization or destructive upgrade.
-final class InventoryLocalStore extends SQLiteOpenHelper {
+final class InventoryLocalStore extends SQLiteOpenHelper implements AutoCloseable {
     static final String DB_NAME="inventory-v08-trial.sqlite";
     static final int MAX_BYTES=32*1024*1024;
     static final int CHUNK=128*1024;
