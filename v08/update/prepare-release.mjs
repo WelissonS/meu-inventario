@@ -1,0 +1,27 @@
+import {readFile,writeFile,copyFile,mkdir} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {resolve} from 'node:path';
+import {validateUpdateManifest,UPDATE_PACKAGE} from './update-manifest.mjs';
+const apk=resolve(process.argv[2]||'');
+const destination=resolve(process.argv[3]||'');
+const sdk=process.env.ANDROID_HOME;
+if(!sdk||process.argv.length!==4)throw Error('usage: prepare-release APK OUTPUT_DIR');
+const badging=execFileSync(resolve(sdk,'build-tools/36.0.0/aapt'),['dump','badging',apk],{encoding:'utf8'});
+const match=badging.match(/^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'/m);
+if(!match||match[1]!==UPDATE_PACKAGE)throw Error('apk_package_invalid');
+const versionCode=Number(match[2]),versionName=match[3],run=Number(process.env.GITHUB_RUN_NUMBER);
+if(!Number.isSafeInteger(run)||versionCode!==1000+run||versionName!=='0.8.'+run)throw Error('apk_version_invalid');
+const cert=execFileSync(resolve(sdk,'build-tools/36.0.0/apksigner'),['verify','--print-certs',apk],{encoding:'utf8'});
+const expected=(process.env.INVENTORY_TRIAL_SIGNING_SHA1||'').replaceAll(':','').toLowerCase();
+const actual=cert.match(/^Signer #1 certificate SHA-1 digest: ([a-f0-9]{40})$/m)?.[1];
+if(!/^[a-f0-9]{40}$/.test(expected)||actual!==expected||/^Signer #2 certificate/m.test(cert))throw Error('apk_certificate_invalid');
+const bytes=await readFile(apk);
+const notes=JSON.parse(await readFile(new URL('./release-notes.json',import.meta.url),'utf8'));
+const manifest=validateUpdateManifest({format:1,channel:'personal-trial',packageName:UPDATE_PACKAGE,versionCode,versionName,
+ apkBytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),assetName:'meu-inventario-'+versionCode+'.apk',notes});
+await mkdir(destination,{recursive:true});
+await copyFile(apk,resolve(destination,manifest.assetName));
+await writeFile(resolve(destination,'inventory-update.json'),JSON.stringify(manifest,null,2)+'\n');
+await writeFile(resolve(destination,'notes.txt'),manifest.notes.map(n=>'- '+n).join('\n')+'\n');
+console.log('Personal update manifest generated for '+versionName);
