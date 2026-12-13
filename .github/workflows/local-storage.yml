@@ -24,3 +24,13 @@ jobs:
           node-version: '22'
       - name: Verify local storage save gate
         run: node --test v08/storage/*.test.mjs
+      - name: Install pinned audit parser
+        run: npm install --prefix v08/storage --no-save --ignore-scripts --no-audit --no-fund acorn@8.16.0
+      - name: Audit actual legacy HTML mutation paths
+        run: node v08/storage/audit-legacy-mutations.mjs > storage-mutation-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: storage-mutation-audit
+          path: storage-mutation-audit.json
+          retention-days: 1
+          if-no-files-found: error
