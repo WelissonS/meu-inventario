@@ -56,6 +56,16 @@ jobs:
       - name: Build debug APK
         working-directory: mobile/android
         run: ./gradlew assembleDebug --no-daemon
+      - name: Optional stable trial signature
+        working-directory: mobile/android
+        env:
+          INVENTORY_GOOGLE_WEB_CLIENT_ID: ${{ vars.INVENTORY_GOOGLE_WEB_CLIENT_ID }}
+          INVENTORY_TRIAL_SIGNING_SHA1: ${{ vars.INVENTORY_TRIAL_SIGNING_SHA1 }}
+          INVENTORY_TRIAL_SIGNING_JKS_B64: ${{ secrets.INVENTORY_TRIAL_SIGNING_JKS_B64 }}
+          INVENTORY_TRIAL_SIGNING_STORE_PASS: ${{ secrets.INVENTORY_TRIAL_SIGNING_STORE_PASS }}
+          INVENTORY_TRIAL_SIGNING_KEY_PASS: ${{ secrets.INVENTORY_TRIAL_SIGNING_KEY_PASS }}
+          INVENTORY_TRIAL_SIGNING_ALIAS: ${{ secrets.INVENTORY_TRIAL_SIGNING_ALIAS }}
+        run: bash ../../v08/android/sign-trial.sh
       - name: Verify APK and record certificate
         working-directory: mobile/android
         run: |
