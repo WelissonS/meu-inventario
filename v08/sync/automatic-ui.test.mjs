@@ -51,3 +51,20 @@ test('receiving never replaces a draft opened during the remote check',async()=>
  const remote={raw:raw(3)},p=fixture(remote);remote.raw=raw(5);
  p.hook(()=>p.setDialog(true));await p.step();assert.equal(p.stats().commits,0);assert.equal(p.stats().local,raw(3));assert.match(p.status(),/adiado/);
 });
+
+test('scheduler synchronizes inventory browsing tabs without switching pages',async()=>{
+ const remote={raw:raw(3)},phone=fixture(remote),tablet=fixture(remote);
+ phone.ctx.view='Produtos';tablet.ctx.view='Alertas';
+ phone.edit(9);await phone.step();assert.equal(remote.raw,raw(9));
+ await tablet.step();assert.equal(tablet.stats().local,raw(9));assert.equal(tablet.ctx.view,'Alertas');
+});
+test('scheduler pauses in settings and assistant and resumes in inventory',async()=>{
+ const remote={raw:raw(3)},p=fixture(remote);remote.raw=raw(8);
+ for(const view of ['Ajustes','Assistente']){p.ctx.view=view;await p.step();assert.equal(p.stats().attempts,0)}
+ p.ctx.view='Produtos';await p.step();assert.equal(p.stats().local,raw(8));
+});
+test('scheduler does not apply a receive after switching tabs in flight',async()=>{
+ const remote={raw:raw(3)},p=fixture(remote);remote.raw=raw(8);
+ p.ctx.view='Produtos';p.hook(()=>{p.ctx.view='Alertas'});await p.step();
+ assert.equal(p.stats().commits,0);assert.equal(p.stats().local,raw(3));
+});
