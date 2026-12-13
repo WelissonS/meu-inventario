@@ -46,6 +46,19 @@ final class InventoryTrialCheckpoint {
         if(ancestor==null||!saved.contentHash.equals(ancestor.contentHash))throw new IOException("sync_checkpoint_ancestor_missing");
         return saved.contentHash;
     }
+    // Only bootstrap an absent checkpoint from a byte-verified ancestor.
+    // An existing checkpoint must never be moved backward.
+    void bootstrapAncestor(String subject,InventoryDriveFolderTransport.TrialHistory history,
+        InventoryDriveFolderTransport.TrialReceipt ancestor,InventoryLocalStore.Snapshot local)throws Exception{
+        synchronized(LOCK){
+            if(read()!=null||ancestor==null||history.receipts.get(ancestor.receiptHash)!=ancestor||
+                !ancestor.contentHash.equals(local.sha256)||ancestor.bytes!=local.bytes)
+                throw new IOException("sync_checkpoint_bootstrap_invalid");
+            Entry next=new Entry(subject,history.root,ancestor.receiptHash,ancestor.contentHash);
+            if(!prefs.edit().putString("acknowledged",next.encode()).commit()||!next.same(read()))
+                throw new IOException("sync_checkpoint_unconfirmed");
+        }
+    }
     void acknowledge(String subject,InventoryDriveFolderTransport.TrialHistory history,InventoryLocalStore.Snapshot local)throws Exception{
         synchronized(LOCK){
             base(subject,history);
