@@ -1,6 +1,6 @@
 [
-  "Atualizador integrado com download direto e conferência do APK.",
-  "Sincronização automática experimental entre aparelhos.",
-  "Preservação da sessão Google válida e do inventário SQLite.",
-  "Primeira publicação pelo canal privado de atualizações."
+  "Nova tela exclusiva de atualização, em tela cheia.",
+  "Opções Atualizar agora e Mais tarde, sem navegar para outra aba.",
+  "Progresso do download e botão Instalar após a conferência de segurança.",
+  "Consulta automática nas abas, quando não há edição ou gravação pendente."
 ]
