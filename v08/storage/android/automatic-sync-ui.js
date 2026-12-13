@@ -75,7 +75,7 @@
     failures=0;show('Atualização recebida e conferida.');
    }catch{
     blocked=true;
-    if(saved){db=JSON.parse(localGate07.getConfirmedRaw());hydrate04();render();show('Dados recebidos. Confira as versões antes de editar.')}
+    if(saved){db=JSON.parse(localGate07.getConfirmedRaw());try{holdLocalSave07()}catch{};show('Dados recebidos, mas referência não confirmada. Reabra e confira as versões.')}
     else {try{holdLocalSave07()}catch{}}
    }finally{
     for(const event of events)document.removeEventListener(event,block,true);
