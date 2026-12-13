@@ -1,0 +1,26 @@
+name: Local storage verification
+on:
+  push:
+    branches:
+      - dev/v08-apk-drive-handoff
+    paths:
+      - 'v08/storage/*.mjs'
+      - '.github/workflows/local-storage.yml'
+permissions:
+  contents: read
+concurrency:
+  group: local-storage-v08
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify local storage save gate
+        run: node --test v08/storage/*.test.mjs
