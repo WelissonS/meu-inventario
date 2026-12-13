@@ -28,6 +28,10 @@
    try{
     const p=plugin();
     if(ready){
+     if(localSessionHeld07||localGate07.checkCurrent().status!=='current_matches'||
+       JSON.stringify(db)!==JSON.stringify(JSON.parse(localGate07.getConfirmedRaw())))throw Error('local_pending');
+     const sync=await window.Capacitor.Plugins.InventoryGoogle.automaticTrialState();
+     if(sync?.ok!==true||sync.busy!==false){status.textContent='Aguarde a sincronização concluir e tente novamente.';return}
      const r=await p.install();
      if(r?.ok!==true)throw Error('install_unconfirmed');
      status.textContent=r.action==='permission_required'?'Autorize a instalação nesta tela do Android. Depois, volte e toque em Atualizar agora.':'Confirme a instalação no Android.';
