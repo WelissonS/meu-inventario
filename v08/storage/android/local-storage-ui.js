@@ -156,7 +156,7 @@
          const p=window.Capacitor?.Plugins?.InventoryGoogle;
          if(!p||typeof p.inspectPairedTrial!=='function')throw Error('unavailable');
          const r=await p.inspectPairedTrial();
-         const labels={equal:'Versões iguais. Referência de sincronização registrada neste aparelho.',unpaired:'Dados diferentes e sem referência comum. Revisão necessária.',push_candidate:'Alterações locais identificadas. Envio ainda desativado.',pull_candidate:'Nova versão no Drive identificada. Recebimento ainda desativado.',conflict:'Alterações nos dois lados. Nenhum dado substituído.'};
+         const labels={equal:'Versões iguais. Referência de sincronização registrada neste aparelho.',unpaired:'Dados diferentes e sem referência comum. Revisão necessária.',push_candidate:'Alterações locais identificadas. Use Enviar atualização experimental.',pull_candidate:'Nova versão no Drive identificada. Use Receber atualização experimental.',conflict:'Alterações nos dois lados. Nenhum dado substituído.'};
          if(r?.ok!==true||r.testOnly!==true||r.inventoryWritesEnabled!==false||r.automaticSync!==false||!Object.hasOwn(labels,r.action))throw Error('unconfirmed');
          paired.textContent=labels[r.action];
        }catch{paired.textContent='Não foi possível confirmar as versões. Nenhum produto foi alterado.'}
@@ -197,6 +197,9 @@
          saving=true;localSessionHeld07=true;
          const saved=await gate.commit(candidate);
          if(saved?.saved!==true||gate.getConfirmedRaw()!==r.raw)throw Error('save');
+         // Acknowledge only after the SQLite gate has verified durable content.
+         // If Drive advanced again, the next explicit check handles the discrepancy.
+         try{await p.inspectPairedTrial()}catch{}
          location.reload();
        }catch(e){
          received.textContent=e?.code==='cancelled'?'Recebimento cancelado.':'Recebimento não confirmado. Nenhum arquivo do Drive foi alterado.';
@@ -205,7 +208,34 @@
          if(!saving){for(const event of events)document.removeEventListener(event,block,true);busy=false;receive.disabled=false}
        }
      };
-     box.append(sync,status,publish,publication,recover,recovery,pair,paired,receive,received);
+     const send=document.createElement('button');send.type='button';send.textContent='Enviar atualização experimental';send.disabled=busy;
+     const sent=document.createElement('p');sent.setAttribute('role','status');
+     send.onclick=async()=>{
+       if(busy||localSessionHeld07||localGate07.checkCurrent().status!=='current_matches')return;
+       try{if(JSON.stringify(db)!==JSON.stringify(JSON.parse(localGate07.getConfirmedRaw())))throw Error('unsaved')}
+       catch{sent.textContent='Conclua a edição antes de enviar.';return}
+       busy=true;send.disabled=true;
+       const block=e=>{e.preventDefault();e.stopImmediatePropagation()};
+       const events=['click','submit','change','input','keydown','pointerdown'];
+       for(const event of events)document.addEventListener(event,block,true);
+       sent.textContent='Conferindo versão comum e preparando atualização…';
+       try{
+         const p=window.Capacitor?.Plugins?.InventoryGoogle;
+         if(!p||typeof p.sendPairedTrial!=='function')throw Error('unavailable');
+         const r=await p.sendPairedTrial();
+         if(r?.ok!==true||r.testOnly!==true||r.inventoryWritesEnabled!==false||r.automaticSync!==false)throw Error('unconfirmed');
+         const labels={equal:'O inventário já está atualizado.',unpaired:'Registre a referência comum antes de editar.',pull_candidate:'Existe uma versão mais recente no Drive. Receba antes de enviar.',conflict:'Conflito entre aparelhos. Nenhum dado substituído.'};
+         if(r.action==='published'&&r.verified===true)sent.textContent='Atualização enviada e conferida: '+r.itemCount+' grupo(s). Versão anterior preservada.';
+         else if(Object.hasOwn(labels,r.action))sent.textContent=labels[r.action];
+         else throw Error('unconfirmed');
+       }catch(e){
+         sent.textContent=e?.code==='cancelled'?'Envio cancelado.':'Envio não confirmado. Confira as versões antes de editar ou tentar novamente.';
+       }finally{
+         for(const event of events)document.removeEventListener(event,block,true);
+         busy=false;send.disabled=false;
+       }
+     };
+     box.append(sync,status,publish,publication,recover,recovery,pair,paired,send,sent,receive,received);
    }
    main.prepend(box);
  }
