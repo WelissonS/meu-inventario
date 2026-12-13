@@ -27,7 +27,7 @@
   const select=document.createElement('button');select.type='button';select.textContent='Selecionar pasta principal';select.disabled=true;
   const prepare=document.createElement('button');prepare.type='button';prepare.textContent='Preparar subpastas';prepare.disabled=true;
   const root=document.createElement('p');root.setAttribute('role','status');
-  const drive=document.createElement('p');drive.textContent='Google Drive: não autorizado. A sincronização ainda não está ativa.';
+  const drive=document.createElement('p');drive.textContent='Google Drive: autorização pendente.';
   box.append(title,note,sign,refresh,logout,authorize,drive,root,select,prepare);main.prepend(box);
   const controls={box,note,sign,refresh,logout};active=controls;
   function render(r){
@@ -41,7 +41,7 @@
     prepare.hidden=r?.rootBound!==true||r?.foldersReady===true;
     prepare.disabled=r?.identityVerified!==true||r?.driveConnectionVerified!==true||r?.rootBound!==true||r?.foldersReady===true;
     root.textContent=r?.rootBound===true?'Pasta principal: '+r.rootName+' · Vinculada à conta Google.'+(r?.foldersReady===true?' Subpastas prontas.':' Subpastas pendentes.'):r?.driveConnectionVerified===true?'Selecione a pasta principal que você já criou no Drive.':'A pasta será procurada após a conexão com o Drive.';
-    drive.textContent=r?.driveConnectionVerified===true?'Google Drive: conexão e conta confirmadas. Sincronização ainda inativa.':'Google Drive: conexão ainda não verificada. Sincronização inativa.';
+    drive.textContent=r?.driveConnectionVerified===true?'Google Drive: conexão e conta confirmadas. Consulte o estado da sincronização acima.':'Google Drive: conexão ainda não verificada.';
     if(r?.ownerApprovalPending===true)note.textContent='Identidade recebida e verificada. Aguardando aprovação do proprietário; sessão não liberada.';
     else if(r?.identityVerified===true)note.textContent='Sessão verificada pelo servidor.';
     else if(r?.configured===true)note.textContent='Sem sessão verificada. O inventário local continua disponível.';
