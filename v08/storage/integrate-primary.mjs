@@ -54,8 +54,8 @@ export function bootSource(){
    splash.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#141815;color:#dce8df;box-sizing:border-box;';
    const center=document.createElement('div');center.style.cssText='width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;';
    const logo=document.createElement('img');logo.src='icon-512.png';logo.alt='Meu Inventário';logo.style.cssText='width:112px;height:112px;border-radius:26px;';
-   const text=document.createElement('p');text.textContent='Verificando atualizações…';text.setAttribute('role','status');text.style.cssText='font-size:14px;color:#b7c8bd;';
-   center.append(logo,text);splash.append(center);document.body.append(splash);
+   const name=document.createElement('p');name.textContent='Meu Inventário';name.style.cssText='font-size:22px;font-weight:700;letter-spacing:.4px;color:#f0f4f1;margin:0;';
+   center.append(logo,name);splash.append(center);document.body.append(splash);
    splash.addEventListener('cancel',e=>e.preventDefault());splash.showModal();
    const result=Promise.resolve().then(()=>updater.check()).then(value=>({ok:true,value}),()=>({ok:false}));
    window.__inventoryStartupUpdate={result,startedAt:launchAt,deadline:launchAt+5000,close:closeSplash};
