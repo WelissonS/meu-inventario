@@ -69,4 +69,54 @@ final class InventoryTrialPublisher {
                 .put("inventoryWritesEnabled",false).put("automaticSync",false);
         }
     }
+    // Append one child version; never overwrite the remote head. A concurrent
+    // publication creates a detectable branch rather than losing either copy.
+    JSONObject publishUpdate(String subject,InventoryLocalStore.Snapshot confirmed,
+        InventoryDriveFolderTransport.TrialHistory history)throws Exception{
+        synchronized(LOCK){
+            drive.checkOwner(subject);
+            sameLocal(confirmed,readLocal(context));
+            InventoryTrialCheckpoint checkpoint=new InventoryTrialCheckpoint(context);
+            String base=checkpoint.base(subject,history);
+            if(base==null||!base.equals(history.head.contentHash)||base.equals(confirmed.sha256)||
+               history.receipts.size()>=32)throw new IOException("sync_update_not_ready");
+            if(!history.fileIds.equals(drive.listTrialReceiptIds(subject,history.folder)))
+                throw new IOException("sync_history_changed");
+            String parent=history.head.receiptHash;
+            InventoryTrialOutbox journal=new InventoryTrialOutbox(context,parent);
+            byte[] bytes=confirmed.raw.getBytes(StandardCharsets.UTF_8);
+            if(bytes.length!=confirmed.bytes||!confirmed.sha256.equals(InventoryTrialOutbox.hash(bytes)))
+                throw new IOException("sync_local_integrity");
+            InventoryTrialOutbox.Entry pending=journal.read();
+            if(pending!=null&&(!pending.subject.equals(subject)||!pending.root.equals(history.root)||
+                pending.revision!=confirmed.revision||!pending.digest.equals(confirmed.sha256)||
+                !java.util.Arrays.equals(pending.bytes,bytes)))throw new IOException("sync_outbox_conflict");
+            if(pending==null){
+                JSONArray ids=drive.generateIds(subject,2);
+                if(ids.length()!=2)throw new IOException("sync_generated_ids_invalid");
+                pending=journal.stage(new InventoryTrialOutbox.Entry(subject,history.root,ids.getString(0),
+                    ids.getString(1),confirmed.revision,bytes,parent));
+            }
+            sameLocal(confirmed,readLocal(context));
+            drive.createVerifiedScopedTrialObject(subject,history.folder,pending.snapshotId,"syncSnapshotTrial",pending.bytes);
+            sameLocal(confirmed,readLocal(context));
+            if(!history.fileIds.equals(drive.listTrialReceiptIds(subject,history.folder)))
+                throw new IOException("sync_history_changed");
+            drive.createVerifiedScopedTrialObject(subject,history.folder,pending.receiptId,"syncReceiptTrial",pending.receiptBytes());
+            java.util.Set<String> expected=new java.util.HashSet<>(history.fileIds);
+            expected.add(pending.receiptId);
+            if(!expected.equals(drive.listTrialReceiptIds(subject,history.folder)))throw new IOException("sync_publication_unconfirmed");
+            InventoryDriveFolderTransport.TrialHistory after=drive.readTrialHistory(subject);
+            if(!history.root.equals(after.root)||!expected.equals(after.fileIds)||
+                !pending.receiptId.equals(after.head.fileId)||!parent.equals(after.head.parent)||
+                !confirmed.sha256.equals(after.head.contentHash)||!confirmed.raw.equals(after.raw))
+                throw new IOException("sync_publication_unconfirmed");
+            drive.checkOwner(subject);
+            sameLocal(confirmed,readLocal(context));
+            checkpoint.acknowledge(subject,after,confirmed);
+            return new JSONObject().put("ok",true).put("testOnly",true).put("action","published")
+                .put("verified",true).put("itemCount",confirmed.itemCount)
+                .put("inventoryWritesEnabled",false).put("automaticSync",false);
+        }
+    }
 }
