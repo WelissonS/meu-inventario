@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/android-trial.yml'
       - 'mobile/**'
+      - 'v08/android/**'
 permissions:
   contents: read
 concurrency:
@@ -47,7 +48,11 @@ jobs:
       - name: Install pinned direct dependencies
         run: npm install --no-audit --no-fund
       - name: Generate Android project
-        run: npx --no-install cap add android && npx --no-install cap sync android
+        run: npx --no-install cap add android
+      - name: Install native credential trial and safe area
+        env:
+          INVENTORY_GOOGLE_WEB_CLIENT_ID: ${{ vars.INVENTORY_GOOGLE_WEB_CLIENT_ID }}
+        run: node ../v08/android/prepare-native.mjs && npx --no-install cap sync android
       - name: Build debug APK
         working-directory: mobile/android
         run: ./gradlew assembleDebug --no-daemon
