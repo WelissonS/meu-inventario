@@ -13,7 +13,7 @@ import org.json.JSONObject;
 
 // Fixed Drive API operations. Never accepts a URL, access token, or folder ID
 // from JavaScript. Use only a token whose scopes and subject were verified.
-final class InventoryDriveFolderTransport implements InventoryDriveRoot.Transport, InventoryDriveDiscovery.ReadOnlyTransport {
+final class InventoryDriveFolderTransport implements InventoryDriveProvision.Transport, InventoryDriveDiscovery.ReadOnlyTransport {
     interface SessionGuard { void check(String subject) throws Exception; }
     private static final String BASE = "https://www.googleapis.com/drive/v3/files";
     private static final String FIELDS = "nextPageToken,incompleteSearch,files(id,name,mimeType,trashed,parents,appProperties,ownedByMe)";
@@ -21,6 +21,10 @@ final class InventoryDriveFolderTransport implements InventoryDriveRoot.Transpor
     private final SessionGuard guard;
     private final String pickedId;
     private final long until;
+    private static final class HttpFailure extends IOException {
+        final int status;
+        HttpFailure(int status){super("drive_request_unconfirmed");this.status=status;}
+    }
     InventoryDriveFolderTransport(String subject, String verifiedToken, String pickedId, SessionGuard guard) {
         if (subject == null || !subject.matches("[0-9]{1,255}") || verifiedToken == null ||
             verifiedToken.length()>8192 || !verifiedToken.matches("[!-~]+") || guard == null ||
@@ -50,7 +54,8 @@ final class InventoryDriveFolderTransport implements InventoryDriveRoot.Transpor
                 c.setFixedLengthStreamingMode(bytes.length);
                 try(OutputStream out=c.getOutputStream()){out.write(bytes);}
             }
-            if(c.getResponseCode()!=200)throw new IOException("drive_request_unconfirmed");
+            int status=c.getResponseCode();
+            if(status!=200 && status!=201)throw new HttpFailure(status);
             String type=c.getContentType();
             if(type==null||!type.toLowerCase(Locale.ROOT).startsWith("application/json"))
                 throw new IOException("drive_response_invalid");
@@ -78,6 +83,29 @@ final class InventoryDriveFolderTransport implements InventoryDriveRoot.Transpor
     }
     @Override public JSONObject discover(String expected) throws Exception {
         return new InventoryDriveDiscovery(this).discover(expected);
+    }
+    @Override public org.json.JSONArray generateIds(String expected,int count) throws Exception {
+        if(count<1||count>5)throw new IOException("drive_count_invalid");
+        return request(expected,"GET",BASE+"/generateIds?space=drive&type=files&count="+count,null).getJSONArray("ids");
+    }
+    @Override public JSONObject readChild(String expected,String id) throws Exception {
+        try{return getFolder(expected,id);}catch(HttpFailure e){if(e.status==404)return null;throw e;}
+    }
+    @Override public void createChild(String expected,String rootId,String role,String id) throws Exception {
+        if(!InventoryDriveRoot.validId(rootId)||!InventoryDriveRoot.validId(id)||rootId.equals(id))
+            throw new IOException("drive_id_invalid");
+        String name=InventoryDriveProvision.name(role);
+        JSONObject parent=getFolder(expected,rootId);
+        JSONObject props=parent.optJSONObject("appProperties"), caps=parent.optJSONObject("capabilities");
+        if(!rootId.equals(parent.optString("id"))||!InventoryDriveRoot.MIME.equals(parent.optString("mimeType"))||
+            !Boolean.FALSE.equals(parent.opt("trashed"))||!Boolean.TRUE.equals(parent.opt("ownedByMe"))||
+            props==null||!InventoryDriveRoot.MARK.equals(props.optString("inventoryApp"))||!"root".equals(props.optString("inventoryRole"))||
+            caps==null||!Boolean.TRUE.equals(caps.opt("canAddChildren")))throw new IOException("drive_root_unconfirmed");
+        JSONObject body=new JSONObject().put("id",id).put("name",name).put("mimeType",InventoryDriveRoot.MIME)
+            .put("parents",new org.json.JSONArray().put(rootId))
+            .put("appProperties",new JSONObject().put("inventoryApp",InventoryDriveRoot.MARK).put("inventoryRole",role));
+        try{request(expected,"POST",BASE+"?fields="+enc(InventoryDriveRoot.FIELDS),body);}
+        catch(HttpFailure e){if(e.status!=409)throw e;}
     }
     @Override public JSONObject markRoot(String expected,String id,JSONObject properties) throws Exception {
         if(pickedId==null||!pickedId.equals(id)||properties==null||properties.length()!=2||
