@@ -407,6 +407,53 @@ public class InventoryGooglePlugin extends Plugin {
             }catch(Exception e){fail(call,"sync_recovery_not_ready");}
         });
     }
+    // Pair matching experimental inventories and report future directions.
+    // This method never overwrites a product or uploads to Drive.
+    @PluginMethod public void inspectPairedTrial(PluginCall call){
+        if(!begin(call))return;
+        runNetwork(call,()->{
+            try{
+                InventoryAuthTransport.State before=auth.status();
+                if(!before.verified||ownerSubject==null||!driveVerified||driveEmail==null||!foldersReady)
+                    throw new java.io.IOException("sync_identity_required");
+                authUntil=before.expiresAt;
+                final String subject=ownerSubject;
+                final android.accounts.Account account=new android.accounts.Account(driveEmail,"com.google");
+                getActivity().runOnUiThread(()->{
+                    try{
+                        Identity.getAuthorizationClient(getActivity()).authorize(InventoryDriveAuthorization.request(account))
+                            .addOnSuccessListener(result->{
+                                if(result.hasResolution()){fail(call,"sync_reauthorization_required");return;}
+                                runNetwork(call,()->{
+                                    try{
+                                        if(!subject.equals(ownerSubject)||System.currentTimeMillis()>=authUntil)throw new java.io.IOException("sync_session_expired");
+                                        InventoryDriveAuthorization.verify(result,subject);
+                                        InventoryDriveFolderTransport transport=new InventoryDriveFolderTransport(subject,result.getAccessToken(),null,
+                                            expected->{if(!expected.equals(ownerSubject)||System.currentTimeMillis()>=authUntil)throw new java.io.IOException("sync_session_expired");});
+                                        InventoryDriveFolderTransport.TrialHistory history=transport.readTrialHistory(subject);
+                                        InventoryLocalStore.Snapshot local=InventoryTrialPublisher.readLocal(getContext());
+                                        InventoryTrialCheckpoint checkpoint=new InventoryTrialCheckpoint(getContext());
+                                        String base=checkpoint.base(subject,history),action;
+                                        if(local.sha256.equals(history.head.contentHash)&&local.raw.equals(history.raw)){
+                                            transport.checkOwner(subject);
+                                            checkpoint.acknowledge(subject,history,local);action="equal";
+                                        }else if(base==null)action="unpaired";
+                                        else if(local.sha256.equals(base))action="pull_candidate";
+                                        else if(history.head.contentHash.equals(base))action="push_candidate";
+                                        else action="conflict";
+                                        JSObject out=new JSObject();
+                                        out.put("ok",true);out.put("testOnly",true);out.put("action",action);
+                                        out.put("localItemCount",local.itemCount);out.put("remoteItemCount",history.itemCount);
+                                        out.put("inventoryWritesEnabled",false);out.put("automaticSync",false);
+                                        finish(call,out);
+                                    }catch(Exception e){fail(call,"sync_inspection_unconfirmed");}
+                                });
+                            }).addOnFailureListener(e->fail(call,"sync_authorization_unavailable"));
+                    }catch(Exception e){fail(call,"sync_authorization_unavailable");}
+                });
+            }catch(Exception e){fail(call,"sync_identity_required");}
+        });
+    }
     @PluginMethod public void prepareFolders(PluginCall call) {
         if(!begin(call))return;
         runNetwork(call,()->{
