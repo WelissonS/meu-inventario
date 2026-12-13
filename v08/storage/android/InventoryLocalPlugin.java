@@ -13,7 +13,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONObject;
 import org.json.JSONArray;
 
-// Diagnostic-only bridge. No actual inventory data may enter or leave it.
+// Trial APK only. Diagnostics use a separate disposable database.
+// Copy preparation is local, explicit, and never replaces an existing snapshot.
 @CapacitorPlugin(name="InventoryLocal")
 public class InventoryLocalPlugin extends Plugin {
     private final ExecutorService executor=Executors.newSingleThreadExecutor();
@@ -27,6 +28,71 @@ public class InventoryLocalPlugin extends Plugin {
             .put("expiry","2028-02-29").put("unknownField",large.toString());
         return new JSONObject().put("schemaVersion",1).put("items",new JSONArray().put(item))
             .put("settings",new JSONObject().put("lowThreshold",20)).toString();
+    }
+    private JSObject copyState(InventoryLocalStore.Snapshot snapshot) {
+        JSObject out=new JSObject();
+        out.put("ok",true);
+        out.put("copyExists",snapshot!=null);
+        out.put("primaryStorage","webview");
+        out.put("inventoryWritesEnabled",false);
+        if(snapshot!=null){
+            out.put("revision",snapshot.revision);
+            out.put("sha256",snapshot.sha256);
+            out.put("bytes",snapshot.bytes);
+            out.put("itemCount",snapshot.itemCount);
+        }
+        return out;
+    }
+    private boolean beginCopy(PluginCall call){
+        if(!busy.compareAndSet(false,true)){call.reject("Operação local em andamento.","busy");return false;}
+        return true;
+    }
+    // This does not load, return, or modify any product records in the WebView.
+    @PluginMethod public void inspectTrialCopy(PluginCall call){
+        if(!beginCopy(call))return;
+        executor.execute(()->{
+            try(InventoryLocalStore store=new InventoryLocalStore(getContext())){
+                call.resolve(copyState(store.read()));
+            }catch(Exception e){call.reject("Não foi possível conferir o banco local.","sqlite_copy_unconfirmed");}
+            finally{busy.set(false);}
+        });
+    }
+    // Only the first explicit copy may be written. An existing copy must match
+    // byte-for-byte; otherwise stop for review rather than replacing either side.
+    @PluginMethod public void prepareTrialCopy(PluginCall call){
+        String raw=call.getString("raw");
+        if(raw==null||raw.isEmpty()||raw.length()>InventoryLocalStore.MAX_BYTES){
+            call.reject("Formato de dados não confirmado.","sqlite_copy_invalid");return;
+        }
+        if(!beginCopy(call))return;
+        getActivity().runOnUiThread(()->{
+            try{
+                new android.app.AlertDialog.Builder(getActivity())
+                    .setTitle("Preparar cópia local experimental")
+                    .setMessage("Copiar apenas os dados deste APK de teste para SQLite? O armazenamento anterior continuará intacto e nenhum dado será enviado ao Google Drive.")
+                    .setNegativeButton("Cancelar",(d,w)->{busy.set(false);call.reject("Preparação cancelada.","cancelled");})
+                    .setOnCancelListener(d->{busy.set(false);call.reject("Preparação cancelada.","cancelled");})
+                    .setPositiveButton("Preparar",(d,w)->executor.execute(()->{
+                        try(InventoryLocalStore store=new InventoryLocalStore(getContext())){
+                            InventoryLocalStore.validate(raw);
+                            InventoryLocalStore.Snapshot snapshot=store.read();
+                            if(snapshot==null)snapshot=store.commit(raw,0,null);
+                            if(!raw.equals(snapshot.raw))throw new java.io.IOException("sqlite_copy_conflict");
+                            // Verify persistent bytes after closing the database.
+                            store.close();
+                            try(InventoryLocalStore reopened=new InventoryLocalStore(getContext())){
+                                InventoryLocalStore.Snapshot verified=reopened.read();
+                                if(verified==null||!snapshot.sha256.equals(verified.sha256)||!raw.equals(verified.raw))
+                                    throw new java.io.IOException("sqlite_copy_unconfirmed");
+                                JSObject response=copyState(verified);
+                                response.put("copyVerified",true);
+                                call.resolve(response);
+                            }
+                        }catch(Exception e){call.reject("Cópia não confirmada. Os dados anteriores foram preservados.","sqlite_copy_unconfirmed");}
+                        finally{busy.set(false);}
+                    })).show();
+            }catch(Exception e){busy.set(false);call.reject("Preparação indisponível.","sqlite_copy_unavailable");}
+        });
     }
     @PluginMethod public void diagnostic(PluginCall call){
         if(!busy.compareAndSet(false,true)){call.reject("Verificação em andamento.","busy");return;}
