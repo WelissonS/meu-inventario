@@ -53,6 +53,21 @@ test('SQLite-backed challenge, exchange, session, replay and logout',async()=>{
  assert.equal((await h(status(session.sessionToken))).status,401);
  d.sql.close();
 });
+test('logout accepts empty HTTP streams and rejects nonempty bodies without revoking',async()=>{
+ const d=db();
+ const service=createSessionService({store:createD1SessionStore(d),ownerSubject:owner});
+ const h=createAuthHandler({enabled:true,ownerSubject:owner,challenges:{},sessions:service,admit:async()=>true});
+ const s=await service.issue({identityVerified:true,enrollmentRequired:false,subject:owner});
+ const send=(body,length)=>h(new Request('https://example.com/v08/native-auth/logout',{method:'POST',headers:{authorization:'Bearer '+s.sessionToken,...(length===undefined?{}:{'content-length':length})},body,duplex:'half'}));
+ assert.equal((await send('{}','2')).status,400);
+ assert.equal((await send(new ReadableStream({start(c){c.enqueue(new Uint8Array([1]));c.close()}}))).status,400);
+ assert.equal((await send(new ReadableStream({start(c){c.enqueue(new Uint8Array([1]));c.close()}}),'0')).status,400);
+ assert.equal((await h(status(s.sessionToken))).status,200);
+ assert.equal((await send(new ReadableStream({start(c){c.close()}}),'0')).status,200);
+ assert.equal((await h(status(s.sessionToken))).status,401);
+ assert.equal((await send(new ReadableStream({start(c){c.close()}}))).status,200);
+ d.sql.close();
+});
 test('enrollment stores only one candidate and cannot issue session',async()=>{
  const d=db();
  const v=createGoogleIdentityVerifier({jose:localJose,clientId:web,androidClientId:android,ownerGmail:'owner@gmail.com'});
