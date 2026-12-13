@@ -115,7 +115,7 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
     }
     // Trial namespace only, derived from the verified root, never supplied by JS.
     // Listing is read-only; an incomplete search is not evidence of an empty folder.
-    private String[] verifiedSyncScope(String expected) throws Exception {
+    String[] verifiedSyncScope(String expected) throws Exception {
         checkOwner(expected);
         JSONObject found=discover(expected);
         if(!"found".equals(found.optString("status")))throw new IOException("sync_root_unconfirmed");
@@ -134,7 +134,15 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
     }
     JSONObject inspectTrialSync(String expected) throws Exception {
         String[] scope=verifiedSyncScope(expected);
-        String folder=scope[1];
+        java.util.Set<String> ids=listTrialReceiptIds(expected,scope[1]);
+        return new JSONObject().put("ok",true).put("readOnly",true).put("testOnly",true)
+            .put("listingComplete",true).put("receiptCount",ids.size())
+            .put("contentVerified",false).put("inventoryWritesEnabled",false);
+    }
+    // Internal native callers must derive the folder from verifiedSyncScope.
+    java.util.Set<String> listTrialReceiptIds(String expected,String folder)throws Exception{
+        if(!InventoryDriveRoot.validId(folder))throw new IOException("sync_folder_invalid");
+        checkOwner(expected);
         String query="'"+folder+"' in parents and trashed = false and appProperties has { key='inventoryApp' and value='"+InventoryDriveRoot.MARK+"' } and appProperties has { key='inventoryRole' and value='syncReceiptTrial' }";
         java.util.HashSet<String> ids=new java.util.HashSet<>(),pages=new java.util.HashSet<>();
         String page=null;
@@ -157,9 +165,7 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
             page=result.optString("nextPageToken","");
             if(page.isEmpty()){
                 checkOwner(expected);
-                return new JSONObject().put("ok",true).put("readOnly",true).put("testOnly",true)
-                    .put("listingComplete",true).put("receiptCount",ids.size())
-                    .put("contentVerified",false).put("inventoryWritesEnabled",false);
+                return java.util.Collections.unmodifiableSet(ids);
             }
             if(page.length()>4096||!pages.add(page))throw new IOException("sync_page_invalid");
         }
@@ -218,7 +224,15 @@ final class InventoryDriveFolderTransport implements InventoryDriveProvision.Tra
             throw new IOException("sync_upload_invalid");
         String[] scope=verifiedSyncScope(expected);
         if(!scope[0].equals(expectedRoot))throw new IOException("sync_root_changed");
-        String folder=scope[1],digest=syncDigest(bytes);
+        createVerifiedScopedTrialObject(expected,scope[1],id,role,bytes);
+    }
+    // Called only by the native coordinator with a freshly verified scope.
+    void createVerifiedScopedTrialObject(String expected,String folder,String id,String role,byte[] bytes)throws Exception{
+        int limit="syncReceiptTrial".equals(role)?4096:4*1024*1024;
+        if(!InventoryDriveRoot.validId(folder)||!trialRole(role)||!InventoryDriveRoot.validId(id)||
+            bytes==null||bytes.length<1||bytes.length>limit)throw new IOException("sync_upload_invalid");
+        checkOwner(expected);
+        String digest=syncDigest(bytes);
         JSONObject previous=readChild(expected,id);
         if(previous==null){
             String boundary="inventory_"+java.util.UUID.randomUUID().toString().replace("-","");
