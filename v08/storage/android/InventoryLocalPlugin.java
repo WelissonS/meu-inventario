@@ -126,14 +126,14 @@ public class InventoryLocalPlugin extends Plugin {
                 }else if(sqlite)throw new java.io.IOException("sqlite_primary_missing");
                 JSObject out=new JSObject();out.put("ok",true);
                 out.put("primaryStorage",sqlite?"sqlite":"webview");
-                out.put("activationAvailable",false);
+                out.put("activationAvailable",!sqlite);
                 call.resolve(out);
             }catch(Exception e){call.reject("Modo de armazenamento não confirmado.","sqlite_mode_unconfirmed");}
             finally{busy.set(false);}
         });
     }
-    // Do not call until the APK startup and every mutation path use the new gate.
-    public void activateTrialStorage(PluginCall call){
+    // User-confirmed activation, exposed only in the isolated experimental APK.
+    @PluginMethod public void activateTrialStorage(PluginCall call){
         String raw=call.getString("raw");
         if(raw==null||raw.isEmpty()||raw.length()>InventoryLocalStore.MAX_BYTES){
             call.reject("Dados não confirmados.","sqlite_activation_invalid");return;
@@ -149,6 +149,7 @@ public class InventoryLocalPlugin extends Plugin {
                     .setPositiveButton("Ativar",(d,w)->executor.execute(()->{
                         try(InventoryLocalStore store=new InventoryLocalStore(getContext())){
                             if(active())throw new java.io.IOException("sqlite_already_active");
+                            if(!getContext().getDatabasePath(InventoryLocalStore.DB_NAME).isFile())throw new java.io.IOException("sqlite_copy_missing");
                             InventoryLocalStore.Snapshot copy=store.read();
                             if(copy==null||copy.revision!=1||!raw.equals(copy.raw))throw new java.io.IOException("sqlite_copy_conflict");
                             if(!modePrefs().edit().putBoolean("sqlite_primary",true).commit()||!active())
