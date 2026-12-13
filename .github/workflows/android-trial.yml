@@ -9,6 +9,7 @@ on:
       - 'v08/android/**'
       - 'v08/auth/android/**'
       - 'v08/drive/android/**'
+      - 'v08/storage/android/**'
 permissions:
   contents: read
 concurrency:
