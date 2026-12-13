@@ -259,6 +259,47 @@ public class InventoryGooglePlugin extends Plugin {
             requestDrive(call,false,id);
         }catch(Exception e){fail(call,"drive_selection_invalid");}
     }
+    @PluginMethod public void prepareFolders(PluginCall call) {
+        if(!begin(call))return;
+        runNetwork(call,()->{
+            try{
+                if(!auth.status().verified||ownerSubject==null||!driveVerified||driveEmail==null||rootName==null)
+                    throw new Exception("drive_root_unconfirmed");
+                if(foldersReady){finish(call,state(auth.status()));return;}
+                final android.accounts.Account account=new android.accounts.Account(driveEmail,"com.google");
+                getActivity().runOnUiThread(()->new android.app.AlertDialog.Builder(getActivity())
+                    .setTitle("Preparar pastas do inventário")
+                    .setMessage("Criar apenas as subpastas necessárias em "+rootName+"? Faça a preparação inicial neste único aparelho. Nenhum arquivo existente será movido ou excluído.")
+                    .setNegativeButton("Cancelar",(d,w)->finishWithoutDrive(call))
+                    .setPositiveButton("Preparar",(d,w)->{
+                        try{
+                            Identity.getAuthorizationClient(getActivity()).authorize(InventoryDriveAuthorization.request(account))
+                                .addOnSuccessListener(result->{
+                                    if(result.hasResolution()){fail(call,"drive_reauthorization_required");return;}
+                                    provisionFolders(call,result);
+                                }).addOnFailureListener(e->fail(call,"drive_reauthorization_required"));
+                        }catch(Exception e){fail(call,"drive_reauthorization_required");}
+                    }).setOnCancelListener(d->finishWithoutDrive(call)).show());
+            }catch(Exception e){fail(call,"drive_root_unconfirmed");}
+        });
+    }
+    private void provisionFolders(PluginCall call,AuthorizationResult result){
+        runNetwork(call,()->{
+            try{
+                InventoryAuthTransport.State before=auth.status();
+                if(!before.verified||ownerSubject==null)throw new Exception("drive_identity_required");
+                authUntil=before.expiresAt;
+                driveEmail=InventoryDriveAuthorization.verify(result,ownerSubject);
+                InventoryDriveFolderTransport transport=new InventoryDriveFolderTransport(ownerSubject,result.getAccessToken(),null,
+                    subject->{if(!subject.equals(ownerSubject)||System.currentTimeMillis()>=authUntil)throw new java.io.IOException("drive_session_expired");});
+                new InventoryDriveProvision(getContext(),transport).provision(ownerSubject,true);
+                acceptRoot(new InventoryDriveRoot(transport).restore(ownerSubject));
+                InventoryAuthTransport.State after=auth.status();
+                driveVerified=after.verified;
+                finish(call,state(after));
+            }catch(Exception e){foldersReady=false;fail(call,"drive_provision_unconfirmed");}
+        });
+    }
     // Non-exported activity forwards the system consent result only to the native plugin.
     public static class DriveConsentActivity extends Activity {
         @Override protected void onCreate(android.os.Bundle saved) {
