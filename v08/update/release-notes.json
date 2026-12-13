@@ -1,5 +1,6 @@
 [
-  "Verificação de atualizações durante a tela inicial com o ícone Meu Inventário.",
-  "Consulta em paralelo à abertura dos dados locais, sem espera artificial.",
-  "Limite de cinco segundos para aguardar a rede na inicialização; consultas lentas podem terminar após a abertura."
+  "Tela inicial simplificada: somente o ícone original e o nome Meu Inventário.",
+  "Verificação silenciosa de atualizações enquanto os dados locais são abertos.",
+  "A tela de atualização aparece apenas quando uma nova versão é encontrada.",
+  "Limite de cinco segundos para aguardar a consulta à rede durante a inicialização."
 ]
