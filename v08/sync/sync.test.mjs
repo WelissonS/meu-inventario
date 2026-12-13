@@ -1,3 +1,4 @@
+import {makeCheckpoint,planPairedSync} from './checkpoint.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -40,4 +41,19 @@ test('complete linear history has exactly one head, concurrent branches hold',as
  assert.equal(findUniqueHead([],opts).status,'absent');
  assert.equal(findUniqueHead([a,{...b,verified:false}],opts).status,'hold');
  assert.equal(findUniqueHead([a,await entry(5,null,'root-2')],opts).status,'hold');
+});
+
+test('paired devices only advance from a verified acknowledged ancestor',async()=>{
+ const a=await entry(1),b=await entry(2,a.id),c=await entry(3,b.id);
+ const subject='123456',rootId='root-1';
+ const checkpoint=makeCheckpoint({subject,rootId,receiptHash:b.id,contentHash:b.receipt.contentHash});
+ const opts={subject,rootId,checkpoint,localHash:b.receipt.contentHash,records:[c,a,b],complete:true,digest};
+ const pull=await planPairedSync(opts);
+ assert.equal(pull.action,'pull_candidate');
+ assert.equal(pull.headReceiptHash,c.id);
+ assert.equal((await planPairedSync({...opts,records:[a]})).reason,'checkpoint_ancestor_missing');
+ assert.equal((await planPairedSync({...opts,subject:'999'})).reason,'checkpoint_scope_changed');
+ assert.equal((await planPairedSync({...opts,localHash:A})).reason,'both_devices_changed');
+ assert.equal((await planPairedSync({...opts,records:[a,b],localHash:A})).action,'push_candidate');
+ assert.equal((await planPairedSync({...opts,records:[a,b,{...c,id:C}]})).reason,'receipt_identity_unconfirmed');
 });
