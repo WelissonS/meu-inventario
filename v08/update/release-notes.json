@@ -1,6 +1,5 @@
 [
-  "Sincronização automática também em Produtos, Alertas e outras telas do inventário.",
-  "Indicador de sincronização destacado, com hora e estado da operação.",
-  "Mensagem de conexão Google Drive corrigida.",
-  "Proteção de edições e navegação durante o recebimento de dados."
+  "Verificação de atualizações durante a tela inicial com o ícone Meu Inventário.",
+  "Consulta em paralelo à abertura dos dados locais, sem espera artificial.",
+  "Limite de cinco segundos para aguardar a rede na inicialização; consultas lentas podem terminar após a abertura."
 ]
