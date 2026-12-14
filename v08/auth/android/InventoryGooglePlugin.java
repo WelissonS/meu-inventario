@@ -730,7 +730,16 @@ public class InventoryGooglePlugin extends Plugin {
                 }
                 int[] loc = new int[2]; web.getLocationOnScreen(loc);
                 double dp = Math.max(0, top - Math.max(0,loc[1])) / getContext().getResources().getDisplayMetrics().density;
-                JSObject r = new JSObject(); r.put("top", Math.min(160, dp)); call.resolve(r);
+                int bottom = 0;
+                if (insets != null) {
+                    if (Build.VERSION.SDK_INT >= 30) bottom = insets.getInsets(WindowInsets.Type.navigationBars() | WindowInsets.Type.displayCutout()).bottom;
+                    else bottom = insets.getSystemWindowInsetBottom();
+                }
+                android.view.View decor = getActivity().getWindow().getDecorView();
+                int[] decorLoc = new int[2]; decor.getLocationOnScreen(decorLoc);
+                int overlap = Math.max(0, (loc[1] + web.getHeight()) - (decorLoc[1] + decor.getHeight() - bottom));
+                double bottomDp = Math.min(bottom, overlap) / getContext().getResources().getDisplayMetrics().density;
+                JSObject r = new JSObject(); r.put("top", Math.min(160, dp)); r.put("bottom", Math.min(160, bottomDp)); call.resolve(r);
             } catch (Exception e) { call.reject("Insets indisponíveis", "insets_unavailable"); }
         });
     }
