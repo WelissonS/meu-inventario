@@ -14,7 +14,7 @@ const fixture=html.slice(0,html.indexOf('<script>'))+'</body></html>';
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
 try{
  for(const [width,height] of [[360,740],[412,915],[800,1280],[1280,800],[800,480]]){
-  const page=await browser.newPage({viewport:{width,height}});
+  const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:1});
   await page.route('**/*',route=>route.abort());
   await page.setContent(fixture);
   await page.addStyleTag({content:'body{padding-top:max(env(safe-area-inset-top,0px),var(--inventory-native-top,0px))} :root{--inventory-native-top:26px}'});
@@ -53,6 +53,28 @@ try{
   assert.equal(await page.evaluate(()=>document.querySelector('#main').scrollHeight<=document.querySelector('#main').clientHeight+1),true,width+' short home fits');
   await page.evaluate(()=>{document.querySelector('#main').innerHTML='<div class="filters05">Filtros</div><div id="results">'+Array.from({length:50},()=>'<div class="pc05">Produto experimental</div>').join('')+'</div>';document.querySelector('#main').scrollTop=9999});
   assert.ok(await page.evaluate(()=>document.querySelector('#main').scrollTop>0&&window.scrollY===0),width+' long products scroll only inside main');
+  // Real compositor-dispatched finger swipes starting on a settings row.
+  await page.evaluate(()=>{
+   const main=document.querySelector('#main');
+   main.innerHTML='<h2>Ajustes</h2>'+Array.from({length:4},(_,group)=>'<h3>Seção '+group+'</h3><div class="list05 mi08-settings-cards">'+Array.from({length:8},(_,i)=>'<button class="srow05 btnrow05"><span class="tx"><strong>Opção '+i+'</strong><small>Descrição da configuração</small></span></button>').join('')+'</div>').join('');
+   main.scrollTop=0;
+  });
+  const session=await page.context().newCDPSession(page);
+  const pos=await page.evaluate(()=>{
+   const main=document.querySelector('#main').getBoundingClientRect();
+   const rows=[...document.querySelectorAll('.mi08-settings-cards button')].map(e=>e.getBoundingClientRect());
+   const row=rows.find(r=>r.top>main.top+100&&r.bottom<main.bottom-8)||rows.find(r=>r.top>main.top+20&&r.bottom<main.bottom);
+   return {x:Math.round(row.left+Math.min(40,row.width/2)),y:Math.round(row.top+row.height/2),end:Math.round(main.top+8),nav:document.querySelector('#nav').getBoundingClientRect().top,head:document.querySelector('header').getBoundingClientRect().top};
+  });
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:pos.x,y:pos.y}]});
+  for(let i=1;i<=12;i++){await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:pos.x,y:Math.round(pos.y+(pos.end-pos.y)*i/12)}]});await page.waitForTimeout(18)}
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.waitForFunction(()=>document.querySelector('#main').scrollTop>25,{},{timeout:3000});
+  const gesture=await page.evaluate(()=>({nav:document.querySelector('#nav').getBoundingClientRect().top,head:document.querySelector('header').getBoundingClientRect().top,scroll:document.querySelector('#main').scrollTop,root:window.scrollY}));
+  assert.ok(gesture.scroll>25&&gesture.root===0,width+' actual touch gesture scrolls settings');
+  assert.ok(Math.abs(gesture.nav-pos.nav)<1&&Math.abs(gesture.head-pos.head)<1,width+' swipe does not move shell');
+  await session.detach();
+  console.log('Native touch swipe passed: '+width+'x'+height);
   await page.close();
   console.log('Native screen geometry passed: '+width+'x'+height+' in dark and light');
  }
