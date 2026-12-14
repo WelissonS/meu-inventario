@@ -24,6 +24,7 @@
   }
  }
  function mountHome(){
+  if(window.MI08&&!browsing.has(view))return;
   const main=document.querySelector('#main');if(!main||main.querySelector('#native-auto-home-status'))return;
   const p=document.createElement('p');p.id='native-auto-home-status';p.setAttribute('role','status');p.style.cssText='font-size:13px;font-weight:600;padding:7px 10px;margin:4px 0 8px;border-left:3px solid transparent;border-radius:5px;line-height:1.4';
   main.prepend(p);window.MI08?.decorateSync(p,main);show(lastStatus);
