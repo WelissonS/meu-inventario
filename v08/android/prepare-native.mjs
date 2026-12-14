@@ -6,6 +6,7 @@ const root=fileURLToPath(new URL('../../',import.meta.url));
 const mobile=resolve(root,'mobile'),src=resolve(root,'v08/auth/android');
 const pkg=resolve(mobile,'android/app/src/main/java/br/com/meuinventario/dev');
 await mkdir(pkg,{recursive:true});
+await copyFile(resolve(root,'v08/android/InventoryDictationPlugin.java'),resolve(pkg,'InventoryDictationPlugin.java'));
 await copyFile(resolve(src,'InventoryGooglePlugin.java'),resolve(pkg,'InventoryGooglePlugin.java'));
 await copyFile(resolve(src,'InventoryAuthTransport.java'),resolve(pkg,'InventoryAuthTransport.java'));
 await copyFile(resolve(src,'InventoryDriveAuthorization.java'),resolve(pkg,'InventoryDriveAuthorization.java'));
@@ -22,7 +23,7 @@ await writeFile(resolve(updatePaths,'inventory_update_paths.xml'),'<?xml version
 const activity=resolve(pkg,'MainActivity.java');
 const original=await readFile(activity,'utf8');
 if(!/public class MainActivity extends BridgeActivity\s*\{\s*\}/.test(original))throw Error('unexpected MainActivity');
-await writeFile(activity,original.replace(/public class MainActivity extends BridgeActivity\s*\{\s*\}/,'public class MainActivity extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InventoryGooglePlugin.class);\n        registerPlugin(InventoryLocalPlugin.class);\n        registerPlugin(InventoryUpdatePlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}'));
+await writeFile(activity,original.replace(/public class MainActivity extends BridgeActivity\s*\{\s*\}/,'public class MainActivity extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InventoryGooglePlugin.class);\n        registerPlugin(InventoryLocalPlugin.class);\n        registerPlugin(InventoryUpdatePlugin.class);\n        registerPlugin(InventoryDictationPlugin.class);\n        super.onCreate(savedInstanceState);\n        android.webkit.WebView web=getBridge().getWebView();\n        web.setVerticalScrollBarEnabled(false);\n        web.setHorizontalScrollBarEnabled(false);\n        web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);\n    }\n}'));
 const gradle=resolve(mobile,'android/app/build.gradle');
 let build=await readFile(gradle,'utf8');
 const runNumber=Number(process.env.GITHUB_RUN_NUMBER||'1');
@@ -38,7 +39,7 @@ await writeFile(resolve(res,'inventory_google.xml'),'<?xml version="1.0" encodin
 const htmlPath=resolve(mobile,'www/index.html');let html=await readFile(htmlPath,'utf8');
 const viewport='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no';
 if(html.split(viewport).length!==2||!html.includes('</head>')||!html.includes('</body>'))throw Error('HTML anchor missing');
-html=html.replace(viewport,viewport+',viewport-fit=cover').replace('</head>','<style>body{padding-top:max(env(safe-area-inset-top,0px),var(--inventory-native-top,0px))}</style></head>');
+html=html.replace(viewport,viewport+',viewport-fit=cover'); // Capacitor SystemBars supplies --safe-area-inset-* on Android 15+.
 const ui=await readFile(resolve(src,'google-auth-ui.js'),'utf8');new Script(ui);
 const copyModule=await readFile(resolve(root,'v08/storage/copy-preflight.mjs'),'utf8');
 if(copyModule.split('export async function prepareLocalCopy').length!==2)throw Error('copy preflight anchor missing');
