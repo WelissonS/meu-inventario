@@ -24,7 +24,7 @@
   }
  }
  function mountHome(){
-  if(window.MI08&&!browsing.has(view))return;
+  if(window.MI08)return; // User preference: status appears only in Ajustes.
   const main=document.querySelector('#main');if(!main||main.querySelector('#native-auto-home-status'))return;
   const p=document.createElement('p');p.id='native-auto-home-status';p.setAttribute('role','status');p.style.cssText='font-size:13px;font-weight:600;padding:7px 10px;margin:4px 0 8px;border-left:3px solid transparent;border-radius:5px;line-height:1.4';
   main.prepend(p);window.MI08?.decorateSync(p,main);show(lastStatus);
@@ -135,7 +135,7 @@
   const note=document.createElement('p');note.id='native-auto-status';note.setAttribute('role','status');note.textContent=lastStatus;
   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='Ativar sincronização automática';toggle.disabled=true;
   const switchRow=document.createElement('div');switchRow.className='srow05';switchRow.style.gridColumn='1/-1';
-  const label=document.createElement('span');label.className='tx';label.textContent='Ativar sincronização automática';
+  const label=document.createElement('span');label.className='tx';label.textContent='Sincronização automática';
   toggle.className='sw05';toggle.textContent='';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Sincronização automática');toggle.setAttribute('aria-checked','false');toggle.style.cssText='width:50px;min-height:30px;height:30px;padding:0;';
   switchRow.append(label,toggle);
   const refresh=async()=>{try{
