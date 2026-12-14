@@ -50,3 +50,13 @@ test('native sync hides status only in APK overlay without changing eligibility'
  assert.match(ui,/automaticPairedTrial\(\{expectedLocalHash:hash\}\)/);
  assert.match(ui,/browsing\.has\(view\)/);
 });
+
+test('outside taps and input focus dismiss history without intercepting the destination',()=>{
+ const start=source.indexOf('(function polishRuntime(){'),end=source.indexOf('hydrate04();\nrender();',start);
+ const listeners={},inside={},outside={},panel={open:true,contains:t=>t===inside};
+ const ctx={window:{},settings06:()=>{},cloudReadSettings07:()=>'',document:{addEventListener:(type,fn)=>listeners[type]=fn,querySelectorAll:()=>panel.open?[panel]:[]}};
+ runInNewContext(source.slice(start,end),ctx);
+ listeners.pointerdown({target:inside});assert.equal(panel.open,true);
+ listeners.pointerdown({target:outside});assert.equal(panel.open,false);
+ panel.open=true;listeners.focusin({target:outside});assert.equal(panel.open,false);
+});
