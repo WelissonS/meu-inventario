@@ -5,7 +5,13 @@
  const plugin=()=>window.Capacitor?.Plugins?.InventoryGoogle;
  const prefs={enabled:false,identityVerified:false,driveVerified:false};
  let busy=false,blocked=false,failures=0,lastAttemptAt=null,lastEditAt=Date.now(),lastStatus='Desativada.';
- const interval=60000;
+ const interval=AUTO_POLICY.minimumIntervalMs;
+ let saveTimer=null;
+ function scheduleAfterSave(){
+  clearTimeout(saveTimer);lastEditAt=Date.now();
+  const nextAt=Math.max(lastEditAt+AUTO_POLICY.editQuietMs,lastAttemptAt===null?0:lastAttemptAt+Math.min(AUTO_POLICY.maxBackoffMs,interval*2**failures));
+  saveTimer=setTimeout(()=>{saveTimer=null;if(!document.hidden&&browsing.has(view)&&idle()&&!blocked)tick()},Math.max(0,nextAt-Date.now())+50);
+ }
  const browsing=new Set(['Início','Produtos','Alertas','Estoque','Em uso','Vencimentos','Categoria','Favoritos','Reposição','Histórico','Consumo']);
  const activity=()=>{lastEditAt=Date.now()};
  for(const e of ['pointerdown','keydown','input','change','touchstart','scroll'])document.addEventListener(e,activity,{capture:true,passive:true});
@@ -161,6 +167,7 @@
  }
  if(typeof render==='function'){const original=render;render=function(...args){const result=original.apply(this,args);mountHome();return result}}
  mountHome();
+ addEventListener('inventory-local-saved',scheduleAfterSave);
  setInterval(tick,10000);
  addEventListener('online',()=>{lastEditAt=Date.now()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastEditAt=Date.now()});
