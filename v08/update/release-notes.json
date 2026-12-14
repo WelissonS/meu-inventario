@@ -1,6 +1,8 @@
 [
-  "Atualizador: informações de versão e tamanho do APK mais compactas, com ícones e espaçamento equilibrado.",
-  "Novidades: rolagem exclusiva dentro do quadro de alterações, com ícones por assunto.",
-  "Download: porcentagem real e quantidade baixada em relação ao tamanho total.",
-  "Instalação: indicação separada da verificação do APK e margens adaptadas às barras do Android."
+  "Navegação: botão Voltar segue os níveis do aplicativo, sem repetir todas as abas visitadas.",
+  "Produtos: espaçamentos mais compactos, rotação de fotos locais, fundo branco para novas imagens transparentes e colagem de links pelo Android.",
+  "Assistente: campo de mensagem menor, histórico compacto com fechamento ao tocar fora e ditado em português pelo Android.",
+  "Google Drive: exibição do caminho confirmado da pasta e conexão simplificada. Sincronização agendada após gravações locais, respeitando os limites existentes.",
+  "Alertas: notificações locais opcionais de vencimento com antecedência de 7 ou 30 dias e botão de teste.",
+  "Serviços: logotipos locais de Cloudflare, OpenRouter, Gemini e Tavily."
 ]
