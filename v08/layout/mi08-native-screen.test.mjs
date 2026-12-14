@@ -17,7 +17,7 @@ test('native shell owns available height; composer follows its scrolling area',(
  const markup=JSON.parse(source.slice(source.indexOf('main.innerHTML=',begin)+15,end).trim().replace(/;$/,''));
  assert.ok(markup.indexOf('mi08-chat-scroll')<markup.indexOf('mi08-shortcuts'));
  assert.ok(markup.indexOf('mi08-shortcuts')<markup.indexOf('chat07-composer'));
- assert.ok(markup.indexOf('mi08-technical')<markup.indexOf('chat07-composer'));
+ assert.ok(markup.indexOf('mi08-technical')>markup.indexOf('chat07-composer'));assert.ok(markup.indexOf('mi08-technical')>markup.indexOf('mi08-attachment-menu'));
  assert.match(markup,/id="chat-archive-list07"/);
  assert.match(markup,/id="chat-archive-count07"/);
  assert.match(source,/feed\.parentElement\?\.scrollTo/);
@@ -29,17 +29,17 @@ test('saved conversations use existing validated archive and individual confirme
  const second={...first,id:'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',title:'Validade'};
  let raw=JSON.stringify([first,second]),restored=null,approve=true,locked=0,busy=false;
  const el=()=>({children:[],value:'',textContent:'',append(...args){this.children.push(...args)},replaceChildren(){this.children=[]},setAttribute(){}});
- const list=el(),count=el(),status=el(),save=el(),open=el(),remove=el();
+ const popup={open:true},list=Object.assign(el(),{closest:()=>popup}),count=el(),status=el(),save=el(),open=el(),remove=el();
  const ctx={localStorage:{getItem:()=>raw,setItem:(k,v)=>{raw=v}},navigator:{locks:{request:async(k,o,cb)=>{locked++;return cb()}}},isSecureContext:true,TextEncoder,confirm:()=>approve,document:{createElement:el,getElementById:id=>id==='chat-archive-list07'?list:count}};
  runInNewContext(code+'\nthis.mount=mountConversationArchive07;',ctx);
  ctx.mount('archive',{save,open,remove,status},()=>[],rows=>{restored=rows},()=>busy);
- assert.equal(count.textContent,'2 de 12 conversas salvas');
- list.children[0].children[0].onclick();assert.equal(restored[0].text,'Estoque');
+ assert.equal(count.textContent,'2/12');
+ list.children[0].children[0].onclick();assert.equal(restored[0].text,'Estoque');assert.equal(popup.open,false);
  approve=false;list.children[0].children[1].onclick();assert.equal(JSON.parse(raw).length,2);
  approve=true;busy=true;list.children[0].children[1].onclick();assert.equal(JSON.parse(raw).length,2);
  busy=false;list.children[0].children[1].onclick();await Promise.resolve();
  assert.equal(locked,1);assert.equal(JSON.parse(raw)[0].id,second.id);
- assert.equal(count.textContent,'1 de 12 conversas salvas');
+ assert.equal(count.textContent,'1/12');
 });
 test('native WebView and update UI retain installation checks',async()=>{
  const native=await readFile(new URL('../android/prepare-native.mjs',import.meta.url),'utf8');
