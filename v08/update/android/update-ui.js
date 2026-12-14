@@ -46,7 +46,7 @@
      const sync=await window.Capacitor.Plugins.InventoryGoogle.automaticTrialState();
      if(sync?.ok!==true||sync.busy!==false){status.textContent='Aguarde a sincronização concluir e tente novamente.';return}
      const r=await p.install();
-     if(r?.ok!==true)throw Error('install_unconfirmed');
+     if(r?.ok!==true||!['permission_required','installer_opened'].includes(r.action))throw Error('install_unconfirmed');
      status.textContent=r.action==='permission_required'?'Autorize a instalação no Android. Depois, volte e toque em Instalar agora.':'Confirme a instalação no Android. Ao concluir, toque em Abrir se o aplicativo não reabrir sozinho.';
     }else{
      status.textContent='Baixando atualização…';progress.hidden=false;
@@ -64,8 +64,8 @@
  }
  function accept(r){
   if(r?.ok!==true)throw Error('check_unconfirmed');
-  if(r.action==='unconfigured'){offer=null;message('Canal privado ainda não configurado.');return}
-  if(r.action==='current'){offer=null;message('Aplicativo atualizado. Verificado às '+checkedAt()+'.');return}
+  if(r.action==='unconfigured'){offer=null;ready=false;message('Canal privado ainda não configurado.');return}
+  if(r.action==='current'){offer=null;ready=false;message('Aplicativo atualizado. Verificado às '+checkedAt()+'.');return}
   if(!['offer','ready'].includes(r.action))throw Error('check_unconfirmed');
   offer=r;ready=r.action==='ready';message('Nova versão '+r.versionName+' disponível.');
   present();
@@ -88,7 +88,8 @@
   finally{clearTimeout(timer);initial.close();busy=false}
  }
  async function check(interactive=false){
-  if(busy||!plugin()||navigator.onLine===false)return;
+  if(busy||!plugin())return;
+  if(navigator.onLine===false){if(interactive)message('Sem internet. Verificação de atualização indisponível.');return}
   if(interactive)dismissedVersion=null;
   busy=true;lastCheck=Date.now();
   try{
@@ -105,9 +106,9 @@
   const setup=document.createElement('button');setup.type='button';setup.textContent='Configurar canal privado';
   const find=document.createElement('button');find.type='button';find.textContent='Verificar atualizações';
   const remove=document.createElement('button');remove.type='button';remove.textContent='Desvincular canal';
-  setup.onclick=async()=>{if(busy)return;busy=true;try{await plugin().configure();message('Canal configurado.')}catch{message('Configuração não concluída.')}finally{busy=false}};
+  setup.onclick=async()=>{if(busy)return;busy=true;try{const r=await plugin().configure();if(r?.ok!==true)throw Error('configuration_unconfirmed');offer=null;ready=false;dismissedVersion=null;lastCheck=0;message('Canal configurado. Verifique atualizações para confirmar o acesso.')}catch{message('Configuração não concluída.')}finally{busy=false}};
   find.onclick=()=>check(true);
-  remove.onclick=async()=>{if(busy)return;busy=true;try{await plugin().forget();offer=null;ready=false;message('Canal desvinculado. Inventário preservado.')}catch{message('Não foi possível desvincular.')}finally{busy=false}};
+  remove.onclick=async()=>{if(busy)return;busy=true;try{const r=await plugin().forget();if(r?.ok!==true)throw Error('forget_unconfirmed');offer=null;ready=false;dismissedVersion=null;lastCheck=Date.now();message('Canal desvinculado. Inventário preservado.')}catch{message('Não foi possível desvincular.')}finally{busy=false}};
   box.append(title,notice,setup,find,remove);main.prepend(box);
  }
  if(typeof settings05==='function'){const original=settings05;settings05=function(...args){const r=original.apply(this,args);mount();return r};if(view==='Ajustes')mount()}
