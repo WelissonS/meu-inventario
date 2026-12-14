@@ -22,7 +22,7 @@ await writeFile(resolve(updatePaths,'inventory_update_paths.xml'),'<?xml version
 const activity=resolve(pkg,'MainActivity.java');
 const original=await readFile(activity,'utf8');
 if(!/public class MainActivity extends BridgeActivity\s*\{\s*\}/.test(original))throw Error('unexpected MainActivity');
-await writeFile(activity,original.replace(/public class MainActivity extends BridgeActivity\s*\{\s*\}/,'public class MainActivity extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InventoryGooglePlugin.class);\n        registerPlugin(InventoryLocalPlugin.class);\n        registerPlugin(InventoryUpdatePlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}'));
+await writeFile(activity,original.replace(/public class MainActivity extends BridgeActivity\s*\{\s*\}/,'public class MainActivity extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InventoryGooglePlugin.class);\n        registerPlugin(InventoryLocalPlugin.class);\n        registerPlugin(InventoryUpdatePlugin.class);\n        super.onCreate(savedInstanceState);\n        android.webkit.WebView web = getBridge().getWebView();\n        web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);\n        web.setVerticalScrollBarEnabled(false);\n        web.setHorizontalScrollBarEnabled(false);\n    }\n}'));
 const gradle=resolve(mobile,'android/app/build.gradle');
 let build=await readFile(gradle,'utf8');
 const runNumber=Number(process.env.GITHUB_RUN_NUMBER||'1');
