@@ -104,16 +104,16 @@
  }
  function mount(){
   const main=window.MI08?window.MI08.slot('update08'):document.querySelector('#main');if(!main||main.querySelector('#native-update-settings'))return;
-  const box=document.createElement('section');box.id='native-update-settings';box.className='card05';
+  const box=document.createElement('section');box.id='native-update-settings';box.className='card05 mi08-compact';
   const title=document.createElement('h3');title.textContent='Atualizações do aplicativo';
   notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent=lastMessage;
   const setup=document.createElement('button');setup.type='button';setup.textContent='Configurar canal privado';
-  const find=document.createElement('button');find.type='button';find.textContent='Verificar atualizações';
+  const find=document.createElement('button');find.type='button';find.textContent='Verificar';find.setAttribute('aria-label','Verificar atualizações');
   const remove=document.createElement('button');remove.type='button';remove.textContent='Desvincular canal';
   setup.onclick=async()=>{if(busy)return;busy=true;try{const r=await plugin().configure();if(r?.ok!==true)throw Error('configuration_unconfirmed');offer=null;ready=false;dismissedVersion=null;lastCheck=0;message('Canal configurado. Verifique atualizações para confirmar o acesso.')}catch{message('Configuração não concluída.')}finally{busy=false}};
   find.onclick=()=>check(true);
   remove.onclick=async()=>{if(busy)return;busy=true;try{const r=await plugin().forget();if(r?.ok!==true)throw Error('forget_unconfirmed');offer=null;ready=false;dismissedVersion=null;lastCheck=Date.now();message('Canal desvinculado. Inventário preservado.')}catch{message('Não foi possível desvincular.')}finally{busy=false}};
-  if(window.MI08Brand)title.prepend(window.MI08Brand('github'));const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Avançado · canal privado';details.append(summary,setup,remove);box.append(title,notice,find,details);main.prepend(box);
+  if(window.MI08Brand)title.prepend(window.MI08Brand('github'));const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Avançado · canal privado';details.append(summary,setup,remove);const row=document.createElement('div');row.className='mi08-action-row';const copy=document.createElement('div');copy.className='mi08-action-copy';copy.append(title,notice);row.append(copy,find);box.append(row,details);main.prepend(box);
  }
  if(typeof settings05==='function'){const original=settings05;settings05=function(...args){const r=original.apply(this,args);mount();return r};if(view==='Ajustes')mount()}
  startup();
