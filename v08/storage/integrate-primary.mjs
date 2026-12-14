@@ -84,6 +84,7 @@ export function bootSource(){
    await load('inventory-google-ui.js');
    await load('inventory-local-ui.js');
    if(result.primaryStorage==='sqlite')await load('inventory-auto-ui.js');
+   if(result.primaryStorage==='sqlite')await load('inventory-expiry-ui.js');
    await load('inventory-navigation-ui.js');
    await load('inventory-update-ui.js');
    if(!window.__inventoryStartupUpdate?.claimed)closeSplash();
