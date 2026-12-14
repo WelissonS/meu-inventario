@@ -5,6 +5,7 @@ on:
       - dev/v08-layout-integration
       - dev/v08-interface-polish
       - dev/v08-native-screen
+      - dev/v08-native-navigation
 permissions:
   contents: read
 concurrency:
@@ -53,7 +54,7 @@ jobs:
         working-directory: .
         run: node --test v08/layout/*.test.mjs v08/storage/*.test.mjs v08/sync/*.test.mjs v08/update/*.test.mjs
       - name: Verify screen geometry in Chromium (synthetic content only)
-        if: github.ref == 'refs/heads/dev/v08-native-screen'
+        if: github.ref == 'refs/heads/dev/v08-native-screen' || github.ref == 'refs/heads/dev/v08-native-navigation'
         run: |
           npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
           CHROME_BIN="$(command -v google-chrome || command -v chromium)" node ../v08/layout/native-screen-browser.mjs
