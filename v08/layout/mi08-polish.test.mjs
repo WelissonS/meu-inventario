@@ -79,3 +79,16 @@ test('native input is explicit, retains paste validation and never sends dictati
  assert.match(source,/g.rotate\(direction===-1\?-Math.PI\/2:Math.PI\/2\)/);
  assert.match(source,/applyPhoto06\('new',c.toDataURL/);
 });
+
+test('cloud service marks are bundled and are rendered beside existing names and links',()=>{
+ const start=source.indexOf('(function polishRuntime(){'),end=source.indexOf('hydrate04();\nrender();',start);
+ const ctx={window:{},settings06:()=>{},cloudReadSettings07:()=>'',ico:()=>'',CLOUD_READ_ORIGIN07:'https://example.invalid',document:{addEventListener(){}}};
+ runInNewContext(source.slice(start,end),ctx);
+ const html=ctx.cloudReadSettings07();
+ for(const name of ['Cloudflare','OpenRouter','Gemini','Tavily']){
+  assert.ok(html.includes('<title>'+name+'</title>'),name);
+  assert.ok(html.includes('<strong>'+name+'</strong>'),name);
+ }
+ assert.doesNotMatch(html,/<img\b|<script\b|<foreignObject\b/i);
+ assert.equal((html.match(/class="mi08-brand"/g)||[]).length,6);
+});
