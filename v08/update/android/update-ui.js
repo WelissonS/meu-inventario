@@ -13,22 +13,22 @@
  function present(){
   if(!offer||dismissedVersion===offer.versionCode||!safe()||document.querySelector('#native-update-prompt'))return;
   const dlg=document.createElement('dialog');dlg.id='native-update-prompt';dlg.setAttribute('aria-labelledby','native-update-title');
-  dlg.style.cssText='position:fixed;inset:0;margin:0;border:0;border-radius:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;padding:0;background:#141815;color:#f0f4f1;overflow:auto;';
-  const page=document.createElement('div');page.style.cssText='box-sizing:border-box;min-height:100%;max-width:600px;margin:auto;padding:calc(32px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:20px;';
-  const brand=document.createElement('p');brand.textContent='MEU INVENTÁRIO';brand.style.cssText='font-size:14px;font-weight:800;letter-spacing:2px;color:#8bdaa9;margin:0;';
-  const mark=document.createElement('div');mark.textContent='↓';mark.setAttribute('aria-hidden','true');mark.style.cssText='display:grid;place-items:center;background:#173b29;color:#a3e4bc;width:64px;height:64px;border-radius:20px;font-size:42px;font-weight:bold;';
+  dlg.style.cssText='position:fixed;inset:0;margin:0;border:0;border-radius:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;padding:0;background:var(--bg);color:var(--ink);overflow:auto;';
+  const page=document.createElement('div');page.style.cssText='box-sizing:border-box;min-height:100%;max-width:640px;margin:auto;padding:calc(28px + env(safe-area-inset-top,0px)) 18px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:18px;';
+  const brand=document.createElement('p');brand.textContent='MEU INVENTÁRIO';brand.style.cssText='font-size:14px;font-weight:800;letter-spacing:2px;color:var(--accent);margin:0;';
+  const mark=document.createElement('img');mark.src='icon-512.png';mark.alt='';mark.style.cssText='width:72px;height:72px;object-fit:contain;display:block;';
   const space=document.createElement('div');space.style.flex='1';
   const title=document.createElement('h3');title.id='native-update-title';title.textContent='Nova atualização disponível';title.style.cssText='font-size:28px;line-height:1.2;margin:0;';
-  const version=document.createElement('p');version.textContent='Versão '+offer.versionName+' · '+(offer.bytes/1048576).toFixed(2)+' MB';version.style.cssText='color:#b7c8bd;margin:0;';
+  const version=document.createElement('p');version.textContent='Versão '+offer.versionName+' · '+(offer.bytes/1048576).toFixed(2)+' MB';version.className='card05';version.style.cssText='margin:0;font-weight:700;';
   const label=document.createElement('h4');label.textContent='O que há de novo';label.style.margin='0';
-  const notes=document.createElement('ul');notes.style.cssText='margin:0;padding-left:22px;line-height:1.65;';for(const n of offer.notes||[]){const li=document.createElement('li');li.textContent=n;notes.append(li)}
+  const notes=document.createElement('ul');notes.className='card05';notes.style.cssText='margin:0;padding:16px 16px 16px 36px;line-height:1.65;';for(const n of offer.notes||[]){const li=document.createElement('li');li.textContent=n;notes.append(li)}
   const progress=document.createElement('progress');progress.max=100;progress.value=0;progress.hidden=true;progress.style.cssText='width:100%;height:12px;accent-color:#32a66b;';
-  const status=document.createElement('p');status.setAttribute('role','status');status.textContent=ready?'Download concluído e APK conferido.':'Deseja atualizar agora?';status.style.cssText='margin:0;line-height:1.5;color:#d3dfd6;';
-  const later=document.createElement('button');later.type='button';later.textContent='Mais tarde';
-  const action=document.createElement('button');action.type='button';action.className='primary';action.textContent=ready?'Instalar':'Atualizar agora';
-  const buttons=document.createElement('div');buttons.style.cssText='display:flex;flex-direction:column;gap:12px;';
-  action.style.cssText='width:100%;min-height:52px;background:#207c49;color:white;font-weight:700;border:0;border-radius:12px;';
-  later.style.cssText='width:100%;min-height:48px;background:transparent;color:#d5e5d9;border:1px solid #415348;border-radius:12px;';
+  const status=document.createElement('p');status.setAttribute('role','status');status.textContent=ready?'A atualização já está baixada e conferida. Deseja instalar agora?':'Deseja atualizar agora?';status.style.cssText='margin:0;line-height:1.5;color:var(--ink);';
+  const later=document.createElement('button');later.type='button';later.textContent=ready?'Instalar depois':'Mais tarde';
+  const action=document.createElement('button');action.type='button';action.className='primary';action.textContent=ready?'Instalar agora':'Atualizar agora';
+  const buttons=document.createElement('div');buttons.style.cssText='display:flex;flex-wrap:wrap;gap:10px;';
+  action.style.cssText='flex:1 1 140px;min-height:52px;background:var(--pri05);color:white;font-weight:700;border:0;border-radius:10px;';
+  later.style.cssText='flex:1 1 140px;min-height:52px;background:var(--card05);color:var(--ink);border:1px solid var(--cardb05);border-radius:10px;';
   buttons.append(action,later);
   let working=false;
   const close=()=>{dismissedVersion=offer?.versionCode;dlg.close();dlg.remove()};
@@ -47,18 +47,20 @@
      if(sync?.ok!==true||sync.busy!==false){status.textContent='Aguarde a sincronização concluir e tente novamente.';return}
      const r=await p.install();
      if(r?.ok!==true)throw Error('install_unconfirmed');
-     status.textContent=r.action==='permission_required'?'Autorize a instalação no Android. Depois, volte e toque em Instalar.':'Confirme a instalação no Android. Ao concluir, toque em Abrir se o aplicativo não reabrir sozinho.';
+     status.textContent=r.action==='permission_required'?'Autorize a instalação no Android. Depois, volte e toque em Instalar agora.':'Confirme a instalação no Android. Ao concluir, toque em Abrir se o aplicativo não reabrir sozinho.';
     }else{
      status.textContent='Baixando atualização…';progress.hidden=false;
      timer=setInterval(async()=>{try{const r=await p.progress();if(working&&!ready&&r.total>0){const pct=Math.min(100,Math.floor(100*r.bytes/r.total));progress.value=pct;status.textContent=pct===100?'Conferindo a assinatura do APK…':'Baixando atualização… '+pct+'%'}}catch{}},300);
      const r=await p.download();if(r?.ok!==true||r.ready!==true)throw Error('download_unconfirmed');
-     ready=true;progress.value=100;status.textContent='Download concluído e APK conferido.';action.textContent='Instalar';
+     ready=true;progress.value=100;status.textContent='Download concluído e APK conferido. Deseja instalar agora?';action.textContent='Instalar agora';later.textContent='Instalar depois';
     }
    }catch{status.textContent='Não foi possível concluir a atualização. Tente novamente.'}
    finally{clearInterval(timer);working=busy=false;action.disabled=later.disabled=false}
   };
   if(ready){progress.hidden=false;progress.value=100}
-  page.append(brand,mark,title,version,label,notes,space,progress,status,buttons);dlg.append(page);document.body.append(dlg);dlg.showModal();
+  const bottom=document.createElement('div');bottom.style.cssText='position:sticky;bottom:0;background:var(--bg);padding:12px 0;display:flex;flex-direction:column;gap:12px;';
+  const preservation=document.createElement('p');preservation.className='note05';preservation.textContent='A atualização é instalada sobre o aplicativo existente, sem apagar os dados.';
+  bottom.append(progress,status,buttons);page.append(brand,mark,title,version,label,notes,preservation,space,bottom);dlg.append(page);document.body.append(dlg);dlg.showModal();
  }
  function accept(r){
   if(r?.ok!==true)throw Error('check_unconfirmed');
@@ -96,7 +98,7 @@
   finally{busy=false}
  }
  function mount(){
-  const main=document.querySelector('#main');if(!main||main.querySelector('#native-update-settings'))return;
+  const main=window.MI08?window.MI08.slot('update08'):document.querySelector('#main');if(!main||main.querySelector('#native-update-settings'))return;
   const box=document.createElement('section');box.id='native-update-settings';box.className='card05';
   const title=document.createElement('h3');title.textContent='Atualizações do aplicativo';
   notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent=lastMessage;
