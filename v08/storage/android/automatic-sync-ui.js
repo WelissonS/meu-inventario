@@ -134,18 +134,26 @@
   const title=document.createElement('h3');title.textContent='Sincronização automática';
   const note=document.createElement('p');note.id='native-auto-status';note.setAttribute('role','status');note.textContent=lastStatus;
   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='Ativar sincronização automática';toggle.disabled=true;
-  const refresh=async()=>{try{const r=await state();if(!r)return;toggle.textContent=prefs.enabled?'Desativar sincronização automática':'Ativar sincronização automática';toggle.disabled=false;note.textContent=prefs.enabled?(lastStatus==='Desativada.'?'Ativada nas abas do inventário.':lastStatus):'Desativada.'}catch{note.textContent='Preferência não confirmada.'}};
+  const switchRow=document.createElement('div');switchRow.className='srow05';switchRow.style.gridColumn='1/-1';
+  const label=document.createElement('span');label.className='tx';label.textContent='Ativar sincronização automática';
+  toggle.className='sw05';toggle.textContent='';toggle.setAttribute('role','switch');toggle.setAttribute('aria-label','Sincronização automática');toggle.setAttribute('aria-checked','false');toggle.style.cssText='width:50px;min-height:30px;height:30px;padding:0;';
+  switchRow.append(label,toggle);
+  const refresh=async()=>{try{
+   const r=await state();if(!r)throw Error('unconfirmed');
+   toggle.setAttribute('aria-checked',String(prefs.enabled));toggle.disabled=busy||r.busy!==false;
+   note.textContent=prefs.enabled?(lastStatus==='Desativada.'?'Ativada nas abas do inventário.':lastStatus):'Desativada.';
+  }catch{toggle.disabled=true;note.textContent='Preferência não confirmada. Reabra esta página para verificar.'}};
   toggle.onclick=async()=>{
    if(busy)return;busy=true;toggle.disabled=true;
    try{
     const p=plugin();const r=await p.setAutomaticTrial({enabled:!prefs.enabled});
     if(r?.ok!==true||typeof r.enabled!=='boolean')throw Error('unconfirmed');
-    blocked=false;failures=0;lastEditAt=Date.now();
+    prefs.enabled=r.enabled;toggle.setAttribute('aria-checked',String(r.enabled));blocked=false;failures=0;lastEditAt=Date.now();
     show(r.enabled?'Ativa nas abas do inventário, com internet e sem edição.':'Desativada.');
    }catch{show('Não foi possível alterar a preferência. Confira a conta e as versões.')}
    finally{busy=false;await refresh()}
   };
-  section.append(title,note,toggle);main.prepend(section);refresh();
+  section.append(title,note,switchRow);main.prepend(section);refresh();
  }
  if(typeof settings05==='function'){
   const original=settings05;settings05=function(...args){const result=original.apply(this,args);mount();return result};
