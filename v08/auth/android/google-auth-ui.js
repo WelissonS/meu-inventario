@@ -30,12 +30,16 @@
   const summary=document.createElement('div');summary.className='list05';summary.style.gridColumn='1/-1';
   const fields={},rows={};for(const label of ['Sessão Google','Autorização do Drive','Pasta principal','Subpastas']){const row=document.createElement('div');row.className='srow05';const tx=document.createElement('span');tx.className='tx';const name=document.createElement('strong');name.textContent=label;const value=document.createElement('small');value.textContent='A confirmar';tx.append(name,value);const brand=label==='Sessão Google'?'google':label==='Autorização do Drive'?'drive':null;if(brand&&window.MI08Brand)row.append(window.MI08Brand(brand));if(!brand){const symbol=document.createElement('span');symbol.className='mi08-brand';symbol.innerHTML=label==='Pasta principal'?ico('folder','#e8ad55'):ico('folder','#5085ee');row.append(symbol)}row.append(tx);const actions=document.createElement('div');actions.className='mi08-inline-actions';row.append(actions);summary.append(row);fields[label]=value;rows[label]=actions;}
   const summaryState=(session,driveState,folder,children)=>{for(const [k,v] of Object.entries({'Sessão Google':session,'Autorização do Drive':driveState,'Pasta principal':folder,'Subpastas':children})){fields[k].textContent=v;fields[k].style.color=/^(Conectada|Confirmada|Vinculada:|Prontas)/.test(v)?'var(--accent)':'';}};
+  const folderPath=document.createElement('small');folderPath.style.cssText='display:block;white-space:normal;overflow-wrap:anywhere;margin-top:4px;color:var(--muted)';folderPath.hidden=true;fields['Pasta principal'].after(folderPath);
   const drive=document.createElement('p');drive.textContent='Google Drive: autorização pendente.';
   const advanced=document.createElement('details'),more=document.createElement('summary');more.textContent='Detalhes da conexão';advanced.append(more,drive,root);const heading=document.createElement('div');heading.className='mi08-compact-head';refresh.setAttribute('aria-label','Verificar conexão');refresh.title='Verificar conexão';refresh.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 0 0-15-2L3 8m0-5v5h5m-4 9a9 9 0 0 0 15 2l2-3m0 5v-5h-5"/></svg>';heading.append(title,refresh);rows['Sessão Google'].append(sign,logout);rows['Autorização do Drive'].append(authorize);rows['Pasta principal'].append(select);rows['Subpastas'].append(prepare);logout.hidden=authorize.hidden=select.hidden=prepare.hidden=true;box.append(heading,summary,note,advanced);main.prepend(box);
   const controls={box,note,sign,refresh,logout};active=controls;
   function render(r){
     if(active!==controls||!box.isConnected)return;
     summaryState(r?.identityVerified===true?'Conectada':r?.ownerApprovalPending===true?'Aguardando aprovação':r?.configured===true?'Desconectada':'Aguardando configuração',r?.driveConnectionVerified===true?'Confirmada':'Não confirmada',r?.rootBound===true?'Vinculada: '+String(r.rootName||'Pasta principal'):'Não confirmada',r?.foldersReady===true?'Prontas':r?.rootBound===true?'Pendentes':'A confirmar');
+    const names=r?.rootBound===true&&Array.isArray(r.rootPath)&&r.rootPath.length<=8&&r.rootPath.every(n=>typeof n==='string'&&n.length>0&&n.length<=250)?r.rootPath:null;
+    folderPath.hidden=r?.rootBound!==true;
+    folderPath.textContent=names?(r.rootPathComplete===true?'':'… › ')+names.join(' › ')+(r.rootPathComplete===true?'':' · Caminho parcial'):'Caminho completo não confirmado pelo Drive.';
     sign.disabled=r?.configured!==true||r?.identityVerified===true;sign.hidden=r?.identityVerified===true;
     logout.disabled=r?.identityVerified!==true;logout.hidden=r?.identityVerified!==true;
     refresh.disabled=false;
@@ -55,7 +59,7 @@
   async function run(action){
     if(busy)return;
     busy=true;sign.disabled=refresh.disabled=logout.disabled=authorize.disabled=select.disabled=prepare.disabled=true;
-    summaryState('Verificando…','A confirmar','A confirmar','A confirmar');
+    folderPath.hidden=true;folderPath.textContent='';summaryState('Verificando…','A confirmar','A confirmar','A confirmar');
     note.textContent=action==='prepareFolders'?'Preparando subpastas do inventário…':action==='selectRoot'?'Selecionando pasta no Google Drive…':action==='authorizeDrive'?'Confirmando autorização Google Drive…':action==='signIn'?'Conectando ao servidor de autenticação…':'Verificando estado da sessão…';
     try{
       const p=plugin();if(!p||typeof p[action]!=='function')throw Error('plugin_unavailable');
@@ -73,7 +77,7 @@
     }catch{
       if(active===controls&&box.isConnected){
         note.textContent=action==='prepareFolders'?'Preparação não confirmada. Verifique a conexão e retome no mesmo aparelho.':action==='selectRoot'?'Seleção não concluída. Verifique a conexão antes de tentar novamente.':action==='authorizeDrive'?'Não foi possível confirmar a autorização do Drive. Verifique a conta e tente novamente.':action==='logout'?'Não foi possível confirmar o encerramento. Tente novamente.':'Não foi possível confirmar a conexão. O servidor pode estar indisponível.';
-        advanced.hidden=false;summaryState('Não confirmada','Não confirmada','Não confirmada','A confirmar');
+        folderPath.hidden=true;folderPath.textContent='';advanced.hidden=false;summaryState('Não confirmada','Não confirmada','Não confirmada','A confirmar');
         sign.hidden=false;sign.disabled=false;refresh.disabled=false;logout.hidden=false;logout.disabled=false;authorize.hidden=true;authorize.disabled=true;select.disabled=true;prepare.disabled=true;
       }
     }finally{busy=false;if(active!==controls&&active?.box.isConnected)active.refresh.click()}
