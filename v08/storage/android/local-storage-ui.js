@@ -3,11 +3,13 @@
  let busy=false;
  const primary=window.__inventoryNativeBoot?.primaryStorage==='sqlite';
  function mount(){
-   const main=document.querySelector('#main');
+   const layout=window.MI08;
+   const localSlot=layout?.slot('local08'),syncSlot=layout?.slot('sync-manual08');
+   const main=layout?(localSlot||syncSlot):document.querySelector('#main');
    if(!main||main.querySelector('#native-sqlite-diagnostic'))return;
    const box=document.createElement('section');box.id='native-sqlite-diagnostic';box.className='card05';
-   const title=document.createElement('h3');title.textContent='Armazenamento local · experimental';
-   const note=document.createElement('p');note.setAttribute('role','status');note.textContent=primary?'SQLite ativo neste aparelho. Consulte a seção de sincronização automática.':'O inventário ainda utiliza o armazenamento anterior.';
+   const title=document.createElement('h3');title.textContent='Verificação do armazenamento';
+   const note=document.createElement('p');note.setAttribute('role','status');note.textContent=primary?'SQLite ativo neste aparelho.':'O inventário ainda utiliza o armazenamento anterior.';
    const button=document.createElement('button');button.type='button';button.textContent='Verificar banco local';button.disabled=busy;
    button.onclick=async()=>{
      if(busy)return;busy=true;button.disabled=true;note.textContent='Verificando SQLite com dados fictícios…';
@@ -61,7 +63,7 @@
      finally{if(!activationStarted){for(const event of events)document.removeEventListener(event,block,true);busy=false;button.disabled=copy.disabled=false;}}
    };
    box.append(title,note,button);if(!primary)box.append(copy,copyNote);
-   if(primary){
+   if(primary&&!localSlot){
      const sync=document.createElement('button');sync.type='button';sync.textContent='Conferir sincronização no Drive';sync.disabled=busy;
      const status=document.createElement('p');status.setAttribute('role','status');status.textContent='Verificação experimental, sem enviar ou baixar produtos.';
      sync.onclick=async()=>{
@@ -235,7 +237,13 @@
          busy=false;send.disabled=false;
        }
      };
-     box.append(sync,status,publish,publication,recover,recovery,pair,paired,send,sent,receive,received);
+     if(syncSlot){
+       title.textContent='Conferir versões';
+       const advanced=document.createElement('details'),summary=document.createElement('summary');
+       summary.textContent='Avançado · operações manuais experimentais';
+       advanced.append(summary,send,sent,receive,received,publish,publication,recover,recovery);
+       box.replaceChildren(title,pair,paired,sync,status,advanced);
+     }else box.append(sync,status,publish,publication,recover,recovery,pair,paired,send,sent,receive,received);
    }
    main.prepend(box);
  }
