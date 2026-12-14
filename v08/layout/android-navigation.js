@@ -1,19 +1,8 @@
 // Native back navigation. Keep the original routes, edit actions and save gates.
 (()=>{
- const history=[],limit=40;
- const snapshot=()=>({view,filter,family,query,dedicatedQuery,listMode,set06,scroll:document.getElementById('main')?.scrollTop||0});
- const same=(a,b)=>['view','filter','family','set06'].every(k=>a[k]===b[k]);
- function remember(before){if(!same(before,snapshot())){history.push(before);if(history.length>limit)history.shift()}}
- const wrap=original=>function(...args){const before=snapshot();const result=original.apply(this,args);remember(before);return result};
- go=wrap(go);openSet06=wrap(openSet06);
- // The visible settings back arrow consumes its own history entry.
- const originalClose=closeSet06;
- closeSet06=function(...args){
-  const before=snapshot(),result=originalClose.apply(this,args);
-  if(history.length&&same(history[history.length-1],snapshot()))history.pop();
-  else if(!same(before,snapshot())&&history.length&&history[history.length-1].view==='Ajustes'&&history[history.length-1].set06)history.pop();
-  return result;
- };
+ // Tabs are siblings, never a chronological browsing trail.
+ const originalGo=go;
+ go=function(v,...args){if(v!=='Ajustes'||view!=='Ajustes')set06=null;return originalGo.call(this,v,...args)};
  function blocked(){
   try{return localSessionHeld07||document.body.hasAttribute('aria-busy')||
     localGate07.checkCurrent().status==='pending'}catch{return true}
@@ -40,10 +29,6 @@
   const ix=dialogs.indexOf(this);if(ix>=0)dialogs.splice(ix,1);dialogs.push(this);
   return result;
  };
- function restore(s){
-  cloudClear07();view=s.view;filter=s.filter;family=s.family;query=s.query;dedicatedQuery=s.dedicatedQuery;listMode=s.listMode;set06=s.set06;
-  render();document.getElementById('main')?.scrollTo(0,s.scroll);
- }
  window.__inventoryAndroidBack=function(){
   if(blocked())return 'handled';
   const open=dialogs.filter(d=>d.isConnected&&d.open);
@@ -52,13 +37,8 @@
   const popup=document.querySelector('.mi08-history[open],.mi08-attachments[open]');
   if(popup){popup.open=false;return 'handled'}
   if(view==='Assistente'&&chatRemoteBusy07)return 'handled';
-  if(view==='Ajustes'&&set06){
-   const previous=history.at(-1);
-   if(previous?.view==='Ajustes'){restore(history.pop());return 'handled'}
-   closeSet06();return 'handled';
-  }
-  while(history.length){const previous=history.pop();if(!same(previous,snapshot())){restore(previous);return 'handled'}}
-  if(view!=='Início'){restore({view:'Início',filter:'',family:'',query:'',dedicatedQuery:'',listMode,set06:null,scroll:0});return 'handled'}
+  if(view==='Ajustes'&&set06){closeSet06();return 'handled'}
+  if(view!=='Início'){go('Início');return 'handled'}
   return confirm('Sair do Meu Inventário? Seus dados salvos serão mantidos.')?'exit':'handled';
  };
 })();
