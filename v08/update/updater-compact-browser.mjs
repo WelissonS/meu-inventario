@@ -31,6 +31,9 @@ try{
   });
   for(const theme of ['dark','light']){
    await page.evaluate(t=>document.body.classList.toggle('light',t==='light'),theme);
+   await page.locator('.mu-notes').focus();
+   const frame=await page.locator('.mu-notes').evaluate(n=>({border:getComputedStyle(n).borderTopWidth,outline:getComputedStyle(n).outlineStyle,shadow:getComputedStyle(n).boxShadow}));
+   assert.deepEqual(frame,{border:'0px',outline:'none',shadow:'none'});
    const g=await geometry();
    assert.ok(g.identity.top>=24,width+' top safe area');
    assert.ok(g.buttons.bottom<=height-24-10,width+' bottom safe area');
