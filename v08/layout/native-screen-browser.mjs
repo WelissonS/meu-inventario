@@ -17,7 +17,7 @@ try{
   const page=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:1});
   await page.route('**/*',route=>route.abort());
   await page.setContent(fixture);
-  await page.addStyleTag({content:'body{padding-top:max(env(safe-area-inset-top,0px),var(--inventory-native-top,0px))} :root{--inventory-native-top:26px}'});
+  await page.addStyleTag({content:'body{padding-top:max(env(safe-area-inset-top,0px),var(--inventory-native-top,0px))} :root{--inventory-native-top:26px;--inventory-native-bottom:28px}'});
   await page.evaluate(markup=>{
    document.querySelector('header').innerHTML='<h1>Meu Inventário</h1>';
    document.querySelector('#nav').innerHTML='<div class="bar05">'+['Início','Produtos','Alertas','Assistente','Ajustes'].map(x=>'<button>'+x+'</button>').join('')+'</div>';
@@ -36,7 +36,7 @@ try{
    assert.ok(before.head.top>=25,label+' system status inset');
    assert.ok(before.composer.bottom<=before.nav.top+1,label+' composer above nav');
    assert.ok(before.scroll.bottom<=before.composer.top+1,label+' no overlap');
-   assert.ok(before.nav.bottom<=height+1,label+' nav inside viewport');
+   assert.ok(before.nav.bottom<=height-27,label+' nav above system navigation');
    assert.ok(before.scrollWidth<=width+1&&before.scrollHeight<=height+1,label+' root not scrolling');
    assert.equal(before.scrollbar,'none');
    await page.evaluate(()=>{
@@ -75,6 +75,33 @@ try{
   assert.ok(Math.abs(gesture.nav-pos.nav)<1&&Math.abs(gesture.head-pos.head)<1,width+' swipe does not move shell');
   await session.detach();
   console.log('Native touch swipe passed: '+width+'x'+height);
+  // Real form and modal layout with reserved Android system bar space.
+  for(const theme of ['dark','light']){
+   await page.evaluate(t=>{
+    document.body.classList.toggle('light',t==='light');
+    const d=document.querySelector('#dlg');
+    d.innerHTML='<button class="close" aria-label="Fechar">×</button><button class="back">Voltar</button><h2>Cadastro manual</h2><form id="addf">'+Array.from({length:24},(_,i)=>'<label>Campo '+i+'</label><input value="Teste '+i+'">').join('')+'<div class="form-footer"><button class="primary full" type="submit">Salvar cadastro</button></div></form>';
+    d.showModal();d.scrollTop=0;
+   },theme);
+   const geometry=await page.evaluate(()=>{
+    const d=document.querySelector('#dlg'),f=d.querySelector('.form-footer'),b=f.querySelector('button');
+    const r=e=>{const a=e.getBoundingClientRect();return {top:a.top,bottom:a.bottom,left:a.left,right:a.right}};
+    return {dialog:r(d),footer:r(b),back:r(d.querySelector('.back')),height:innerHeight,overflow:d.scrollHeight>d.clientHeight,border:getComputedStyle(d).borderTopWidth};
+   });
+   assert.ok(geometry.dialog.top>=25&&geometry.dialog.bottom<=height-27,width+' safe dialog bounds '+JSON.stringify(geometry));
+   assert.ok(geometry.footer.bottom<=height-27&&geometry.footer.top>=26,width+' save button inside system bars '+JSON.stringify(geometry));
+   assert.ok(geometry.overflow,width+' long dialog scrolls');
+   assert.equal(geometry.border,'0px');
+   await page.evaluate(()=>{const d=document.querySelector('#dlg');d.scrollTop=d.scrollHeight;});
+   const after=await page.evaluate(()=>{const d=document.querySelector('#dlg'),b=d.querySelector('.form-footer button').getBoundingClientRect(),back=d.querySelector('.back').getBoundingClientRect();return {scroll:d.scrollTop,bottom:b.bottom,top:b.top,backTop:back.top,root:window.scrollY}});
+   assert.ok(after.scroll>0&&after.root===0&&after.bottom<=height-27&&after.top>=26,width+' form scroll remains inside safe area '+JSON.stringify(after));
+   assert.ok(after.backTop>=25,width+' back remains visible');
+   await page.evaluate(()=>{const d=document.createElement('dialog');d.id='dlg06';d.innerHTML='<h2>Escolher foto</h2>'+Array.from({length:60},()=>'<p>Conteúdo de teste</p>').join('');document.body.append(d);d.showModal()});
+   const child=await page.evaluate(()=>{const d=document.querySelector('#dlg06'),r=d.getBoundingClientRect();return {top:r.top,bottom:r.bottom,overflow:d.scrollHeight>d.clientHeight}});
+   assert.ok(child.top>=33&&child.bottom<=height-35&&child.overflow,width+' secondary dialog safe bounds '+JSON.stringify(child));
+   await page.evaluate(()=>{document.querySelector('#dlg06').close();document.querySelector('#dlg06').remove();document.querySelector('#dlg').close()});
+  }
+  console.log('Safe form and nested dialog geometry passed: '+width+'x'+height);
   await page.close();
   console.log('Native screen geometry passed: '+width+'x'+height+' in dark and light');
  }
