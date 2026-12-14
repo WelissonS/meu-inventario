@@ -246,6 +246,29 @@
      }else box.append(sync,status,publish,publication,recover,recovery,pair,paired,send,sent,receive,received);
    }
    main.prepend(box);
+   if(primary&&localSlot){
+     const usage=document.createElement('section');usage.className='card05 mi08-usage';
+     const h=document.createElement('h3');h.textContent='Espaço do banco local';
+     const total=document.createElement('p');total.className='mi08-usage-total';total.textContent='Medindo…';total.setAttribute('role','status');
+     const meter=document.createElement('div');meter.className='mi08-usage-meter';meter.hidden=true;
+     const database=document.createElement('span'),aux=document.createElement('span');meter.append(database,aux);
+     const detail=document.createElement('p');detail.className='note05';
+     const warning=document.createElement('p');warning.className='note05';warning.textContent='Somente arquivos SQLite. Fotos incorporadas já fazem parte do banco. Conversas, cache e outros arquivos ainda não foram medidos. Nenhuma limpeza automática é realizada.';
+     const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Medir novamente';
+     const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KB':(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:2})+' MB';
+     let measuring=false;
+     async function measure(){
+       if(measuring)return;measuring=true;refresh.disabled=true;
+       try{
+         const r=await plugin()?.storageUsage();
+         if(r?.ok!==true||r.scope!=='sqlite_files_only'||![r.databaseBytes,r.sidecarBytes,r.totalBytes].every(n=>Number.isSafeInteger(n)&&n>=0)||r.totalBytes!==r.databaseBytes+r.sidecarBytes||r.totalBytes===0)throw Error('usage_unconfirmed');
+         total.textContent=fmt(r.totalBytes);database.style.width=(100*r.databaseBytes/r.totalBytes)+'%';aux.style.width=(100*r.sidecarBytes/r.totalBytes)+'%';meter.hidden=false;
+         detail.textContent='Banco: '+fmt(r.databaseBytes)+' · Arquivos auxiliares: '+fmt(r.sidecarBytes);
+       }catch{total.textContent='Medição não confirmada';meter.hidden=true;detail.textContent='Tente novamente quando o armazenamento estiver disponível.'}
+       finally{measuring=false;refresh.disabled=false}
+     }
+     refresh.onclick=measure;usage.append(h,total,meter,detail,warning,refresh);main.prepend(usage);measure();
+   }
  }
  if(typeof settings05==='function'){
    const original=settings05;settings05=function(...args){const result=original.apply(this,args);mount();return result;};
