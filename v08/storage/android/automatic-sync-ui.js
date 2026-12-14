@@ -26,7 +26,7 @@
  function mountHome(){
   const main=document.querySelector('#main');if(!main||main.querySelector('#native-auto-home-status'))return;
   const p=document.createElement('p');p.id='native-auto-home-status';p.setAttribute('role','status');p.style.cssText='font-size:13px;font-weight:600;padding:7px 10px;margin:4px 0 8px;border-left:3px solid transparent;border-radius:5px;line-height:1.4';
-  main.prepend(p);show(lastStatus);
+  main.prepend(p);window.MI08?.decorateSync(p,main);show(lastStatus);
  }
  function idleReason(){
   if(document.hidden)return 'Aplicativo em segundo plano.';
@@ -127,10 +127,10 @@
   }finally{busy=false}
  }
  function mount(){
-  const main=document.querySelector('#main');
+  const main=window.MI08?window.MI08.slot('sync08'):document.querySelector('#main');
   if(!main||main.querySelector('#native-auto-settings'))return;
   const section=document.createElement('section');section.id='native-auto-settings';section.className='card05';
-  const title=document.createElement('h3');title.textContent='Sincronização automática · experimental';
+  const title=document.createElement('h3');title.textContent='Sincronização automática';
   const note=document.createElement('p');note.id='native-auto-status';note.setAttribute('role','status');note.textContent=lastStatus;
   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='Ativar sincronização automática';toggle.disabled=true;
   const refresh=async()=>{try{const r=await state();if(!r)return;toggle.textContent=prefs.enabled?'Desativar sincronização automática':'Ativar sincronização automática';toggle.disabled=false;note.textContent=prefs.enabled?(lastStatus==='Desativada.'?'Ativada nas abas do inventário.':lastStatus):'Desativada.'}catch{note.textContent='Preferência não confirmada.'}};
