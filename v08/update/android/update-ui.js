@@ -109,7 +109,7 @@
   setup.onclick=async()=>{if(busy)return;busy=true;try{const r=await plugin().configure();if(r?.ok!==true)throw Error('configuration_unconfirmed');offer=null;ready=false;dismissedVersion=null;lastCheck=0;message('Canal configurado. Verifique atualizações para confirmar o acesso.')}catch{message('Configuração não concluída.')}finally{busy=false}};
   find.onclick=()=>check(true);
   remove.onclick=async()=>{if(busy)return;busy=true;try{const r=await plugin().forget();if(r?.ok!==true)throw Error('forget_unconfirmed');offer=null;ready=false;dismissedVersion=null;lastCheck=Date.now();message('Canal desvinculado. Inventário preservado.')}catch{message('Não foi possível desvincular.')}finally{busy=false}};
-  box.append(title,notice,setup,find,remove);main.prepend(box);
+  if(window.MI08Brand)title.prepend(window.MI08Brand('github'));const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Avançado · canal privado';details.append(summary,setup,remove);box.append(title,notice,find,details);main.prepend(box);
  }
  if(typeof settings05==='function'){const original=settings05;settings05=function(...args){const r=original.apply(this,args);mount();return r};if(view==='Ajustes')mount()}
  startup();
