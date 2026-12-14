@@ -16,9 +16,9 @@
  }
  startupStatus();
  function panel(){
-  const main=document.querySelector('#main');if(!main||main.querySelector('#native-google-trial'))return;
+  const main=window.MI08?window.MI08.slot('conta08'):document.querySelector('#main');if(!main||main.querySelector('#native-google-trial'))return;
   const box=document.createElement('section');box.id='native-google-trial';box.className='card05';
-  const title=document.createElement('h3');title.textContent='Conta Google · experimental';
+  const title=document.createElement('h3');title.textContent='Conexão Google';
   const note=document.createElement('p');note.setAttribute('role','status');
   const sign=document.createElement('button');sign.type='button';sign.className='primary';sign.textContent='Continuar com Google';
   const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Verificar conexão';
@@ -41,7 +41,7 @@
     prepare.hidden=r?.rootBound!==true||r?.foldersReady===true;
     prepare.disabled=r?.identityVerified!==true||r?.driveConnectionVerified!==true||r?.rootBound!==true||r?.foldersReady===true;
     root.textContent=r?.rootBound===true?'Pasta principal: '+r.rootName+' · Vinculada à conta Google.'+(r?.foldersReady===true?' Subpastas prontas.':' Subpastas pendentes.'):r?.driveConnectionVerified===true?'Selecione a pasta principal que você já criou no Drive.':'A pasta será procurada após a conexão com o Drive.';
-    drive.textContent=r?.driveConnectionVerified===true?'Google Drive: conexão e conta confirmadas. Consulte o estado da sincronização acima.':'Google Drive: conexão ainda não verificada.';
+    drive.textContent=r?.driveConnectionVerified===true?'Google Drive: conexão e conta confirmadas. Consulte Ajustes › Sincronização.':'Google Drive: conexão ainda não verificada.';
     if(r?.ownerApprovalPending===true)note.textContent='Identidade recebida e verificada. Aguardando aprovação do proprietário; sessão não liberada.';
     else if(r?.identityVerified===true)note.textContent='Sessão verificada pelo servidor.';
     else if(r?.configured===true)note.textContent='Sem sessão verificada. O inventário local continua disponível.';
