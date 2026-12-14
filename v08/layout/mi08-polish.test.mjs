@@ -16,7 +16,7 @@ test('modern chat keeps the original callable contract and syntax',()=>{
   assert.equal(markup.split('id="'+id+'"').length-1,1,id);
  }
  assert.match(markup,/Como posso ajudar\?/);
- assert.match(markup,/value="auto">Automático/);
+ assert.match(markup,/value="auto">Automático/);assert.doesNotMatch(markup,/Gemini · não liberado|Histórico local · salve/);assert.match(source,/fillStyle='#fff';g.fillRect\(0,0,c.width,c.height\);g.drawImage\(im/);
  assert.match(markup,/Anexos diretos ainda não estão integrados/);
  assert.match(markup,/disabled aria-label="Ditado ainda indisponível"/);
  assert.match(source,/if\(!confirm\('Enviar esta mensagem/);
@@ -34,7 +34,7 @@ test('groups keep original stable menu handlers and all eleven settings',()=>{
  const keys=['conta08','sync08','local08','backup','aparencia','alertas','pesquisa','nuvem','update08','sobre','diag08'];
  const moved=[],rows=keys.map(k=>({key:k,getAttribute:()=> "openSet06('"+k+"')"}));
  const list={children:rows,before(h,g){moved.push([h.textContent,g.rows.map(r=>r.key)])},remove(){this.removed=true}};
- const ctx={window:{},set06:null,settings06:()=>42,cloudReadSettings07:()=>'<p>old protected services</p>',ico:()=>'',CLOUD_READ_ORIGIN07:'https://example.invalid',document:{querySelector:()=>list,createElement:()=>({rows:[],append(r){this.rows.push(r)}})}};
+ const ctx={window:{},set06:null,settings06:()=>42,cloudReadSettings07:()=>'<p>old protected services</p>',ico:()=>'',CLOUD_READ_ORIGIN07:'https://example.invalid',document:{addEventListener(){},querySelector:()=>list,createElement:()=>({rows:[],append(r){this.rows.push(r)}})}};
  runInNewContext(runtime,ctx);assert.equal(ctx.settings06({}),42);assert.equal(list.removed,true);
  assert.deepEqual(moved.map(g=>g[1]).flat(),keys);
  const services=ctx.cloudReadSettings07();for(const name of ['Google Drive','GitHub','Cloudflare','OpenRouter','Gemini','Tavily'])assert.ok(services.includes(name));assert.match(services,/old protected services/);
