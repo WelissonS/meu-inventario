@@ -66,10 +66,18 @@ try{
   const ready=await geometry();assert.ok(ready.buttons.bottom<=height-34,width+' ready safe bottom');assert.ok(ready.notes.height>20,width+' notes remain accessible during progress');
   await page.getByRole('button',{name:'Instalar depois',exact:true}).click();
   assert.equal(await page.locator('#native-update-prompt').count(),0);
-  // A short list must remain compact and the footer must follow it, not the screen edge.
-  await page.evaluate(()=>{testOffer.notes=['Ajustes: Uma pequena melhoria.'];testOffer.action='ready';testOffer.versionCode++;testOffer.versionName='0.8.103'});
-  // Reopen in a fresh page to avoid relying on internal updater state.
   await page.close();
   console.log('Compact updater safe margins, swipe and real-byte progress passed: '+width+'x'+height);
  }
+ const short=await browser.newPage({viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ await short.route('**/*',r=>r.abort());await short.setContent(fixture);
+ await short.addStyleTag({content:':root{--inventory-native-top:24px;--inventory-native-bottom:24px}'});
+ await short.evaluate(()=>{
+  window.db={schemaVersion:1,items:[]};window.localSessionHeld07=false;window.localGate07={checkCurrent:()=>({status:'current_matches'}),getConfirmedRaw:()=>JSON.stringify(db)};window.__inventoryNativeBoot={primaryStorage:'sqlite'};
+  window.Capacitor={Plugins:{InventoryUpdate:{check:async()=>({ok:true,action:'ready',versionName:'0.8.102',versionCode:1102,bytes:6291456,notes:['Ajustes: Uma pequena melhoria.']})}}};
+ });
+ await short.addScriptTag({content:source});await short.locator('#native-update-prompt').waitFor();
+ const small=await short.evaluate(()=>{const n=document.querySelector('.mu-notes'),p=document.querySelector('.mu-preserve').getBoundingClientRect(),b=document.querySelector('.mu-bottom').getBoundingClientRect();return {scroll:n.scrollHeight,client:n.clientHeight,gap:b.top-p.bottom,bottom:b.bottom,percent:document.querySelector('.mu-progress-head strong').textContent}});
+ assert.ok(small.scroll<=small.client+1);assert.ok(small.gap>=12&&small.gap<=25);assert.ok(small.bottom<850);assert.equal(small.percent,'100%');
+ await short.close();console.log('Compact updater short notes and already verified APK passed');
 }finally{await browser.close()}
