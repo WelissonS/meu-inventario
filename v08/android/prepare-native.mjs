@@ -53,7 +53,7 @@ const bootstrap=(await readFile(resolve(root,'v08/storage/native-storage-bootstr
 const autoPolicy=(await readFile(resolve(root,'v08/sync/automatic-policy.mjs'),'utf8')).replace('export const AUTO_POLICY','const AUTO_POLICY').replace('export function automaticSyncAdmission','function automaticSyncAdmission');
 const autoUi=autoPolicy+'\n'+await readFile(resolve(root,'v08/storage/android/automatic-sync-ui.js'),'utf8');new Script(autoUi);
 const updateUi=await readFile(resolve(root,'v08/update/android/update-ui.js'),'utf8');new Script(updateUi);
-const assets={'inventory-update-ui.js':updateUi,'inventory-auto-ui.js':autoUi,'inventory-primary.js':primary,'inventory-legacy.js':legacy+'\nwindow.__inventoryMainLoaded=true;\n','inventory-google-ui.js':ui,'inventory-local-ui.js':localUi,'inventory-boot.js':gate+'\n'+bootstrap+'\n'+bootSource()};
+const assets={'inventory-update-ui.js':updateUi,'inventory-auto-ui.js':autoUi,'inventory-primary.js':primary,'inventory-legacy.js':legacy+'\nwindow.__inventoryMainLoaded=true;\n','inventory-google-ui.js':ui,'inventory-local-ui.js':localUi,'inventory-boot.js':'window.__inventoryInstalledVersion='+JSON.stringify('0.8.'+runNumber)+';\n'+gate+'\n'+bootstrap+'\n'+bootSource()};
 for(const [file,source] of Object.entries(assets)){new Script(source);await writeFile(resolve(mobile,'www',file),source);}
 html=html.slice(0,start)+'<script src="inventory-boot.js"></script>'+html.slice(end+9);
 await writeFile(htmlPath,html);
