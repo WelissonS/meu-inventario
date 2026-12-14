@@ -26,6 +26,7 @@ export function integratePrimaryScript(source){
    try{result=await localGate07.commit(JSON.parse(raw));}
    finally{document.body.removeAttribute('aria-busy')}
    if(!result?.saved||JSON.stringify(db)!==raw||localSessionHeld07)holdLocalSave07();
+   try{window.dispatchEvent(new Event('inventory-local-saved'))}catch{}
    return true
  }`);
  // Never let legacy automatic directory backups race native pending writes.
