@@ -1,0 +1,52 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {Script,runInNewContext} from 'node:vm';
+import {applyLayout} from './mi08-layout.mjs';
+import {applyPolish,automaticLocal} from './mi08-polish.mjs';
+const base=await readFile(new URL('../../index.html',import.meta.url),'utf8');
+const out=applyPolish(applyLayout(base));
+const source=out.slice(out.indexOf('<script>')+8,out.lastIndexOf('</script>'));
+test('modern chat keeps the original callable contract and syntax',()=>{
+ new Script(source);
+ const begin=source.indexOf('function chatPage07(){');
+ const end=source.indexOf(' const feed=',begin);
+ const markup=JSON.parse(source.slice(source.indexOf('main.innerHTML=',begin)+15,end).trim().replace(/;$/,''));
+ for(const id of ['chat-new07','chat-context07','chat-save07','chat-open07','chat-remove07','chat-archive-status07','chat-feed07','chat-prompts07','chat-mode07','chat-form07','chat-input07','chat-mode-note07','chat-copy07','chat-connect07','chat-import07','chat-private-link07']){
+  assert.equal(markup.split('id="'+id+'"').length-1,1,id);
+ }
+ assert.match(markup,/Como posso ajudar\?/);
+ assert.match(markup,/value="auto">Automático/);
+ assert.match(markup,/Anexos diretos ainda não estão integrados/);
+ assert.match(markup,/disabled aria-label="Ditado ainda indisponível"/);
+ assert.match(source,/if\(!confirm\('Enviar esta mensagem/);
+ assert.match(source,/openAssistantDraft07\(q,note,submit\)/);
+ assert.match(source,/mountConversationArchive07\(key\+'-assistant-archive-v1'/);
+ assert.match(source,/const provider='openrouter';/);
+});
+test('automatic only routes known inventory requests to local, never bypasses remote approval',()=>{
+ for(const q of ['resumodoestoque','meuestoque','vencimentos','emuso','reposicao'])assert.equal(automaticLocal(q),true);
+ for(const q of ['pesquise','analisefoto','comoutilizaromeuproduto','apagar','meuestoqueepesquise',''])assert.equal(automaticLocal(q),false);
+});
+test('groups keep original stable menu handlers and all eleven settings',()=>{
+ const start=source.indexOf('(function polishRuntime(){'),end=source.indexOf('hydrate04();\nrender();',start);
+ const runtime=source.slice(start,end);
+ const keys=['conta08','sync08','local08','backup','aparencia','alertas','pesquisa','nuvem','update08','sobre','diag08'];
+ const moved=[],rows=keys.map(k=>({key:k,getAttribute:()=> "openSet06('"+k+"')"}));
+ const list={children:rows,before(h,g){moved.push([h.textContent,g.rows.map(r=>r.key)])},remove(){this.removed=true}};
+ const ctx={window:{},set06:null,settings06:()=>42,cloudReadSettings07:()=>'<p>old protected services</p>',ico:()=>'',CLOUD_READ_ORIGIN07:'https://example.invalid',document:{querySelector:()=>list,createElement:()=>({rows:[],append(r){this.rows.push(r)}})}};
+ runInNewContext(runtime,ctx);assert.equal(ctx.settings06({}),42);assert.equal(list.removed,true);
+ assert.deepEqual(moved.map(g=>g[1]).flat(),keys);
+ const services=ctx.cloudReadSettings07();for(const name of ['Google Drive','GitHub','Cloudflare','OpenRouter','Gemini','Tavily'])assert.ok(services.includes(name));assert.match(services,/old protected services/);
+});
+test('layout contains no new remote endpoints or inventory mutation',()=>{
+ const start=source.indexOf('(function polishRuntime(){'),end=source.indexOf('hydrate04();\nrender();',start);
+ assert.doesNotMatch(source.slice(start,end),/\bfetch\(|\blocalStorage\b|\bsave\(|\.click\(/);
+ assert.match(out,/mi08-usage-meter/);
+});
+test('native sync hides status only in APK overlay without changing eligibility',async()=>{
+ const ui=await readFile(new URL('../storage/android/automatic-sync-ui.js',import.meta.url),'utf8');
+ assert.match(ui,/if\(window\.MI08\)return; \/\/ User preference/);
+ assert.match(ui,/automaticPairedTrial\(\{expectedLocalHash:hash\}\)/);
+ assert.match(ui,/browsing\.has\(view\)/);
+});
