@@ -14,7 +14,8 @@
  #native-update-prompt .mu-meta-item svg{width:22px;height:22px;flex:none}
  #native-update-prompt .mu-meta-item small{font-size:12px;display:block;line-height:1.25;color:var(--muted)}
  #native-update-prompt .mu-meta-item strong{font-size:15px;display:block;line-height:1.3}
- #native-update-prompt .mu-notes{margin:0;padding:12px;display:block;min-height:0;flex:0 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;line-height:1.4}
+ #native-update-prompt .mu-notes{margin:0;padding:12px;border:0;outline:none;box-shadow:none;display:block;min-height:0;flex:0 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;line-height:1.4}
+ #native-update-prompt .mu-notes:focus,#native-update-prompt .mu-notes:focus-visible{border:0;outline:none;box-shadow:none}
  #native-update-prompt .mu-note{display:flex;align-items:flex-start;gap:9px;padding:9px 0;overflow-wrap:anywhere}
  #native-update-prompt .mu-note:first-child{padding-top:0}
  #native-update-prompt .mu-note:last-child{padding-bottom:0}
