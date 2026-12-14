@@ -45,18 +45,14 @@ export function bootSource(){
  // Start the network lookup alongside SQLite opening, not after rendering.
  // Extend the existing launch branding only up to the network wait budget.
  const launchAt=Date.now();
- let splash=null;
- const closeSplash=()=>{if(splash){splash.close();splash.remove();splash=null}};
+ // Use the flat, non-dialog MI08 launch screen. Keep underlying navigation inert.
+ const splash=document.getElementById('mi08-splash');
+ const covered=[...document.querySelectorAll('header,#main,#nav')].map(node=>[node,node.inert]);
+ let shown=false;
+ if(splash){shown=true;splash.hidden=false;for(const [node] of covered)node.inert=true;}
+ const closeSplash=()=>{if(shown){shown=false;splash.hidden=true;for(const [node,inert] of covered)node.inert=inert}};
  const updater=window.Capacitor?.Plugins?.InventoryUpdate;
  if(navigator.onLine!==false&&typeof updater?.check==='function'){
-   splash=document.createElement('dialog');splash.id='inventory-startup-update';
-   splash.setAttribute('aria-label','Inicializando Meu Inventário');
-   splash.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#141815;color:#dce8df;box-sizing:border-box;';
-   const center=document.createElement('div');center.style.cssText='width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;';
-   const logo=document.createElement('img');logo.src='icon-512.png';logo.alt='Meu Inventário';logo.style.cssText='width:112px;height:112px;border-radius:26px;';
-   const name=document.createElement('p');name.textContent='Meu Inventário';name.style.cssText='font-size:22px;font-weight:700;letter-spacing:.4px;color:#f0f4f1;margin:0;';
-   center.append(logo,name);splash.append(center);document.body.append(splash);
-   splash.addEventListener('cancel',e=>e.preventDefault());splash.showModal();
    const result=Promise.resolve().then(()=>updater.check()).then(value=>({ok:true,value}),()=>({ok:false}));
    window.__inventoryStartupUpdate={result,startedAt:launchAt,deadline:launchAt+5000,close:closeSplash};
  }
