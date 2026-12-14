@@ -1,0 +1,36 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {Script} from 'node:vm';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+test('path display uses verified native metadata without granting broader access',async()=>{
+ const root=await read('../drive/android/InventoryDriveRoot.java');
+ const bridge=await read('../auth/android/InventoryGooglePlugin.java');
+ const ui=await read('../auth/android/google-auth-ui.js');
+ assert.match(root,/transport\.getFolder\(subject,"root"\)/);
+ assert.match(root,/depth<6/);
+ assert.match(root,/!visited\.add\(parent\)/);
+ assert.match(root,/if \(complete\) names\.addFirst\("Meu Drive"\)/);
+ assert.match(root,/put\("pathNames",new JSONArray\(names\)\)\.put\("pathComplete",complete\)/);
+ assert.match(bridge,/rootPath=null; rootPathComplete=false/);
+ assert.match(bridge,/if\(s\.verified && rootName!=null\).*r\.put\("rootPath",rootPath\)/);
+ assert.match(ui,/names\.join\(' › '\)/);
+ assert.match(ui,/Caminho parcial/);
+ assert.match(ui,/folderPath\.hidden=r\?\.rootBound!==true/);
+ assert.doesNotMatch(ui,/Meus Projetos/);
+ new Script(ui);
+});
+test('confirmed saves schedule earlier eligibility checks without relaxing sync admission',async()=>{
+ const integration=await read('../storage/integrate-primary.mjs');
+ const ui=await read('../storage/android/automatic-sync-ui.js');
+ const native=await read('../auth/android/InventoryGooglePlugin.java');
+ assert.match(integration,/if\(!result\?\.saved\|\|JSON\.stringify\(db\)!==raw\|\|localSessionHeld07\)holdLocalSave07\(\);\s*try\{window\.dispatchEvent\(new Event\('inventory-local-saved'\)\)/);
+ assert.match(ui,/addEventListener\('inventory-local-saved',scheduleAfterSave\)/);
+ assert.match(ui,/lastEditAt\+AUTO_POLICY\.editQuietMs/);
+ assert.match(ui,/Math\.min\(AUTO_POLICY\.maxBackoffMs,interval\*2\*\*failures\)/);
+ assert.match(ui,/browsing\.has\(view\)&&idle\(\)&&!blocked\)tick\(\)/);
+ assert.match(ui,/automaticSyncAdmission\(/);
+ assert.match(native,/now-last<60000L\|\|count>=120/);
+ assert.match(ui,/expectedLocalHash:hash/);
+ new Script(ui);
+});
