@@ -36,6 +36,8 @@ public class InventoryGooglePlugin extends Plugin {
     private String ownerSubject;
     private boolean driveVerified;
     private String driveEmail, rootName, pendingRoot;
+    private org.json.JSONArray rootPath;
+    private boolean rootPathComplete;
     private long pendingUntil, authUntil;
     private boolean foldersReady;
     private long lastSilentDriveAttempt;
@@ -53,8 +55,8 @@ public class InventoryGooglePlugin extends Plugin {
         }
         return false;
     }
-    private void clearDrive() { driveVerified=false; driveEmail=null; rootName=null; pendingRoot=null; pendingUntil=0; foldersReady=false; }
-    private void acceptRoot(org.json.JSONObject r) { rootName=r.optBoolean("bound")?r.optString("name",null):null; foldersReady=r.optBoolean("foldersReady"); }
+    private void clearDrive() { driveVerified=false; driveEmail=null; rootName=null; rootPath=null; rootPathComplete=false; pendingRoot=null; pendingUntil=0; foldersReady=false; }
+    private void acceptRoot(org.json.JSONObject r) { rootName=r.optBoolean("bound")?r.optString("name",null):null; foldersReady=r.optBoolean("foldersReady"); rootPath=r.optJSONArray("pathNames"); rootPathComplete=r.optBoolean("pathComplete"); }
 
     private String clientId() {
         int res = getContext().getResources().getIdentifier("inventory_google_web_client_id", "string", getContext().getPackageName());
@@ -71,7 +73,7 @@ public class InventoryGooglePlugin extends Plugin {
         r.put("driveAuthorized", false);
         r.put("driveConnectionVerified", s.verified && driveVerified);
         r.put("rootBound",s.verified && rootName!=null);
-        if(s.verified && rootName!=null) r.put("rootName",rootName);
+        if(s.verified && rootName!=null) {r.put("rootName",rootName); if(rootPath!=null){r.put("rootPath",rootPath);r.put("rootPathComplete",rootPathComplete);}}
         r.put("foldersReady",s.verified && foldersReady);
         return r;
     }
