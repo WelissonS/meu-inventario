@@ -1,6 +1,7 @@
 [
-  "Tela inicial simplificada: somente o ícone original e o nome Meu Inventário.",
-  "Verificação silenciosa de atualizações enquanto os dados locais são abertos.",
-  "A tela de atualização aparece apenas quando uma nova versão é encontrada.",
-  "Limite de cinco segundos para aguardar a consulta à rede durante a inicialização."
+  "Ajustes reorganizados: conta Google, sincronização, armazenamento e atualizações em páginas próprias.",
+  "Indicador de sincronização preservado nas abas do inventário.",
+  "Abertura silenciosa com fundo uniforme e atualização com opção de instalar depois.",
+  "Versão instalada e disponibilidade de backups informadas nos Ajustes.",
+  "Inventário SQLite e mecanismos de segurança preservados."
 ]
