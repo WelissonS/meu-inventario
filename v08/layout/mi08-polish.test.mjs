@@ -18,7 +18,7 @@ test('modern chat keeps the original callable contract and syntax',()=>{
  assert.match(markup,/Como posso ajudar\?/);
  assert.match(markup,/value="auto">Automático/);assert.doesNotMatch(markup,/Gemini · não liberado|Histórico local · salve/);assert.match(source,/fillStyle='#fff';g.fillRect\(0,0,c.width,c.height\);g.drawImage\(im/);
  assert.match(markup,/Anexos diretos ainda não estão integrados/);
- assert.match(markup,/disabled aria-label="Ditado ainda indisponível"/);
+ assert.match(markup,/id="mi08-dictate" aria-label="Ditar mensagem"/);
  assert.match(source,/if\(!confirm\('Enviar esta mensagem/);
  assert.match(source,/openAssistantDraft07\(q,note,submit\)/);
  assert.match(source,/mountConversationArchive07\(key\+'-assistant-archive-v1'/);
@@ -59,4 +59,23 @@ test('outside taps and input focus dismiss history without intercepting the dest
  listeners.pointerdown({target:inside});assert.equal(panel.open,true);
  listeners.pointerdown({target:outside});assert.equal(panel.open,false);
  panel.open=true;listeners.focusin({target:outside});assert.equal(panel.open,false);
+});
+
+test('native input is explicit, retains paste validation and never sends dictation automatically',async()=>{
+ const native=await readFile(new URL('../android/InventoryInputPlugin.java',import.meta.url),'utf8');
+ const build=await readFile(new URL('../android/prepare-native.mjs',import.meta.url),'utf8');
+ assert.match(native,/hasWindowFocus\(\)/);assert.match(native,/getPrimaryClip\(\)/);
+ assert.match(native,/RecognizerIntent\.ACTION_RECOGNIZE_SPEECH/);assert.match(native,/EXTRA_LANGUAGE,"pt-BR"/);
+ assert.match(build,/registerPlugin\(InventoryInputPlugin.class\)/);
+ assert.match(source,/await window\.MI08PasteText\(\),u=urlIn0612\(t\)/);
+ const start=source.indexOf('(function polishRuntime(){'),end=source.indexOf('hydrate04();\nrender();',start);
+ const win={Capacitor:{Plugins:{InventoryInput:{pasteText:async()=>({text:'https://example.invalid/product'}),dictate:async()=>({text:'meu estoque'})}}}};
+ const events=[],input={isConnected:true,value:'',dispatchEvent:e=>events.push(e.type)},button={disabled:false},note={textContent:''};
+ const ctx={window:win,settings06:()=>{},cloudReadSettings07:()=>'',document:{addEventListener(){}},Event,confirm:()=>true};
+ runInNewContext(source.slice(start,end),ctx);
+ assert.equal(await win.MI08PasteText(),'https://example.invalid/product');
+ await win.MI08Dictate(button,input,note);
+ assert.equal(input.value,'meu estoque');assert.deepEqual(events,['input']);assert.equal(button.disabled,false);
+ assert.match(source,/g.rotate\(direction===-1\?-Math.PI\/2:Math.PI\/2\)/);
+ assert.match(source,/applyPhoto06\('new',c.toDataURL/);
 });
