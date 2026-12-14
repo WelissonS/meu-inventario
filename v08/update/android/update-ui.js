@@ -1,6 +1,41 @@
 // Personal update UI. Never receives the GitHub credential or an arbitrary APK URL.
 (()=>{
  const plugin=()=>window.Capacitor?.Plugins?.InventoryUpdate;
+ const formatMB=n=>(n/1048576).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' MB';
+ const sheet=document.createElement('style');
+ sheet.textContent=`
+ #native-update-prompt .mu-page{box-sizing:border-box;height:100%;min-height:0;max-width:680px;margin:auto;padding:calc(max(env(safe-area-inset-top,0px),var(--inventory-native-top,0px)) + 12px) 16px calc(max(env(safe-area-inset-bottom,0px),var(--inventory-native-bottom,0px)) + 18px);display:flex;flex-direction:column;gap:16px;overflow:hidden}
+ #native-update-prompt .mu-content{display:flex;flex-direction:column;gap:10px;min-height:0;flex:0 1 auto;overflow:hidden}
+ #native-update-prompt .mu-content>*{flex:none}
+ #native-update-prompt .mu-identity{display:flex;flex-direction:column;gap:10px}
+ #native-update-prompt .mu-mark{width:64px;height:64px;object-fit:contain;display:block}
+ #native-update-prompt .mu-title{font-size:clamp(20px,5.5vw,28px);line-height:1.2;margin:0}
+ #native-update-prompt .mu-meta{margin:0;padding:10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+ #native-update-prompt .mu-meta-item{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+ #native-update-prompt .mu-meta-item svg{width:22px;height:22px;flex:none}
+ #native-update-prompt .mu-meta-item small{font-size:12px;display:block;line-height:1.25;color:var(--muted)}
+ #native-update-prompt .mu-meta-item strong{font-size:15px;display:block;line-height:1.3}
+ #native-update-prompt .mu-notes{margin:0;padding:12px;display:block;min-height:0;flex:0 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;line-height:1.4}
+ #native-update-prompt .mu-note{display:flex;align-items:flex-start;gap:9px;padding:9px 0;overflow-wrap:anywhere}
+ #native-update-prompt .mu-note:first-child{padding-top:0}
+ #native-update-prompt .mu-note:last-child{padding-bottom:0}
+ #native-update-prompt .mu-note+.mu-note{border-top:1px solid var(--cardb05)}
+ #native-update-prompt .mu-note svg{width:19px;height:19px;flex:none;color:var(--accent);margin-top:2px}
+ #native-update-prompt .mu-note p{font-size:14px;line-height:1.4;color:var(--muted)}
+ #native-update-prompt .mu-preserve{margin:4px 0 0;font-size:13px;line-height:1.4}
+ #native-update-prompt .mu-bottom{flex:none;display:flex;flex-direction:column;gap:10px}
+ #native-update-prompt .mu-download{display:flex;flex-direction:column;gap:6px}
+ #native-update-prompt .mu-download[hidden]{display:none!important}
+ #native-update-prompt .mu-progress-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+ #native-update-prompt .mu-progress-head strong{color:var(--accent);font-variant-numeric:tabular-nums}
+ #native-update-prompt .mu-bytes{font-size:12px;color:var(--muted)}
+ #native-update-prompt .mu-status{font-size:14px;line-height:1.4;margin:0}
+ #native-update-prompt .mu-buttons{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+ #native-update-prompt .mu-buttons button{width:100%;min-height:48px;font-size:14px;padding:8px;white-space:normal}
+ @media(max-height:640px){#native-update-prompt .mu-page{gap:12px;padding-top:calc(max(env(safe-area-inset-top,0px),var(--inventory-native-top,0px)) + 8px);padding-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--inventory-native-bottom,0px)) + 12px)}#native-update-prompt .mu-content{gap:8px}#native-update-prompt .mu-identity{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 10px;align-items:center}#native-update-prompt .mu-mark{width:40px;height:40px;grid-row:1/3;grid-column:1}#native-update-prompt .mu-brand{grid-column:2}#native-update-prompt .mu-title{grid-column:2;font-size:20px}#native-update-prompt .mu-bottom{gap:6px}#native-update-prompt .mu-buttons button{min-height:44px}}
+ @media (orientation:landscape) and (max-height:520px){#native-update-prompt .mu-page{max-width:920px;display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);grid-template-rows:minmax(0,1fr) auto;gap:10px 18px}#native-update-prompt .mu-content{display:grid;grid-column:1/-1;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);grid-template-rows:auto auto minmax(0,1fr);gap:8px 18px}#native-update-prompt .mu-identity{grid-column:1;grid-row:1}#native-update-prompt .mu-meta{grid-column:1;grid-row:2}#native-update-prompt .mu-preserve{grid-column:1;grid-row:3;align-self:start}#native-update-prompt .mu-label{grid-column:2;grid-row:1}#native-update-prompt .mu-notes{grid-column:2;grid-row:2/4;min-height:0}#native-update-prompt .mu-bottom{grid-column:1/-1}}
+ `;
+ document.head.append(sheet);
  let busy=false,offer=null,lastCheck=0,ready=false,notice=null,lastMessage='Canal privado · GitHub',dismissedVersion=null;
  const message=t=>{lastMessage=t;if(notice?.isConnected)notice.textContent=t};
  const checkedAt=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
@@ -14,25 +49,44 @@
   if(!offer||dismissedVersion===offer.versionCode||!safe()||document.querySelector('#native-update-prompt'))return;
   const dlg=document.createElement('dialog');dlg.id='native-update-prompt';dlg.setAttribute('aria-labelledby','native-update-title');
   dlg.style.cssText='position:fixed;inset:0;margin:0;border:0;border-radius:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;padding:0;background:var(--bg);color:var(--ink);overflow:hidden;';
-  const page=document.createElement('div');page.style.cssText='box-sizing:border-box;height:100%;min-height:0;max-width:640px;margin:auto;padding:max(16px,env(safe-area-inset-top,0px),var(--inventory-native-top,0px)) 18px max(14px,env(safe-area-inset-bottom,0px));display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;overflow:hidden;';
-  const content=document.createElement('div');content.style.cssText='display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;overscroll-behavior:none;scrollbar-width:none;';
-  const brand=document.createElement('p');brand.textContent='MEU INVENTÁRIO';brand.style.cssText='font-size:14px;font-weight:800;letter-spacing:2px;color:var(--accent);margin:0;';
-  const mark=document.createElement('img');mark.src='icon-512.png';mark.alt='';mark.style.cssText='width:72px;height:72px;object-fit:contain;display:block;';
+  const page=document.createElement('div');page.className='mu-page';
+  const content=document.createElement('div');content.className='mu-content';
+  const brand=document.createElement('p');brand.textContent='MEU INVENTÁRIO';brand.className='mu-brand';brand.style.cssText='font-size:14px;font-weight:800;letter-spacing:2px;color:var(--accent);margin:0;';
+  const mark=document.createElement('img');mark.src='icon-512.png';mark.alt='';mark.className='mu-mark';
   
-  const title=document.createElement('h3');title.id='native-update-title';title.textContent='Nova atualização disponível';title.style.cssText='font-size:28px;line-height:1.2;margin:0;';
-  const version=document.createElement('div');version.className='card05';version.style.cssText='margin:0;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;';
-  const meta=(name,value,path)=>{const item=document.createElement('div');item.style.cssText='display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;min-width:0;';const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.style.cssText='width:24px;height:24px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;';const line=document.createElementNS('http://www.w3.org/2000/svg','path');line.setAttribute('d',path);icon.append(line);const label=document.createElement('small');label.textContent=name;const strong=document.createElement('strong');strong.textContent=value;item.append(icon,label,strong);return item};
-  const size=meta('Tamanho do APK',(offer.bytes/1048576).toFixed(2)+' MB','M4 4h16v16H4zM4 15h16M8 17h1M12 17h1');size.style.borderLeft='1px solid var(--cardb05)';version.append(meta('Versão',offer.versionName,'M12 3l9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9'),size);
-  const label=document.createElement('h4');label.textContent='O que há de novo';label.style.margin='0';
-  const notes=document.createElement('div');notes.className='card05';notes.style.cssText='margin:0;padding:14px;display:flex;flex-direction:column;gap:12px;line-height:1.45;';
-  for(const n of offer.notes||[]){const row=document.createElement('div');const match=String(n).match(/^([^:]{1,45}):\s+(.+)$/);if(match){const head=document.createElement('strong');head.textContent=match[1];const desc=document.createElement('p');desc.style.margin='4px 0 0';desc.textContent=match[2];row.append(head,desc)}else{row.textContent=String(n)}notes.append(row)}
-  const progress=document.createElement('progress');progress.max=100;progress.value=0;progress.hidden=true;progress.style.cssText='width:100%;height:12px;accent-color:#32a66b;';
-  const status=document.createElement('p');status.setAttribute('role','status');status.textContent=ready?'A atualização já está baixada e conferida. Deseja instalar agora?':'Deseja atualizar agora?';status.style.cssText='margin:0;line-height:1.5;color:var(--ink);';
+  const title=document.createElement('h3');title.id='native-update-title';title.textContent='Nova atualização disponível';title.className='mu-title';
+  const version=document.createElement('div');version.className='card05 mu-meta';
+  const meta=(name,value,path)=>{const item=document.createElement('div');item.className='mu-meta-item';const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.style.cssText='width:24px;height:24px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;';const line=document.createElementNS('http://www.w3.org/2000/svg','path');line.setAttribute('d',path);icon.append(line);const label=document.createElement('small');label.textContent=name;const strong=document.createElement('strong');strong.textContent=value;const copy=document.createElement('div');copy.append(label,strong);item.append(icon,copy);return item};
+  const size=meta('Tamanho do APK',formatMB(offer.bytes),'M4 4h16v16H4zM4 15h16M8 17h1M12 17h1');size.style.borderLeft='1px solid var(--cardb05)';version.append(meta('Versão',offer.versionName,'M12 3l9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9'),size);
+  const label=document.createElement('h4');label.textContent='O que há de novo';label.className='mu-label';label.style.margin='0';
+  const notes=document.createElement('div');notes.className='card05 mu-notes';notes.tabIndex=0;notes.setAttribute('aria-label','Novidades desta versão');
+  const icons={scroll:'M8 6h8M8 18h8M12 3v18m-3-3 3 3 3-3m-6-12 3-3 3 3',navigation:'M19 12H5m7-7-7 7 7 7',cloud:'M6 18h12a4 4 0 0 0 0-8h-1a6 6 0 0 0-11-1 4.5 4.5 0 0 0 0 9Z',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0-6v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2',download:'M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4',other:'M5 12l4 4L19 6'};
+  function noteIcon(topic){
+   const t=topic.toLowerCase();
+   const key=/rolagem/.test(t)?'scroll':/navegação|voltar/.test(t)?'navigation':/google|drive|nuvem|sincroniza/.test(t)?'cloud':/ajuste|configura/.test(t)?'settings':/atualiza|download|instala/.test(t)?'download':'other';
+   const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');icon.setAttribute('viewBox','0 0 24 24');icon.setAttribute('aria-hidden','true');icon.setAttribute('fill','none');icon.setAttribute('stroke','currentColor');icon.setAttribute('stroke-width','1.7');icon.setAttribute('stroke-linecap','round');icon.setAttribute('stroke-linejoin','round');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',icons[key]);icon.append(path);return icon;
+  }
+  for(const n of offer.notes||[]){const row=document.createElement('div');row.className='mu-note';const copy=document.createElement('div');const match=String(n).match(/^([^:]{1,45}):\s+(.+)$/);if(match){const head=document.createElement('strong');head.textContent=match[1];const desc=document.createElement('p');desc.style.margin='4px 0 0';desc.textContent=match[2];copy.append(head,desc)}else{copy.textContent=String(n)}row.append(noteIcon(match?.[1]||''),copy);notes.append(row)}
+  const download=document.createElement('div');download.className='mu-download';download.hidden=!ready;
+  const progressHead=document.createElement('div');progressHead.className='mu-progress-head';
+  const stage=document.createElement('span');stage.textContent='Baixando atualização…';
+  const percent=document.createElement('strong');percent.textContent='0%';progressHead.append(stage,percent);
+  const progress=document.createElement('progress');progress.max=100;progress.value=0;progress.setAttribute('aria-label','Progresso do download');progress.style.cssText='width:100%;height:9px;accent-color:#32a66b;margin:0;';
+  const byteLabel=document.createElement('span');byteLabel.className='mu-bytes';
+  download.append(progressHead,progress,byteLabel);
+  function displayProgress(bytes,verified=false){
+   if(!Number.isSafeInteger(bytes)||bytes<0||bytes>offer.bytes)return;
+   const pct=Math.floor(100*bytes/offer.bytes);
+   progress.value=pct;percent.textContent=pct+'%';
+   byteLabel.textContent=formatMB(bytes)+' de '+formatMB(offer.bytes);
+   stage.textContent=verified?'Download concluído':pct===100?'Conferindo a assinatura do APK…':'Baixando atualização…';
+  }
+  const status=document.createElement('p');status.setAttribute('role','status');status.textContent=ready?'APK verificado com sucesso. Deseja instalar agora?':'Deseja atualizar agora?';status.className='mu-status';
   const later=document.createElement('button');later.type='button';later.textContent=ready?'Instalar depois':'Mais tarde';
   const action=document.createElement('button');action.type='button';action.className='primary';action.textContent=ready?'Instalar agora':'Atualizar agora';
-  const buttons=document.createElement('div');buttons.style.cssText='display:flex;flex-wrap:wrap;gap:10px;';
-  action.style.cssText='flex:1 1 140px;min-height:52px;background:var(--pri05);color:white;font-weight:700;border:0;border-radius:10px;';
-  later.style.cssText='flex:1 1 140px;min-height:52px;background:var(--card05);color:var(--ink);border:1px solid var(--cardb05);border-radius:10px;';
+  const buttons=document.createElement('div');buttons.className='mu-buttons';
+  action.style.cssText='background:var(--pri05);color:white;font-weight:700;border:0;border-radius:10px;';
+  later.style.cssText='background:var(--card05);color:var(--ink);border:1px solid var(--cardb05);border-radius:10px;';
   buttons.append(action,later);
   let working=false;
   const close=()=>{dismissedVersion=offer?.versionCode;dlg.close();dlg.remove()};
@@ -41,7 +95,7 @@
   action.onclick=async()=>{
    if(working||busy)return;
    working=busy=true;action.disabled=later.disabled=true;
-   let timer;
+   let timer,polling=false,downloadActive=false;
    try{
     const p=plugin();
     if(ready){
@@ -53,18 +107,18 @@
      if(r?.ok!==true||!['permission_required','installer_opened'].includes(r.action))throw Error('install_unconfirmed');
      status.textContent=r.action==='permission_required'?'Autorize a instalação no Android. Depois, volte e toque em Instalar agora.':'Confirme a instalação no Android. Ao concluir, toque em Abrir se o aplicativo não reabrir sozinho.';
     }else{
-     status.textContent='Baixando atualização…';progress.hidden=false;
-     timer=setInterval(async()=>{try{const r=await p.progress();if(working&&!ready&&r.total>0){const pct=Math.min(100,Math.floor(100*r.bytes/r.total));progress.value=pct;status.textContent=pct===100?'Conferindo a assinatura do APK…':'Baixando atualização… '+pct+'%'}}catch{}},300);
+     status.textContent='Aguarde o download e a verificação do APK.';download.hidden=false;displayProgress(0);downloadActive=true;
+     timer=setInterval(async()=>{if(polling||!downloadActive)return;polling=true;try{const r=await p.progress();if(downloadActive&&working&&!ready&&r.total===offer.bytes&&Number.isSafeInteger(r.bytes)&&r.bytes>=0&&r.bytes<=r.total)displayProgress(r.bytes)}catch{}finally{polling=false}},250);
      const r=await p.download();if(r?.ok!==true||r.ready!==true)throw Error('download_unconfirmed');
-     ready=true;progress.value=100;status.textContent='Download concluído e APK conferido. Deseja instalar agora?';action.textContent='Instalar agora';later.textContent='Instalar depois';
+     downloadActive=false;ready=true;displayProgress(offer.bytes,true);status.textContent='APK verificado com sucesso. Deseja instalar agora?';action.textContent='Instalar agora';later.textContent='Instalar depois';
     }
-   }catch{status.textContent='Não foi possível concluir a atualização. Tente novamente.'}
-   finally{clearInterval(timer);working=busy=false;action.disabled=later.disabled=false}
+   }catch{if(!ready)download.hidden=true;status.textContent='Não foi possível concluir a atualização. Tente novamente.'}
+   finally{downloadActive=false;clearInterval(timer);working=busy=false;action.disabled=later.disabled=false}
   };
-  if(ready){progress.hidden=false;progress.value=100}
-  const bottom=document.createElement('div');bottom.style.cssText='background:var(--bg);padding:8px 0 0;display:flex;flex-direction:column;gap:10px;';
-  const preservation=document.createElement('p');preservation.className='note05';preservation.textContent='A atualização é instalada sobre o aplicativo existente, sem apagar os dados.';
-  bottom.append(progress,status,buttons);content.append(brand,mark,title,version,label,notes,preservation);page.append(content,bottom);dlg.append(page);document.body.append(dlg);dlg.showModal();
+  if(ready)displayProgress(offer.bytes,true);
+  const bottom=document.createElement('div');bottom.className='mu-bottom';
+  const preservation=document.createElement('p');preservation.className='note05 mu-preserve';preservation.textContent='A atualização é instalada sobre o aplicativo existente, sem apagar os dados.';
+  const identity=document.createElement('div');identity.className='mu-identity';identity.append(brand,mark,title);bottom.append(download,status,buttons);content.append(identity,version,label,notes,preservation);page.append(content,bottom);dlg.append(page);document.body.append(dlg);dlg.showModal();
  }
  function accept(r){
   if(r?.ok!==true)throw Error('check_unconfirmed');
