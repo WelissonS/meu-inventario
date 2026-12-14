@@ -4,6 +4,7 @@ on:
     branches:
       - dev/v08-layout-integration
       - dev/v08-interface-polish
+      - dev/v08-native-ui-refinement
 permissions:
   contents: read
 concurrency:
