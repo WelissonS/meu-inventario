@@ -52,8 +52,9 @@ public class InventoryExpiryJob extends JobService {
     }
     static void checkSoon(Context c){
         JobScheduler scheduler=c.getSystemService(JobScheduler.class);
-        if(scheduler!=null&&enabled(c)&&allowed(c)&&scheduler.getPendingJob(IMMEDIATE)==null)
-            scheduler.schedule(new JobInfo.Builder(IMMEDIATE,new ComponentName(c,InventoryExpiryJob.class)).setMinimumLatency(1000).setOverrideDeadline(60000).build());
+        if(scheduler==null||!enabled(c)||!allowed(c))return;
+        for(JobInfo pending:scheduler.getAllPendingJobs())if(pending.getId()==IMMEDIATE)return;
+        scheduler.schedule(new JobInfo.Builder(IMMEDIATE,new ComponentName(c,InventoryExpiryJob.class)).setMinimumLatency(1000).setOverrideDeadline(60000).build());
     }
     static void stop(Context c){
         JobScheduler scheduler=c.getSystemService(JobScheduler.class);
