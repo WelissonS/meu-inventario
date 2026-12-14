@@ -1,7 +1,8 @@
 [
-  "Ajustes reorganizados: conta Google, sincronização, armazenamento e atualizações em páginas próprias.",
-  "Indicador de sincronização preservado nas abas do inventário.",
-  "Abertura silenciosa com fundo uniforme e atualização com opção de instalar depois.",
-  "Versão instalada e disponibilidade de backups informadas nos Ajustes.",
-  "Inventário SQLite e mecanismos de segurança preservados."
+  "Assistente com aparência de conversa, histórico recolhido, atalhos e modo automático para consultas simples do inventário.",
+  "Ajustes agrupados em Conta e armazenamento, Preferências e Sistema.",
+  "Indicador de sincronização somente nos Ajustes, sem alterar a sincronização automática.",
+  "Central de serviços, identificação visual do Google, Drive e GitHub e controles avançados recolhidos.",
+  "Medição real dos arquivos SQLite; demais arquivos ainda não incluídos.",
+  "Fotografias e pesquisas ainda usam a página protegida; anexos diretos e ditado permanecem pendentes."
 ]
