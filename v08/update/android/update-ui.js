@@ -14,14 +14,21 @@
   if(!offer||dismissedVersion===offer.versionCode||!safe()||document.querySelector('#native-update-prompt'))return;
   const dlg=document.createElement('dialog');dlg.id='native-update-prompt';dlg.setAttribute('aria-labelledby','native-update-title');
   dlg.style.cssText='position:fixed;inset:0;margin:0;border:0;border-radius:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;padding:0;background:var(--bg);color:var(--ink);overflow:auto;';
-  const page=document.createElement('div');page.style.cssText='box-sizing:border-box;min-height:100%;max-width:640px;margin:auto;padding:calc(28px + env(safe-area-inset-top,0px)) 18px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:18px;';
+  const page=document.createElement('div');page.style.cssText='box-sizing:border-box;height:100%;min-height:0;max-width:640px;margin:auto;padding:18px 18px 12px;display:flex;flex-direction:column;gap:12px;';
   const brand=document.createElement('p');brand.textContent='MEU INVENTÁRIO';brand.style.cssText='font-size:14px;font-weight:800;letter-spacing:2px;color:var(--accent);margin:0;';
   const mark=document.createElement('img');mark.src='icon-512.png';mark.alt='';mark.style.cssText='width:72px;height:72px;object-fit:contain;display:block;';
-  const space=document.createElement('div');space.style.flex='1';
   const title=document.createElement('h3');title.id='native-update-title';title.textContent='Nova atualização disponível';title.style.cssText='font-size:28px;line-height:1.2;margin:0;';
-  const version=document.createElement('p');version.textContent='Versão '+offer.versionName+' · '+(offer.bytes/1048576).toFixed(2)+' MB';version.className='card05';version.style.cssText='margin:0;font-weight:700;';
+  const version=document.createElement('div');version.className='card05';version.style.cssText='margin:0;display:grid;grid-template-columns:1fr 1fr;padding:12px;gap:0;';
+  const metadata=(name,value,path)=>{const cell=document.createElement('div');cell.style.cssText='display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;padding:4px 8px;';const image=document.createElement('span');image.style.cssText='width:24px;height:24px;color:var(--accent)';image.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">'+path+'</svg>';const label=document.createElement('small');label.textContent=name;const text=document.createElement('strong');text.textContent=value;cell.append(image,label,text);return cell};
+  const versionCell=metadata('Versão',offer.versionName,'<path d="M12 3l9 5-9 5-9-5 9-5ZM3 8v9l9 5 9-5V8M12 13v9"/>');
+  const sizeCell=metadata('Tamanho do APK',(offer.bytes/1048576).toLocaleString('pt-BR',{maximumFractionDigits:2})+' MB','<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14h18M7 17h2M12 17h2"/>');sizeCell.style.borderLeft='1px solid var(--cardb05)';version.append(versionCell,sizeCell);
   const label=document.createElement('h4');label.textContent='O que há de novo';label.style.margin='0';
-  const notes=document.createElement('ul');notes.className='card05';notes.style.cssText='margin:0;padding:16px 16px 16px 36px;line-height:1.65;';for(const n of offer.notes||[]){const li=document.createElement('li');li.textContent=n;notes.append(li)}
+  const notes=document.createElement('div');notes.className='card05';notes.style.cssText='margin:0;padding:12px;display:flex;flex-direction:column;gap:12px;line-height:1.4;';
+  for(const n of offer.notes||[]){
+   const item=document.createElement('section');const parts=/^([^:]{2,45}):\s+(.+)$/.exec(String(n));
+   if(parts){const heading=document.createElement('strong');heading.textContent=parts[1];heading.style.cssText='display:block;margin-bottom:4px;color:var(--accent)';item.append(heading)}
+   const description=document.createElement('p');description.textContent=parts?parts[2]:n;description.style.cssText='margin:0;font-size:14px;overflow-wrap:anywhere;';item.append(description);notes.append(item)
+  }
   const progress=document.createElement('progress');progress.max=100;progress.value=0;progress.hidden=true;progress.style.cssText='width:100%;height:12px;accent-color:#32a66b;';
   const status=document.createElement('p');status.setAttribute('role','status');status.textContent=ready?'A atualização já está baixada e conferida. Deseja instalar agora?':'Deseja atualizar agora?';status.style.cssText='margin:0;line-height:1.5;color:var(--ink);';
   const later=document.createElement('button');later.type='button';later.textContent=ready?'Instalar depois':'Mais tarde';
@@ -58,9 +65,9 @@
    finally{clearInterval(timer);working=busy=false;action.disabled=later.disabled=false}
   };
   if(ready){progress.hidden=false;progress.value=100}
-  const bottom=document.createElement('div');bottom.style.cssText='position:sticky;bottom:0;background:var(--bg);padding:12px 0;display:flex;flex-direction:column;gap:12px;';
+  const bottom=document.createElement('div');bottom.style.cssText='flex:0 0 auto;background:var(--bg);padding:4px 0;display:flex;flex-direction:column;gap:10px;';
   const preservation=document.createElement('p');preservation.className='note05';preservation.textContent='A atualização é instalada sobre o aplicativo existente, sem apagar os dados.';
-  bottom.append(progress,status,buttons);page.append(brand,mark,title,version,label,notes,preservation,space,bottom);dlg.append(page);document.body.append(dlg);dlg.showModal();
+  const scroll=document.createElement('div');scroll.className='mi08-update-scroll';scroll.style.cssText='display:flex;flex-direction:column;gap:12px;';const hero=document.createElement('div');hero.style.cssText='display:flex;align-items:center;gap:14px;';const headings=document.createElement('div');headings.append(brand,title);hero.append(mark,headings);scroll.append(hero,version,label,notes,preservation);bottom.append(progress,status,buttons);page.append(scroll,bottom);dlg.append(page);document.body.append(dlg);dlg.showModal();
  }
  function accept(r){
   if(r?.ok!==true)throw Error('check_unconfirmed');
