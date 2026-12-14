@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - dev/v08-layout-integration
+      - dev/v08-interface-polish
 permissions:
   contents: read
 concurrency:
