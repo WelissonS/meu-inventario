@@ -47,6 +47,29 @@ public class InventoryLocalPlugin extends Plugin {
         if(!busy.compareAndSet(false,true)){call.reject("Operação local em andamento.","busy");return false;}
         return true;
     }
+    // A read-only filesystem measurement of the fixed inventory database files.
+    // No directory traversal, opening/creating a database, or cache deletion.
+    @PluginMethod public void storageUsage(PluginCall call){
+        if(!beginCopy(call))return;
+        executor.execute(()->{
+            try{
+                if(!active())throw new IllegalStateException("sqlite_not_active");
+                java.io.File database=getContext().getDatabasePath(InventoryLocalStore.DB_NAME);
+                if(!database.isFile())throw new IllegalStateException("sqlite_missing");
+                long main=database.length(),sidecars=0;
+                for(String suffix:new String[]{"-wal","-shm","-journal"}){
+                    java.io.File file=new java.io.File(database.getPath()+suffix);
+                    if(file.isFile())sidecars=Math.addExact(sidecars,file.length());
+                }
+                JSObject out=new JSObject();
+                out.put("ok",true);out.put("databaseBytes",main);
+                out.put("sidecarBytes",sidecars);out.put("totalBytes",Math.addExact(main,sidecars));
+                out.put("scope","sqlite_files_only");out.put("measuredAt",System.currentTimeMillis());
+                call.resolve(out);
+            }catch(Exception e){call.reject("Medição do SQLite indisponível.","sqlite_usage_unconfirmed");}
+            finally{busy.set(false);}
+        });
+    }
     // This does not load, return, or modify any product records in the WebView.
     @PluginMethod public void inspectTrialCopy(PluginCall call){
         if(!beginCopy(call))return;
