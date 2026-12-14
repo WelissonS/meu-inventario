@@ -17,21 +17,21 @@
  startupStatus();
  function panel(){
   const main=window.MI08?window.MI08.slot('conta08'):document.querySelector('#main');if(!main||main.querySelector('#native-google-trial'))return;
-  const box=document.createElement('section');box.id='native-google-trial';box.className='card05';
+  const box=document.createElement('section');box.id='native-google-trial';box.className='card05 mi08-compact';
   const title=document.createElement('h3');title.textContent='Conexão Google';
   const note=document.createElement('p');note.setAttribute('role','status');
-  const sign=document.createElement('button');sign.type='button';sign.className='primary';sign.textContent='Continuar com Google';
+  const sign=document.createElement('button');sign.type='button';sign.className='primary';sign.textContent='Conectar';
   const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Verificar conexão';
-  const logout=document.createElement('button');logout.type='button';logout.textContent='Encerrar sessão';
-  const authorize=document.createElement('button');authorize.type='button';authorize.textContent='Autorizar Google Drive';authorize.disabled=true;
-  const select=document.createElement('button');select.type='button';select.textContent='Selecionar pasta principal';select.disabled=true;
-  const prepare=document.createElement('button');prepare.type='button';prepare.textContent='Preparar subpastas';prepare.disabled=true;
+  const logout=document.createElement('button');logout.type='button';logout.textContent='Desconectar';
+  const authorize=document.createElement('button');authorize.type='button';authorize.textContent='Autorizar';authorize.disabled=true;
+  const select=document.createElement('button');select.type='button';select.textContent='Selecionar';select.disabled=true;
+  const prepare=document.createElement('button');prepare.type='button';prepare.textContent='Preparar';prepare.disabled=true;
   const root=document.createElement('p');root.setAttribute('role','status');
   const summary=document.createElement('div');summary.className='list05';summary.style.gridColumn='1/-1';
-  const fields={};for(const label of ['Sessão Google','Autorização do Drive','Pasta principal','Subpastas']){const row=document.createElement('div');row.className='srow05';const tx=document.createElement('span');tx.className='tx';const name=document.createElement('strong');name.textContent=label;const value=document.createElement('small');value.textContent='A confirmar';tx.append(name,value);const brand=label==='Sessão Google'?'google':label==='Autorização do Drive'?'drive':null;if(brand&&window.MI08Brand)row.append(window.MI08Brand(brand));row.append(tx);summary.append(row);fields[label]=value;}
+  const fields={},rows={};for(const label of ['Sessão Google','Autorização do Drive','Pasta principal','Subpastas']){const row=document.createElement('div');row.className='srow05';const tx=document.createElement('span');tx.className='tx';const name=document.createElement('strong');name.textContent=label;const value=document.createElement('small');value.textContent='A confirmar';tx.append(name,value);const brand=label==='Sessão Google'?'google':label==='Autorização do Drive'?'drive':null;if(brand&&window.MI08Brand)row.append(window.MI08Brand(brand));if(!brand){const symbol=document.createElement('span');symbol.className='mi08-brand';symbol.innerHTML=label==='Pasta principal'?ico('folder','#e8ad55'):ico('folder','#5085ee');row.append(symbol)}row.append(tx);const actions=document.createElement('div');actions.className='mi08-inline-actions';row.append(actions);summary.append(row);fields[label]=value;rows[label]=actions;}
   const summaryState=(session,driveState,folder,children)=>{for(const [k,v] of Object.entries({'Sessão Google':session,'Autorização do Drive':driveState,'Pasta principal':folder,'Subpastas':children})){fields[k].textContent=v;fields[k].style.color=/^(Conectada|Confirmada|Vinculada:|Prontas)/.test(v)?'var(--accent)':'';}};
   const drive=document.createElement('p');drive.textContent='Google Drive: autorização pendente.';
-  const advanced=document.createElement('details'),more=document.createElement('summary');more.textContent='Detalhes da conexão';advanced.append(more,drive,root);box.append(title,summary,note,sign,refresh,authorize,select,prepare,logout,advanced);main.prepend(box);
+  const advanced=document.createElement('details'),more=document.createElement('summary');more.textContent='Detalhes da conexão';advanced.append(more,drive,root);const heading=document.createElement('div');heading.className='mi08-compact-head';refresh.setAttribute('aria-label','Verificar conexão');refresh.title='Verificar conexão';refresh.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 0 0-15-2L3 8m0-5v5h5m-4 9a9 9 0 0 0 15 2l2-3m0 5v-5h-5"/></svg>';heading.append(title,refresh);rows['Sessão Google'].append(sign,logout);rows['Autorização do Drive'].append(authorize);rows['Pasta principal'].append(select);rows['Subpastas'].append(prepare);logout.hidden=authorize.hidden=select.hidden=prepare.hidden=true;box.append(heading,summary,note,advanced);main.prepend(box);
   const controls={box,note,sign,refresh,logout};active=controls;
   function render(r){
     if(active!==controls||!box.isConnected)return;
@@ -77,7 +77,7 @@
       }
     }finally{busy=false;if(active!==controls&&active?.box.isConnected)active.refresh.click()}
   }
-  sign.onclick=()=>run('signIn');refresh.onclick=()=>run('status');logout.onclick=()=>run('logout');authorize.onclick=()=>run('authorizeDrive');select.onclick=()=>run('selectRoot');prepare.onclick=()=>run('prepareFolders');
+  sign.onclick=()=>run('signIn');refresh.onclick=()=>run('status');logout.onclick=()=>{if(confirm('Desconectar a conta Google? Seus dados locais serão preservados.'))run('logout')};authorize.onclick=()=>run('authorizeDrive');select.onclick=()=>run('selectRoot');prepare.onclick=()=>run('prepareFolders');
   if(busy){sign.disabled=refresh.disabled=logout.disabled=authorize.disabled=select.disabled=prepare.disabled=true;note.textContent='Operação em andamento…'}else run('status');
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active?.box.isConnected&&!busy)active.refresh.click()});
