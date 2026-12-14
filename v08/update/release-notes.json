@@ -1,6 +1,6 @@
 [
-  "Rolagem interna: deslizamento sobre os cartões restaurado, sem mover cabeçalho e menu inferior.",
-  "Navegação Android: botão Voltar retorna às telas anteriores e protege alterações ainda não salvas.",
-  "Conta e Google Drive: ações compactas ao lado das informações correspondentes, ícones de pastas e verificação da conexão no cabeçalho.",
-  "Ajustes: controles de armazenamento, sincronização e atualizações reorganizados para aproveitar o espaço."
+  "Atualizador: informações de versão e tamanho do APK mais compactas, com ícones e espaçamento equilibrado.",
+  "Novidades: rolagem exclusiva dentro do quadro de alterações, com ícones por assunto.",
+  "Download: porcentagem real e quantidade baixada em relação ao tamanho total.",
+  "Instalação: indicação separada da verificação do APK e margens adaptadas às barras do Android."
 ]
