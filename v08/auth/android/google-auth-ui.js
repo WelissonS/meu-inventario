@@ -46,6 +46,7 @@
     prepare.disabled=r?.identityVerified!==true||r?.driveConnectionVerified!==true||r?.rootBound!==true||r?.foldersReady===true;
     root.textContent=r?.rootBound===true?'Pasta principal: '+r.rootName+' · Vinculada à conta Google.'+(r?.foldersReady===true?' Subpastas prontas.':' Subpastas pendentes.'):r?.driveConnectionVerified===true?'Selecione a pasta principal que você já criou no Drive.':'A pasta será procurada após a conexão com o Drive.';
     drive.textContent=r?.driveConnectionVerified===true?'Google Drive: conexão e conta confirmadas. Consulte Ajustes › Sincronização.':'Google Drive: conexão ainda não verificada.';
+    advanced.hidden=r?.identityVerified===true&&r?.driveConnectionVerified===true&&r?.rootBound===true&&r?.foldersReady===true;
     if(r?.ownerApprovalPending===true)note.textContent='Identidade recebida e verificada. Aguardando aprovação do proprietário; sessão não liberada.';
     else if(r?.identityVerified===true)note.textContent='Sessão verificada pelo servidor.';
     else if(r?.configured===true)note.textContent='Sem sessão verificada. O inventário local continua disponível.';
@@ -72,7 +73,7 @@
     }catch{
       if(active===controls&&box.isConnected){
         note.textContent=action==='prepareFolders'?'Preparação não confirmada. Verifique a conexão e retome no mesmo aparelho.':action==='selectRoot'?'Seleção não concluída. Verifique a conexão antes de tentar novamente.':action==='authorizeDrive'?'Não foi possível confirmar a autorização do Drive. Verifique a conta e tente novamente.':action==='logout'?'Não foi possível confirmar o encerramento. Tente novamente.':'Não foi possível confirmar a conexão. O servidor pode estar indisponível.';
-        summaryState('Não confirmada','Não confirmada','Não confirmada','A confirmar');
+        advanced.hidden=false;summaryState('Não confirmada','Não confirmada','Não confirmada','A confirmar');
         sign.hidden=false;sign.disabled=false;refresh.disabled=false;logout.hidden=false;logout.disabled=false;authorize.hidden=true;authorize.disabled=true;select.disabled=true;prepare.disabled=true;
       }
     }finally{busy=false;if(active!==controls&&active?.box.isConnected)active.refresh.click()}
