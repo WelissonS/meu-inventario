@@ -2,6 +2,10 @@
  const plugin=()=>window.Capacitor?.Plugins?.InventoryLocal;
  let busy=false;
  const primary=window.__inventoryNativeBoot?.primaryStorage==='sqlite';
+ function actionRow(heading,detail,button){
+  const row=document.createElement('div');row.className='mi08-action-row';
+  const copy=document.createElement('div');copy.className='mi08-action-copy';copy.append(heading,detail);row.append(copy,button);return row;
+ }
  function mount(){
    const layout=window.MI08;
    const localSlot=layout?.slot('local08'),syncSlot=layout?.slot('sync-manual08');
@@ -62,7 +66,7 @@
      }catch{copyNote.textContent=activationStarted?'Transição não confirmada nesta tela. Reabra o aplicativo para verificar.':'Cópia não confirmada. Nenhum dado anterior foi substituído.';if(activationStarted)location.reload()}
      finally{if(!activationStarted){for(const event of events)document.removeEventListener(event,block,true);busy=false;button.disabled=copy.disabled=false;}}
    };
-   box.append(title,note,button);if(!primary)box.append(copy,copyNote);
+   if(localSlot){box.classList.add('mi08-compact');button.textContent='Verificar';box.append(actionRow(title,note,button))}else box.append(title,note,button);if(!primary)box.append(copy,copyNote);
    if(primary&&!localSlot){
      const sync=document.createElement('button');sync.type='button';sync.textContent='Conferir sincronização no Drive';sync.disabled=busy;
      const status=document.createElement('p');status.setAttribute('role','status');status.textContent='Verificação experimental, sem enviar ou baixar produtos.';
@@ -242,19 +246,19 @@
        const advanced=document.createElement('details'),summary=document.createElement('summary');
        summary.textContent='Avançado · operações manuais experimentais';
        advanced.append(summary,send,sent,receive,received,publish,publication,recover,recovery);
-       box.replaceChildren(title,pair,paired,sync,status,advanced);
+       box.classList.add('mi08-compact');pair.textContent='Conferir';sync.textContent='Verificar';const syncTitle=document.createElement('h3');syncTitle.textContent='Pasta no Drive';box.replaceChildren(actionRow(title,paired,pair),actionRow(syncTitle,status,sync),advanced);
      }else box.append(sync,status,publish,publication,recover,recovery,pair,paired,send,sent,receive,received);
    }
    main.prepend(box);
    if(primary&&localSlot){
-     const usage=document.createElement('section');usage.className='card05 mi08-usage';
+     const usage=document.createElement('section');usage.className='card05 mi08-usage mi08-compact';
      const h=document.createElement('h3');h.textContent='Espaço do banco local';
      const total=document.createElement('p');total.className='mi08-usage-total';total.textContent='Medindo…';total.setAttribute('role','status');
      const meter=document.createElement('div');meter.className='mi08-usage-meter';meter.hidden=true;
      const database=document.createElement('span'),aux=document.createElement('span');meter.append(database,aux);
      const detail=document.createElement('p');detail.className='note05';
      const warning=document.createElement('p');warning.className='note05';warning.textContent='Somente arquivos SQLite. Fotos incorporadas já fazem parte do banco. Conversas, cache e outros arquivos ainda não foram medidos. Nenhuma limpeza automática é realizada.';
-     const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Medir novamente';
+     const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Medir';
      const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' KB':(n/1048576).toLocaleString('pt-BR',{maximumFractionDigits:2})+' MB';
      let measuring=false;
      async function measure(){
@@ -267,7 +271,7 @@
        }catch{total.textContent='Medição não confirmada';meter.hidden=true;detail.textContent='Tente novamente quando o armazenamento estiver disponível.'}
        finally{measuring=false;refresh.disabled=false}
      }
-     refresh.onclick=measure;usage.append(h,total,meter,detail,warning,refresh);main.prepend(usage);measure();
+     refresh.onclick=measure;usage.append(actionRow(h,total,refresh),meter,detail,warning);main.prepend(usage);measure();
    }
  }
  if(typeof settings05==='function'){
