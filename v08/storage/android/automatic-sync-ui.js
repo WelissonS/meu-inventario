@@ -131,7 +131,7 @@
   const main=window.MI08?window.MI08.slot('sync08'):document.querySelector('#main');
   if(!main||main.querySelector('#native-auto-settings'))return;
   const section=document.createElement('section');section.id='native-auto-settings';section.className='card05';
-  const title=document.createElement('h3');title.textContent='Sincronização automática';
+  const title=document.createElement('h3');title.textContent='Sincronização automática';const symbol=document.createElement('span');symbol.className='mi08-brand';symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7a9 9 0 0 0-15-2L3 8m0-5v5h5m-4 9a9 9 0 0 0 15 2l2-3m0 5v-5h-5"/></svg>';title.prepend(symbol);
   const note=document.createElement('p');note.id='native-auto-status';note.setAttribute('role','status');note.textContent=lastStatus;
   const toggle=document.createElement('button');toggle.type='button';toggle.textContent='Ativar sincronização automática';toggle.disabled=true;
   const switchRow=document.createElement('div');switchRow.className='srow05';switchRow.style.gridColumn='1/-1';
