@@ -1,6 +1,6 @@
 (() => {
  const plugin=()=>window.Capacitor?.Plugins?.InventoryGoogle;
- async function applyTop(){try{const r=await plugin()?.safeTop();if(Number.isFinite(r?.top)&&r.top>=0&&r.top<=160)document.documentElement.style.setProperty('--inventory-native-top',r.top+'px')}catch{}}
+ async function applyTop(){try{const r=await plugin()?.safeTop();if(Number.isFinite(r?.top)&&r.top>=0&&r.top<=160)document.documentElement.style.setProperty('--inventory-native-top',r.top+'px');if(Number.isFinite(r?.bottom)&&r.bottom>=0&&r.bottom<=160)document.documentElement.style.setProperty('--inventory-native-bottom',r.bottom+'px')}catch{}}
  addEventListener('resize',applyTop);addEventListener('orientationchange',applyTop);document.addEventListener('visibilitychange',()=>{if(!document.hidden)applyTop()});applyTop();
  let active=null, busy=false;
  // Reconnect once when the app opens, even before Ajustes is visited.
