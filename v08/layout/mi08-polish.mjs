@@ -38,7 +38,7 @@ export function applyPolish(html){
  const modeStart=html.indexOf(' const modeUI=()=>',start),modeEnd=html.indexOf(' mode.onchange=',modeStart);
  if(modeStart<0||modeEnd<modeStart)throw Error('mode anchor');
  const mode=html.slice(modeStart,modeEnd).replaceAll("chatMode07==='openrouter'","chatMode07!=='local'").replaceAll("chatMode07!=='openrouter'","chatMode07==='local'").replace("chatMode07==='local'?'Consulta no aparelho, sem consumo de créditos.':","chatMode07==='auto'?'Consultas simples do estoque ficam no aparelho. Outras perguntas usam a IA protegida, com confirmação.':chatMode07==='local'?'Consulta no aparelho, sem consumo de créditos.':");
- html=html.slice(0,modeStart)+mode.replace(/chatRemoteBusy07\?'Aguardando resposta\. Não envie novamente\.':[^;]+;/,"chatRemoteBusy07?'Aguardando resposta. Não envie novamente.':'';")+html.slice(modeEnd);
+ html=html.slice(0,modeStart)+mode.replace(/chatRemoteBusy07\?'Aguardando resposta\. Não envie novamente\.':[^;]+;/,"chatRemoteBusy07?'Aguardando resposta. Não envie novamente.':''};")+html.slice(modeEnd);
  once("for(const q of ['Resumo do estoque','Vencimentos','Em uso','Reposição'])","for(const q of ['Resumo do estoque','Vencimentos'])");
  once("b.textContent=q;b.onclick=()=>send(q,true);","b.innerHTML=(q==='Resumo do estoque'?"+JSON.stringify(icons.box)+":"+JSON.stringify(icons.cal)+")+(q==='Resumo do estoque'?'Meu estoque':q);b.onclick=()=>send(q,true);");
 
