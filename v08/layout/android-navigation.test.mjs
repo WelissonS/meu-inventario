@@ -13,18 +13,26 @@ function fixture(){
  runInNewContext(code,ctx);
  return {ctx,main,back:ctx.window.__inventoryAndroidBack,confirm:v=>confirmResult=v,confirmed:()=>confirmed,dialog(id){modal=new Dialog();modal.id=id;modal.isConnected=true;modal.showModal();return modal},popup(v){popup=v}};
 }
-test('back restores previous tab, filters, scroll and settings hierarchy',()=>{
- const f=fixture(),{ctx,main,back}=f;
- ctx.go('Produtos','Estoque','Capilares');main.scrollTop=123;ctx.query='teste';
- ctx.go('Ajustes');ctx.openSet06('conta08');assert.equal(back(),'handled');assert.equal(ctx.set06,null);
- assert.equal(back(),'handled');assert.equal(ctx.view,'Produtos');assert.equal(ctx.filter,'Estoque');assert.equal(ctx.family,'Capilares');assert.equal(ctx.query,'teste');assert.equal(main.scrollTop,123);
+test('back follows parent levels and never replays a trail of visited tabs',()=>{
+ const f=fixture(),{ctx,back}=f;
+ for(let i=0;i<20;i++)for(const tab of ['Produtos','Assistente','Alertas','Ajustes'])ctx.go(tab);
+ ctx.openSet06('conta08');assert.equal(back(),'handled');assert.equal(ctx.set06,null);assert.equal(ctx.view,'Ajustes');
  assert.equal(back(),'handled');assert.equal(ctx.view,'Início');f.confirm(false);assert.equal(back(),'handled');f.confirm(true);assert.equal(back(),'exit');assert.equal(f.confirmed(),2);
+});
+test('leaving a settings section clears its route',()=>{
+ const f=fixture();f.ctx.go('Ajustes');f.ctx.openSet06('conta08');f.ctx.go('Alertas');f.ctx.go('Ajustes');assert.equal(f.ctx.set06,null);
+});
+test('editing reached from alerts returns to product, alerts, home and only then exit',()=>{
+ const f=fixture();f.ctx.go('Alertas');const d=f.dialog('dlg');let editing=true;
+ d.querySelector=s=>s.startsWith('input')?(editing?{}:null):editing?{disabled:false,click(){editing=false}}:null;
+ f.confirm(false);f.back();assert.equal(editing,true);f.confirm(true);f.back();assert.equal(editing,false);assert.equal(d.open,true);
+ f.back();assert.equal(d.open,false);assert.equal(f.ctx.view,'Alertas');f.back();assert.equal(f.ctx.view,'Início');assert.equal(f.back(),'exit');
 });
 test('modal and popup close before navigating, editing asks confirmation',()=>{
  const f=fixture();f.ctx.go('Produtos');const d=f.dialog('dlg');d.querySelector=s=>s.startsWith('input')?{}:null;f.confirm(false);f.back();assert.equal(d.open,true);f.confirm(true);f.back();assert.equal(d.open,false);assert.equal(f.ctx.view,'Produtos');
  const pop={open:true};f.popup(pop);f.back();assert.equal(pop.open,false);f.popup(null);f.back();assert.equal(f.ctx.view,'Início');
 });
-test('pending writes prevent navigation and the settings arrow consumes history',()=>{
+test('pending writes prevent navigation and the settings arrow returns to parent',()=>{
  const f=fixture();f.ctx.go('Ajustes');f.ctx.openSet06('conta08');f.ctx.closeSet06();f.ctx.localSessionHeld07=true;assert.equal(f.back(),'handled');assert.equal(f.ctx.view,'Ajustes');f.ctx.localSessionHeld07=false;assert.equal(f.back(),'handled');assert.equal(f.ctx.view,'Início');
 });
 test('compact actions retain real handlers and the native back callback is local',async()=>{
