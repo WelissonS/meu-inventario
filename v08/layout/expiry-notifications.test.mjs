@@ -1,0 +1,27 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {Script} from 'node:vm';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+test('native reminders use local verified inventory, opt-in permission and persistent inexact scheduling',async()=>{
+ const job=await read('../android/InventoryExpiryJob.java');
+ const plugin=await read('../android/InventoryExpiryPlugin.java');
+ const build=await read('../android/prepare-native.mjs');
+ const boot=await read('../storage/integrate-primary.mjs');
+ const ui=await read('../android/expiry-ui.js');
+ assert.match(job,/setPeriodic\(24\*60\*60\*1000L\)\.setPersisted\(true\)/);
+ assert.match(job,/store\.read\(\)/);
+ assert.match(job,/parse\(row\.optString\("afterOpening"\)\)/);
+ assert.match(job,/soon\.removeAll\(expired\)/);
+ assert.match(job,/lastNotice/);
+ assert.match(job,/VISIBILITY_PRIVATE/);
+ assert.doesNotMatch(job,/\.commit\(raw|https?:\/\/|URLConnection/);
+ assert.match(plugin,/requestPermissionForAlias\("notifications",call,"permissionResult"\)/);
+ assert.match(plugin,/InventoryExpiryJob\.stop\(getContext\(\)\)/);
+ assert.match(build,/android.permission.BIND_JOB_SERVICE/);
+ assert.match(build,/android.permission.RECEIVE_BOOT_COMPLETED/);
+ assert.match(boot,/if\(result\.primaryStorage==='sqlite'\)await load\('inventory-expiry-ui.js'\)/);
+ assert.match(ui,/set06!=='alertas'/);
+ assert.match(ui,/data-test/);
+ new Script(ui);
+});
