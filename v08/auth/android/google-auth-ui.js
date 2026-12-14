@@ -28,21 +28,21 @@
   const prepare=document.createElement('button');prepare.type='button';prepare.textContent='Preparar subpastas';prepare.disabled=true;
   const root=document.createElement('p');root.setAttribute('role','status');
   const summary=document.createElement('div');summary.className='list05';summary.style.gridColumn='1/-1';
-  const fields={};for(const label of ['Sessão Google','Autorização do Drive','Pasta principal','Subpastas']){const row=document.createElement('div');row.className='srow05';const tx=document.createElement('span');tx.className='tx';const name=document.createElement('strong');name.textContent=label;const value=document.createElement('small');value.textContent='A confirmar';tx.append(name,value);row.append(tx);summary.append(row);fields[label]=value;}
-  const summaryState=(session,driveState,folder,children)=>{for(const [k,v] of Object.entries({'Sessão Google':session,'Autorização do Drive':driveState,'Pasta principal':folder,'Subpastas':children}))fields[k].textContent=v;};
+  const fields={};for(const label of ['Sessão Google','Autorização do Drive','Pasta principal','Subpastas']){const row=document.createElement('div');row.className='srow05';const tx=document.createElement('span');tx.className='tx';const name=document.createElement('strong');name.textContent=label;const value=document.createElement('small');value.textContent='A confirmar';tx.append(name,value);const brand=label==='Sessão Google'?'google':label==='Autorização do Drive'?'drive':null;if(brand&&window.MI08Brand)row.append(window.MI08Brand(brand));row.append(tx);summary.append(row);fields[label]=value;}
+  const summaryState=(session,driveState,folder,children)=>{for(const [k,v] of Object.entries({'Sessão Google':session,'Autorização do Drive':driveState,'Pasta principal':folder,'Subpastas':children})){fields[k].textContent=v;fields[k].style.color=/^(Conectada|Confirmada|Vinculada:|Prontas)/.test(v)?'var(--accent)':'';}};
   const drive=document.createElement('p');drive.textContent='Google Drive: autorização pendente.';
-  box.append(title,summary,note,drive,root,sign,refresh,authorize,select,prepare,logout);main.prepend(box);
+  const advanced=document.createElement('details'),more=document.createElement('summary');more.textContent='Detalhes da conexão';advanced.append(more,drive,root);box.append(title,summary,note,sign,refresh,authorize,select,prepare,logout,advanced);main.prepend(box);
   const controls={box,note,sign,refresh,logout};active=controls;
   function render(r){
     if(active!==controls||!box.isConnected)return;
     summaryState(r?.identityVerified===true?'Conectada':r?.ownerApprovalPending===true?'Aguardando aprovação':r?.configured===true?'Desconectada':'Aguardando configuração',r?.driveConnectionVerified===true?'Confirmada':'Não confirmada',r?.rootBound===true?'Vinculada: '+String(r.rootName||'Pasta principal'):'Não confirmada',r?.foldersReady===true?'Prontas':r?.rootBound===true?'Pendentes':'A confirmar');
-    sign.disabled=r?.configured!==true||r?.identityVerified===true;
-    logout.disabled=r?.identityVerified!==true;
+    sign.disabled=r?.configured!==true||r?.identityVerified===true;sign.hidden=r?.identityVerified===true;
+    logout.disabled=r?.identityVerified!==true;logout.hidden=r?.identityVerified!==true;
     refresh.disabled=false;
-    authorize.disabled=r?.identityVerified!==true;
+    authorize.disabled=r?.identityVerified!==true;authorize.hidden=r?.identityVerified!==true||r?.driveConnectionVerified===true;
     select.disabled=r?.identityVerified!==true||r?.driveConnectionVerified!==true||r?.rootBound===true;
-    select.hidden=r?.rootBound===true;
-    prepare.hidden=r?.rootBound!==true||r?.foldersReady===true;
+    select.hidden=r?.identityVerified!==true||r?.driveConnectionVerified!==true||r?.rootBound===true;
+    prepare.hidden=r?.identityVerified!==true||r?.rootBound!==true||r?.foldersReady===true;
     prepare.disabled=r?.identityVerified!==true||r?.driveConnectionVerified!==true||r?.rootBound!==true||r?.foldersReady===true;
     root.textContent=r?.rootBound===true?'Pasta principal: '+r.rootName+' · Vinculada à conta Google.'+(r?.foldersReady===true?' Subpastas prontas.':' Subpastas pendentes.'):r?.driveConnectionVerified===true?'Selecione a pasta principal que você já criou no Drive.':'A pasta será procurada após a conexão com o Drive.';
     drive.textContent=r?.driveConnectionVerified===true?'Google Drive: conexão e conta confirmadas. Consulte Ajustes › Sincronização.':'Google Drive: conexão ainda não verificada.';
@@ -73,7 +73,7 @@
       if(active===controls&&box.isConnected){
         note.textContent=action==='prepareFolders'?'Preparação não confirmada. Verifique a conexão e retome no mesmo aparelho.':action==='selectRoot'?'Seleção não concluída. Verifique a conexão antes de tentar novamente.':action==='authorizeDrive'?'Não foi possível confirmar a autorização do Drive. Verifique a conta e tente novamente.':action==='logout'?'Não foi possível confirmar o encerramento. Tente novamente.':'Não foi possível confirmar a conexão. O servidor pode estar indisponível.';
         summaryState('Não confirmada','Não confirmada','Não confirmada','A confirmar');
-        sign.disabled=false;refresh.disabled=false;logout.disabled=false;authorize.disabled=false;select.disabled=true;prepare.disabled=true;
+        sign.hidden=false;sign.disabled=false;refresh.disabled=false;logout.hidden=false;logout.disabled=false;authorize.hidden=true;authorize.disabled=true;select.disabled=true;prepare.disabled=true;
       }
     }finally{busy=false;if(active!==controls&&active?.box.isConnected)active.refresh.click()}
   }
