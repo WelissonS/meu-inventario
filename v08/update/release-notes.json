@@ -1,7 +1,6 @@
 [
-  "Interface Android: barras de rolagem ocultas, navegação independente e efeito de esticar desativado.",
-  "Assistente: campo de mensagem separado dos atalhos, ícones alinhados e seta de envio redesenhada.",
-  "Conversas salvas: lista direta, contador e exclusão individual com confirmação.",
-  "Produtos e ajustes: espaçamento dos filtros e distribuição em colunas no tablet.",
-  "Atualizador: versão e tamanho com ícones, novidades por assunto e ações fixas. O novo visual aparece nas próximas atualizações após instalar esta versão."
+  "Rolagem interna: deslizamento sobre os cartões restaurado, sem mover cabeçalho e menu inferior.",
+  "Navegação Android: botão Voltar retorna às telas anteriores e protege alterações ainda não salvas.",
+  "Conta e Google Drive: ações compactas ao lado das informações correspondentes, ícones de pastas e verificação da conexão no cabeçalho.",
+  "Ajustes: controles de armazenamento, sincronização e atualizações reorganizados para aproveitar o espaço."
 ]
