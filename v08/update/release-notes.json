@@ -1,8 +1,7 @@
 [
-  "Assistente com aparência de conversa, histórico recolhido, atalhos e modo automático para consultas simples do inventário.",
-  "Ajustes agrupados em Conta e armazenamento, Preferências e Sistema.",
-  "Indicador de sincronização somente nos Ajustes, sem alterar a sincronização automática.",
-  "Central de serviços, identificação visual do Google, Drive e GitHub e controles avançados recolhidos.",
-  "Medição real dos arquivos SQLite; demais arquivos ainda não incluídos.",
-  "Fotografias e pesquisas ainda usam a página protegida; anexos diretos e ditado permanecem pendentes."
+  "Interface Android: barras de rolagem ocultas, navegação independente e efeito de esticar desativado.",
+  "Assistente: campo de mensagem separado dos atalhos, ícones alinhados e seta de envio redesenhada.",
+  "Conversas salvas: lista direta, contador e exclusão individual com confirmação.",
+  "Produtos e ajustes: espaçamento dos filtros e distribuição em colunas no tablet.",
+  "Atualizador: versão e tamanho com ícones, novidades por assunto e ações fixas. O novo visual aparece nas próximas atualizações após instalar esta versão."
 ]
