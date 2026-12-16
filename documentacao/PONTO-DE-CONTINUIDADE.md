@@ -24,3 +24,9 @@ PR #1 concluído em 6188eff94eb871743eca778d759cfb8704e81f7d; seis arquivos conf
 - Não alterar site, branch de distribuição ou inventário real. Não considerar o problema de microfone resolvido antes da confirmação física. Nenhuma autorização nova de release.
 
 - Referência funcional: [57b69c5](https://github.com/WelissonS/meu-inventario/commit/57b69c5e734fb1fdd9def03db6547932303e60b0). Readback da branch confirmou commit e oito arquivos; [CI 49829472349](undefined): in_progress, sem conclusão. Sem teste em aparelho. A documentação central é proposta separada, sem importar código Android à main.
+
+## 16/12/2026 — avanço da trilha Android
+- Ditado: [CI 49829472349](https://github.com/WelissonS/meu-inventario/actions/runs/49829472349) concluído com sucesso (testes, Chromium e APK debug); aceitação física pendente.
+- Rotação APK: imagens locais e HTTPS legíveis por CORS, sem proxy ou credenciais, JPEG em fundo branco e até 600px, limite de espera 12s; erro mantém foto original. Cadastro usa rascunho; ficha existente ganha prévia, desfazer e salvamento explícito, com verificação de identidade/fotos antes de aplicar. URLs bloqueadas exigem escolher a imagem pela galeria; não garante acesso a todas as lojas. Conferir CI do HEAD dev/v08-native-navigation; corrigir regressões antes de avançar. Após aprovação, retomar caminho Drive; teste físico de ditado e rotação somente após autorização de distribuição. Site segue adiado.
+
+- Commit funcional: [fd69eb7](https://github.com/WelissonS/meu-inventario/commit/fd69eb771e77844beb7b3c48de0775d71eae5e5e). CI 49831487758: in_progress, sem conclusão. Sem publicação ou teste físico.

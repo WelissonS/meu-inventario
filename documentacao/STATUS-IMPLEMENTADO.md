@@ -39,3 +39,9 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 - Correção candidata de ditado: substituir exigência transitória de foco da janela por estado RESUMED e atividade válida; conservar checagem de foco para clipboard. Distinguir ausência de serviço, bloqueio de segurança, cancelamento e fala vazia; preservar rascunho e não enviar automaticamente. Acrescentados testes de regressão em mi08-polish.test.mjs. Causa no aparelho ainda não confirmada. CI e teste físico pendentes na criação do commit. Nenhuma versão distribuída.
 
 - Referência funcional: [57b69c5](https://github.com/WelissonS/meu-inventario/commit/57b69c5e734fb1fdd9def03db6547932303e60b0). Readback da branch confirmou commit e oito arquivos; [CI 49829472349](undefined): in_progress, sem conclusão. Sem teste em aparelho. A documentação central é proposta separada, sem importar código Android à main.
+
+## 16/12/2026 — rotação de fotos Android
+- Ditado: [CI 49829472349](https://github.com/WelissonS/meu-inventario/actions/runs/49829472349) concluído com sucesso (testes, Chromium e APK debug); aceitação física pendente.
+- Rotação APK: imagens locais e HTTPS legíveis por CORS, sem proxy ou credenciais, JPEG em fundo branco e até 600px, limite de espera 12s; erro mantém foto original. Cadastro usa rascunho; ficha existente ganha prévia, desfazer e salvamento explícito, com verificação de identidade/fotos antes de aplicar. URLs bloqueadas exigem escolher a imagem pela galeria; não garante acesso a todas as lojas. Testes unitários e Chromium com origens fictícias acrescentados; CI do novo SHA e teste físico pendentes. Base 57b69c5, sem release.
+
+- Commit funcional: [fd69eb7](https://github.com/WelissonS/meu-inventario/commit/fd69eb771e77844beb7b3c48de0775d71eae5e5e). CI 49831487758: in_progress, sem conclusão. Sem publicação ou teste físico.

@@ -40,3 +40,9 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 - [ ] Ditado: candidata de correção do foco transitório e mensagens de erro em staging; verificar CI e testar em aparelho. Depois rotação remota, caminho Drive, ficha e notificações. Release exige autorização.
 
 - Referência funcional: [57b69c5](https://github.com/WelissonS/meu-inventario/commit/57b69c5e734fb1fdd9def03db6547932303e60b0). Readback da branch confirmou commit e oito arquivos; [CI 49829472349](undefined): in_progress, sem conclusão. Sem teste em aparelho. A documentação central é proposta separada, sem importar código Android à main.
+
+## Adendo — rotação Android
+- [x] CI e build debug da correção de ditado aprovados (49829472349); aparelho pendente.
+- [ ] Rotação local/remota com prévia, desfazer e confirmação implementada em staging; validar CI e aparelho, incluindo CORS bloqueado e foto original mantida. Depois caminho Drive.
+
+- Commit funcional: [fd69eb7](https://github.com/WelissonS/meu-inventario/commit/fd69eb771e77844beb7b3c48de0775d71eae5e5e). CI 49831487758: in_progress, sem conclusão. Sem publicação ou teste físico.

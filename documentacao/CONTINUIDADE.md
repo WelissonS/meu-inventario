@@ -31,3 +31,9 @@ Data / objetivo / branch e SHA funcional / alterações / decisões e autorizaç
 - Candidata de correção: ditado usa estado de atividade retomada em vez de foco transitório após confirmação; mensagens distintas para ausência de serviço, bloqueio e falhas; preserva rascunho e exige envio manual. Testes adicionados para consentimento, ocupado, cancelamento, erros, desconexão, limite e fallback. CI de staging sem publicação deve ser consultado; teste físico pendente. Não afirmar causa confirmada. Nenhuma modificação de site, dados, serviços ou distribuição.
 
 - Referência funcional: [57b69c5](https://github.com/WelissonS/meu-inventario/commit/57b69c5e734fb1fdd9def03db6547932303e60b0). Readback da branch confirmou commit e oito arquivos; [CI 49829472349](undefined): in_progress, sem conclusão. Sem teste em aparelho. A documentação central é proposta separada, sem importar código Android à main.
+
+## 16/12/2026 — rotação Android e confirmação do ditado
+- Ditado: [CI 49829472349](https://github.com/WelissonS/meu-inventario/actions/runs/49829472349) concluído com sucesso (testes, Chromium e APK debug); aceitação física pendente.
+- Base 57b69c5, dev/v08-native-navigation. Rotação APK: imagens locais e HTTPS legíveis por CORS, sem proxy ou credenciais, JPEG em fundo branco e até 600px, limite de espera 12s; erro mantém foto original. Cadastro usa rascunho; ficha existente ganha prévia, desfazer e salvamento explícito, com verificação de identidade/fotos antes de aplicar. URLs bloqueadas exigem escolher a imagem pela galeria; não garante acesso a todas as lojas. Testes de regressão e Chromium fictício adicionados; novo CI pendente. Sem publicação, alterações no site ou dados oficiais. Próximo: validar CI, caminho Drive.
+
+- Commit funcional: [fd69eb7](https://github.com/WelissonS/meu-inventario/commit/fd69eb771e77844beb7b3c48de0775d71eae5e5e). CI 49831487758: in_progress, sem conclusão. Sem publicação ou teste físico.
