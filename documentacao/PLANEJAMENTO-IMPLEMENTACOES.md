@@ -71,3 +71,6 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## Adendo — limitadores do assistente
 - [ ] Núcleo OpenRouter compartilhado com adaptação de sessão nativa, testes fictícios de quota e reserva; conferir CI, transporte Android, configuração isolada e validação real autorizada.
+
+## Adendo — transporte Android do assistente
+- [ ] Transporte status/chat e validação nativa em staging; verificar CI, execução simulada, isolamento de cookies e bridge/UI antes de ativar.

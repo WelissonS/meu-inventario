@@ -9,6 +9,7 @@ await mkdir(pkg,{recursive:true});
 for(const file of ['InventoryInputPlugin.java','InventoryExpiryPlugin.java','InventoryExpiryJob.java'])await copyFile(resolve(root,'v08/android',file),resolve(pkg,file));
 await copyFile(resolve(src,'InventoryGooglePlugin.java'),resolve(pkg,'InventoryGooglePlugin.java'));
 await copyFile(resolve(src,'InventoryAuthTransport.java'),resolve(pkg,'InventoryAuthTransport.java'));
+await copyFile(resolve(src,'InventoryAssistantTransport.java'),resolve(pkg,'InventoryAssistantTransport.java'));
 await copyFile(resolve(src,'InventoryDriveAuthorization.java'),resolve(pkg,'InventoryDriveAuthorization.java'));
 for(const file of ['InventoryDriveRoot.java','InventoryDrivePath.java','InventoryDriveDiscovery.java','InventoryDriveFolderTransport.java','InventoryDriveProvision.java','InventoryTrialOutbox.java','InventoryTrialPublisher.java','InventoryTrialCheckpoint.java'])await copyFile(resolve(root,'v08/drive/android',file),resolve(pkg,file));
 for(const file of ['InventoryLocalStore.java','InventoryLocalPlugin.java'])await copyFile(resolve(root,'v08/storage/android',file),resolve(pkg,file));

@@ -1,0 +1,26 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+test('native assistant transport uses fixed HTTPS, private session, validated consent and no redirects',async()=>{
+ const [transport,auth,prepare,plugin]=await Promise.all(['../auth/android/InventoryAssistantTransport.java','../auth/android/InventoryAuthTransport.java','../android/prepare-native.mjs','../auth/android/InventoryGooglePlugin.java'].map(read));
+ assert.match(transport,/https:\/\/meu-inventario-api\.welissonsantos-wsgj\.workers\.dev\/v08\/native-assistant\//);
+ assert.match(transport,/setInstanceFollowRedirects\(false\)/);
+ assert.match(transport,/setFixedLengthStreamingMode\(bytes.length\)/);
+ assert.match(transport,/!freeConfirmed\|\|messages==null/);
+ assert.match(transport,/bytes>6000/);
+ assert.match(transport,/MAX_RESPONSE=65536/);
+ assert.match(transport,/CookieHandler\.getDefault\(\)!=null/);
+ assert.match(transport,/Boolean\.FALSE\.equals\(r\.opt\("paidFallback"\)\)/);
+ assert.match(transport,/Boolean\.FALSE\.equals\(r\.opt\("automaticRetry"\)\)/);
+ assert.match(transport,/Boolean\.FALSE\.equals\(r\.opt\("inventoryWritesEnabled"\)\)/);
+ assert.match(transport,/nvidia\/nemotron-3\.5-super-vl:free/);
+ assert.match(transport,/code==429/);
+ assert.match(transport,/expiresAt<=System\.currentTimeMillis\(\)/);
+ assert.match(transport,/return validated\(new JSONObject\(json\),chat\)/);
+ assert.match(auth,/InventoryAssistantTransport\.request\(sessionToken,expiresAt,body\)/);
+ assert.match(auth,/InventoryAssistantTransport\.request\(sessionToken,expiresAt,null\)/);
+ assert.match(prepare,/InventoryAssistantTransport\.java/);
+ assert.doesNotMatch(plugin,/assistantSend|assistantStatus/);
+ assert.doesNotMatch(transport,/setDefault\(|Log\.|System\.out|return r;/);
+});

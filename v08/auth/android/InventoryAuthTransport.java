@@ -191,6 +191,17 @@ final class InventoryAuthTransport {
         return new State(true, false, expiresAt);
     }
 
+    // Internal only; bridge activation and user confirmation are a separate step.
+    synchronized JSONObject assistantStatus() throws Exception {
+        restore();
+        return InventoryAssistantTransport.request(sessionToken,expiresAt,null);
+    }
+    synchronized JSONObject assistantSend(org.json.JSONArray messages,boolean freeConfirmed) throws Exception {
+        restore();
+        JSONObject body=InventoryAssistantTransport.payload(messages,freeConfirmed);
+        return InventoryAssistantTransport.request(sessionToken,expiresAt,body);
+    }
+
     synchronized void logout() throws Exception {
         restore();
         if (sessionToken == null || expiresAt <= System.currentTimeMillis()) { clearSaved(); return; }
