@@ -153,3 +153,29 @@ test('product ficha actions use original handlers and escape barcode and product
  const unit=source.slice(source.indexOf('function unit0613(x,cls){'),source.indexOf('function src0613(a){'));
  assert.match(unit,/Lote: \$\{E\(x\.lot\)\}/);assert.match(unit,/remaining03/);assert.match(unit,/finish/);assert.match(unit,/move/);
 });
+
+test('Android assistant handoff copies only explicit bounded drafts and preserves protected origin',async()=>{
+ const native=await readFile(new URL('../android/InventoryInputPlugin.java',import.meta.url),'utf8');
+ const copy=native.slice(native.indexOf('public void copyDraft('),native.indexOf('public void dictate('));
+ assert.match(copy,/text.length\(\)>600/);assert.match(copy,/Lifecycle\.State\.RESUMED/);
+ assert.match(copy,/setPrimaryClip\(clip\)/);assert.match(copy,/EXTRA_IS_SENSITIVE/);
+ assert.doesNotMatch(copy,/https?:|startActivity|fetch\(/);
+ const start=source.indexOf('(function polishRuntime(){'),end=source.indexOf('hydrate04();\nrender();',start);
+ const writes=[],webWrites=[];
+ const win={Capacitor:{isNativePlatform:()=>true,Plugins:{InventoryInput:{copyDraft:async payload=>{writes.push(payload.text);return {copied:true}}}}}};
+ const ctx={window:win,location:{origin:'https://localhost'},navigator:{clipboard:{writeText:async t=>webWrites.push(t)}},settings06:()=>{},cloudReadSettings07:()=>'',document:{addEventListener(){}}};
+ runInNewContext(source.slice(start,end),ctx);
+ assert.equal(win.MI08NativeAssistant(),true);
+ await assert.rejects(()=>win.MI08CopyDraft(''));await assert.rejects(()=>win.MI08CopyDraft('x'.repeat(601)));
+ assert.deepEqual(writes,[]);await win.MI08CopyDraft('rascunho fictício');assert.deepEqual(writes,['rascunho fictício']);assert.deepEqual(webWrites,[]);
+ win.Capacitor.Plugins.InventoryInput.copyDraft=async()=>({copied:false});
+ await assert.rejects(()=>win.MI08CopyDraft('falha'));assert.deepEqual(webWrites,[]);
+ ctx.location.origin='https://welissons.github.io';await win.MI08CopyDraft('web');assert.deepEqual(webWrites,['web']);
+ const draft=source.slice(source.indexOf('function openAssistantDraft07'),source.indexOf('function openAssistantInventoryContext07'));
+ assert.match(draft,/MI08NativeAssistant\(\)/);assert.match(draft,/MI08CopyDraft\(text\)/);
+ assert.match(draft,/noopener noreferrer/);assert.doesNotMatch(draft,/fetch\(|app-chat|encodeURIComponent\(text\)/);
+ const direct=source.slice(source.indexOf('async function chatAppStatus07'),source.indexOf('async function chatRemoteSend07'));
+ assert.match(direct,/location.origin!=='https:\/\/welissons.github.io'/);
+ assert.match(direct,/p.paidFallback!==false/);assert.match(direct,/freeConfirmed:true/);
+ assert.match(source,/chatDirectReady07\|\|window.MI08NativeAssistant\(\)/);
+});

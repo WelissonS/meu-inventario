@@ -56,3 +56,8 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 ## Adendo — notificações Android
 - [x] Ficha de produto compilada e testada em CI 49833115457; teste em aparelho pendente.
 - [ ] Recuperação de agendamento persistido, estado verificável, ícone e atalho de som/permissões implementados em staging; validar CI, reinício e entrega real. Próximo: IA e sincronização.
+
+## Adendo — assistente Android
+- [x] CI de notificações 49834607960 aprovada; aparelho pendente.
+- [ ] Transferência nativa de rascunho e importação revisada implementadas, CI/aparelho pendentes.
+- [ ] Contrato direto nativo entre autenticação e gateway, autorização de publicação, limites existentes e testes simulados/real autorizado; não confundir rascunho com chat direto.

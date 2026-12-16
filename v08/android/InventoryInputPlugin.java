@@ -31,6 +31,31 @@ public class InventoryInputPlugin extends Plugin {
             } catch(Exception e) {call.reject("Não foi possível ler o texto copiado.","clipboard_unavailable");}
         });
     }
+    // Only an explicit tap/confirmation may copy a bounded assistant draft.
+    @PluginMethod public void copyDraft(PluginCall call) {
+        final String text=call.getString("text");
+        final Activity activity=getActivity();
+        if(activity==null||text==null||text.trim().isEmpty()||text.length()>600){
+            call.reject("Rascunho inválido.","clipboard_invalid");return;
+        }
+        activity.runOnUiThread(()->{
+            try{
+                if(activity.isFinishing()||activity.isDestroyed()||
+                   !getActivity().getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+                    throw new IllegalStateException();
+                ClipboardManager manager=(ClipboardManager)getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                if(manager==null)throw new IllegalStateException();
+                ClipData clip=ClipData.newPlainText("Rascunho do assistente",text);
+                if(android.os.Build.VERSION.SDK_INT>=33){
+                    android.os.PersistableBundle extras=new android.os.PersistableBundle();
+                    extras.putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE,true);
+                    clip.getDescription().setExtras(extras);
+                }
+                manager.setPrimaryClip(clip);
+                JSObject out=new JSObject();out.put("copied",true);call.resolve(out);
+            }catch(Exception e){call.reject("Não foi possível copiar o rascunho.","clipboard_unavailable");}
+        });
+    }
     @PluginMethod public void dictate(PluginCall call) {
         if(!speaking.compareAndSet(false,true)){call.reject("Ditado em andamento.","busy");return;}
         final Activity activity=getActivity();
