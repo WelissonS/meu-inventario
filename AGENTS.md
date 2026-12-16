@@ -3,7 +3,7 @@
 Válido para qualquer agente, colaborador ou conversa com acesso autorizado. O repositório é a fonte central; memória e mensagens são evidências auxiliares, nunca pré-requisitos. Respeite as instruções atuais do proprietário e as permissões da conta. Este arquivo não concede acesso nem autorização a operações sensíveis.
 
 ## Antes de qualquer tarefa
-1. Ler este arquivo e os quatro documentos em [documentacao](documentacao/). Durante a implantação inicial, se não estiverem na main, consultar a branch docs/continuidade e seu PR aberto. Identificar conta/repositório, branch alvo e HEAD atual.
+1. Ler este arquivo e os quatro documentos em [documentacao](documentacao/). A fonte central é a main; consultar também PRs e branches de trabalho para alterações ainda não incorporadas. Identificar conta/repositório, branch alvo e HEAD atual.
 2. Conferir branches, commits recentes (inclusive de outras conversas), PRs, diffs, código relevante e resultados GitHub Actions/status para os SHAs exatos. Conferir ambiente implantado separadamente quando pertinente. Não assumir que o código publicado no GitHub chegou ao dispositivo.
 3. Resolver divergências com evidência recente, nunca retornar a uma versão antiga para coincidir com o relatório. Se não conseguir verificar, registrar “não confirmado”, fonte e bloqueio. Nunca inventar sucesso ou funcionalidade.
 

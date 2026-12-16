@@ -1,7 +1,7 @@
 # Ponto de continuidade — 16/12/2026
 
 ## Onde estamos
-Última tarefa: formalizar continuidade permanente no GitHub, sem nova publicação funcional. Documentação central inicialmente preparada em docs/continuidade, baseada no main a6c29d03e28fd60a83adcdff04d0358d51a5134e. Enquanto PR de documentação não for integrado, consultar esta branch. Antes de qualquer ação, verificar se o PR/HEAD mudou.
+Última tarefa: formalizar continuidade permanente no GitHub, sem nova publicação funcional. Documentação preparada em docs/continuidade, baseada no main a6c29d03e28fd60a83adcdff04d0358d51a5134e; integração à main autorizada expressamente pelo proprietário em 16/12/2026 via PR #1. Antes de qualquer ação, verificar HEAD e estado do PR.
 
 ## Próxima ação concreta (prioridade)
 1. Verificar status da entrega da galeria web no GitHub Pages (código main já contém a função; entrega não confirmada). Comparar index.html servido com blob funcional d5aa97993756a3161c7b9d09c9889d20c8101308 ou marcadores mountGallery07/editLinkReview07. Não disparar publicação. Se ainda indisponível, diagnosticar deploy/cache sem limpar dados. Pedir teste físico somente se necessário: link real de produto, cadastrar/editar, fotos, manter capa, confirmar dados protegidos.
@@ -10,7 +10,7 @@
 4. Após estabilidade e autorização específica: validar backup web → importação APK em cópia fictícia; depois planejar migração real com backup completo, revisão e reversão. Não transferir credenciais. O proprietário pretende organizar fichas no site antes de exportar.
 
 ## Bloqueios
-- Integração desta documentação em main pode disparar Pages; não efetuar merge sem autorização. O código e releases não foram alterados nesta etapa.
+- Autorização do PR #1 é específica para documentação; não abrange novas publicações funcionais. O código e releases não foram alterados nesta etapa.
 - Aceitação física das últimas mudanças e dados reais não confirmada; nenhuma ação do proprietário necessária para auditoria somente leitura.
 - Não há permissão implícita para despesas, novos serviços, alterações de credenciais, migração/exclusão de dados ou publicações.
 - Para retomar: leia AGENTS.md, STATUS-IMPLEMENTADO.md, PLANEJAMENTO-IMPLEMENTACOES.md e CONTINUIDADE.md; reconcilie todos com HEAD e CI atuais.

@@ -19,3 +19,6 @@ Registro inicial em 16/12/2026. Não apagar entradas antigas; acrescentar adendo
 
 ## Modelo para próximas entradas (acrescentar abaixo)
 Data / objetivo / branch e SHA funcional / alterações / decisões e autorização / testes e resultados (com links) / limitações e pendências / próxima ação. Se uma entrada anterior estiver errada, acrescentar correção datada em vez de apagá-la.
+
+## 16/12/2026 — autorização de integração da documentação
+- Proprietário autorizou expressamente incorporar o protocolo à main. Revisão do PR #1 confirmou apenas seis arquivos Markdown, sem remoções ou alteração de código. A autorização é restrita à documentação, não a novos releases, despesas ou operações sobre dados. A próxima etapa funcional continua a mesma.

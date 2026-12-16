@@ -28,3 +28,6 @@ Levantamento inicial. Evidências: código e commits do GitHub, logs de Actions 
 
 ## Limites da auditoria
 Leitura direcionada de branches, commits recentes da main, README, index.html, scripts/notes APK e auditoria histórica; não revisão linha a linha de todo o repositório, nem teste físico ou auditoria financeira. Git é o histórico integral dos commits existentes; usar links do CONTINUIDADE para consultar alterações anteriores. Documentação é incremental e deve ser complementada com evidências futuras.
+
+## Protocolo de continuidade
+- Seis arquivos (incluindo README) conferidos em docs/continuidade, commit 734f660e35b21c1578dbbf27dcbd1a268f5fa931. Proprietário autorizou expressamente incorporar somente a documentação à main pelo PR #1 em 16/12/2026. Confirmar merge e readback antes de declarar integrado; nenhuma alteração funcional ou de infraestrutura faz parte da mudança.
