@@ -84,10 +84,10 @@ jobs:
           if ./gradlew assembleDebug --no-daemon 2>&1 | tee "$LOG"; then
             exit 0
           fi
-          if grep -Eq 'status code 429|HTTP 429|429 Too Many Requests' "$LOG"; then
-            echo "Maven rate limit detected; one bounded retry after 45 seconds."
-            sleep 45
-            ./gradlew assembleDebug --no-daemon
+          if grep -Eq 'status code 429|HTTP 429|429 Too Many Requests|Could not resolve all artifacts for configuration|Could not find [^ ]+:[^ ]+:[^ ]+\.' "$LOG"; then
+            echo "Dependency resolution failed; one bounded refresh retry."
+            sleep 15
+            ./gradlew assembleDebug --no-daemon --refresh-dependencies
           else
             exit 1
           fi
