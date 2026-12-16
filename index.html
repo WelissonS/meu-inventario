@@ -3654,7 +3654,7 @@ function editProd0613(id){
   let warn=sim.length?sim.map(b=>`<div class="dup0613">${'<div class="duph0613">'+ico('circleAlert')+'<span>Parecido com um produto que você já tem</span></div>'}${miniCard0613(b)}<div class="dupb0613"><button class="btn05" onclick="detail(${enc(b.productId)})">${ico('external')} Ver</button><button class="primary" onclick="juntar0613(${enc(id)},${enc(b.productId)})">${ico('layers2')} Juntar os dois</button></div><div class="dupf0613"><span>“Juntar” passa as unidades e o histórico para um só produto.</span><button onclick="notSameSet0613(${enc(id)},${enc(b.productId)})">Não é o mesmo</button></div></div>`).join(''):'';
   let one=act.length===1?act[0].id:'';
   open(`${dlgTop05(`detail(${enc(id)})`)}<div class="eh0613">${thumb(a)}<span><strong>${E(title0613(a))}</strong><small>${E([br,has0613(a.size)?a.size:'',act.length?units0613(sum(act)):'sem unidades ativas'].filter(Boolean).join(' · '))}</small></span></div>${warn}`+
-   lbl05('Produto')+`<div class="el0613">${erow0613('pencil','#5085ee','Informações','Nome, marca, tipo, tamanho e código de barras',`fromEdit0613(${enc(id)},'info')`)}${erow0613('image','#a855f7','Foto',a.image?'Trocar, colar ou buscar no Google':'Tirar, escolher, colar ou buscar no Google',`fromEdit0613(${enc(id)},'foto')`)}${erow0613('refresh','#5085ee','Atualizar pela internet','Procura o produto e você escolhe o que trocar',`upd069(${enc(id)})`)}${erow0613('bell','#ed8b38','Alertas','Com quantos meses antes de vencer o app avisa',`fromEdit0613(${enc(id)},'alertas')`)}</div>`+
+   lbl05('Produto')+`<div class="el0613">${erow0613('pencil','#5085ee','Informações','Nome, marca, tipo, tamanho e código de barras',`fromEdit0613(${enc(id)},'info')`)}${erow0613('image','#a855f7','Foto',a.image?'Trocar, colar ou buscar no Google':'Tirar, escolher, colar ou buscar no Google',`fromEdit0613(${enc(id)},'foto')`)}${erow0613('refresh','#5085ee','Atualizar pela internet','Procura o produto e você escolhe o que trocar',`upd069(${enc(id)})`)}${erow0613('link','#0e9f9a','Atualizar por link','Ler a página da loja ou marca sem alterar as unidades',`editLink07(${enc(id)})`)}${erow0613('bell','#ed8b38','Alertas','Com quantos meses antes de vencer o app avisa',`fromEdit0613(${enc(id)},'alertas')`)}</div>`+
    lbl05('Unidades')+`<div class="el0613">${erow0613('gift','#24b66d','Adicionar unidades','Comprou mais? Cadastre com a validade',`addForm(${enc(id)})`)}${act.length?erow0613('swap','#5085ee','Movimentar unidades','Começar a usar, finalizar, doar, descartar ou voltar ao estoque',one?`finish(${enc(one)})`:`pickUnit0613(${enc(id)},'move')`)+erow0613('calendar','#14a89f','Validade, local e compra','Corrigir os dados de cada unidade',one?`editUnit(${enc(one)})`:`pickUnit0613(${enc(id)},'edit')`):''}</div>`+
    lbl05('Outros')+`<div class="el0613">${erow0613('trash','#ee5a4f','Excluir produto','Apaga o produto, as unidades e o histórico (pede confirmação)',`delProd0613(${enc(id)})`,true)}</div>`);
   noClose05()
@@ -4313,6 +4313,67 @@ function chatPage07(){
  draw();modeUI();
 }
 
+
+
+// Site: update only explicitly selected catalog metadata, never stock records.
+const EDIT_LINK_FIELDS07=[['name','Nome'],['brand','Marca'],['size','Apresentação'],['barcode','Código de barras'],['description','Descrição'],['image','Foto']];
+let editLinkState07=null;
+function editLink07(id,url=''){
+ const a=product({productId:id})[0];if(!a)return;
+ const s=editLinkState07={id,url,busy:false,pick:null};
+ open(dlgTop05('editProd0613('+enc(id)+')')+'<div class="pt05">'+chip05('link','#0e9f9a',52,28)+'<div><h2>Atualizar por link</h2><p>'+E(cleanTitle(a))+' · Quantidade, validade e histórico serão preservados.</p></div></div>'+lbl05('Cole o link da página')+'<div class="search05">'+ico('link')+'<input id="edit-link-url07" inputmode="url" autocomplete="off" placeholder="https://www.site.com.br/produto" value="'+E(url)+'"><button class="sq05" id="edit-link-paste07" aria-label="Colar link">'+ico('clipboard')+'</button></div><button class="primary full" id="edit-link-read07">'+ico('wand')+' Ler a página</button><p id="edit-link-status07" role="status"></p><p class="muted small05">Usa os mesmos leitores gratuitos do cadastro por link. O endereço público é enviado aos leitores; nenhum dado do estoque é enviado.</p>');
+ noClose05();
+ const input=$('#edit-link-url07'),button=$('#edit-link-read07');
+ button.onclick=()=>editLinkRead07(s,input,button);
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();button.click()}};
+ $('#edit-link-paste07').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(input.isConnected)input.value=urlIn0612(t)||t.trim()}catch{if(input.isConnected){input.focus();$('#edit-link-status07').textContent='Toque e segure no campo para colar.'}}};
+}
+async function editLinkRead07(s,input,button){
+ if(s.busy||editLinkState07!==s||!input.isConnected)return;
+ const status=$('#edit-link-status07');let u;
+ try{u=new URL(input.value.trim());if(!['https:','http:'].includes(u.protocol)||u.username||u.password||!u.hostname.includes('.'))throw Error();u.hash=''}catch{status.textContent='Cole um endereço público completo, começando com https://.';return}
+ s.busy=true;s.url=u.href;button.disabled=true;status.textContent='Lendo a página…';
+ try{
+  const o=await pagFetch0612(s.url);
+  if(editLinkState07!==s||!input.isConnected||!$('#dlg').open)return;
+  if(![o,...(o.all||[])].some(v=>v.name||v.h1||v.title))throw Error('no_page_data');
+  const x=cand0612(o,s.url);
+  const p={name:x.name,brand:x.brand,size:x.size,barcode:x.barcode,description:x.desc,image:externalImage04(x.imageBig||x.image||'')};
+  s.pick=Object.fromEntries(EDIT_LINK_FIELDS07.filter(([k])=>typeof p[k]==='string'&&p[k].trim()&&!/^(não informado|a confirmar)$/i.test(p[k].trim())).map(([k])=>[k,p[k].trim()]));
+  editLinkReview07(s);
+ }catch{if(input.isConnected&&editLinkState07===s)status.textContent='Não foi possível ler a página. Nenhum dado foi alterado. Tente outro link.'}
+ finally{s.busy=false;if(button.isConnected)button.disabled=false}
+}
+function editLinkReview07(s){
+ const a=product({productId:s.id})[0];if(!a||editLinkState07!==s)return;
+ const rows=EDIT_LINK_FIELDS07.filter(([k])=>s.pick[k]&&s.pick[k]!==String(a[k]||''));
+ const val=(k,v)=>k==='image'&&v?'<img class="upimg069" src="'+E(v)+'" referrerpolicy="no-referrer" alt="Foto">':E(v||'Não informado');
+ open(dlgTop05('editLink07('+enc(s.id)+','+enc(s.url)+')')+'<h2>O que trocar?</h2><p class="muted">Confira se é exatamente o mesmo produto, dosagem e apresentação. Os dados encontrados podem conter estimativas.</p><div class="list05">'+rows.map(([k,t])=>'<label class="uprow069"><input type="checkbox" data-edit-link-field="'+k+'"><span class="tx"><strong>'+E(t)+'</strong><span class="upc069"><span><small>Agora</small>'+val(k,a[k])+'</span>'+ico('chev')+'<span><small>Novo</small>'+val(k,s.pick[k])+'</span></span></span></label>').join('')+'</div><p class="muted small05">'+(rows.length?'Marque somente o que deseja trocar. Nenhuma unidade ou histórico será alterado.':'Não há informações diferentes para atualizar.')+'</p><button class="primary full" id="edit-link-save07" '+(rows.length?'':'disabled')+'>Salvar o que marquei</button><p id="edit-link-review-status07" role="status"></p>');
+ noClose05();
+ const b=$('#edit-link-save07');b.onclick=()=>editLinkSave07(s,b);
+}
+function editLinkPatch07(items,id,pick,selected){
+ const keys=EDIT_LINK_FIELDS07.map(([k])=>k).filter(k=>selected.includes(k)&&Object.hasOwn(pick,k)&&typeof pick[k]==='string'&&pick[k].trim());
+ if(!keys.length)return false;
+ let changed=false;
+ for(const item of items)if(item.productId===id){for(const k of keys)item[k]=pick[k];changed=true}
+ return changed;
+}
+async function editLinkSave07(s,b){
+ if(s.busy||editLinkState07!==s||!b.isConnected)return;
+ const selected=[...$('#dlg').querySelectorAll('[data-edit-link-field]:checked')].map(i=>i.dataset.editLinkField);
+ const status=$('#edit-link-review-status07');
+ if(!selected.length){status.textContent='Marque pelo menos uma informação.';return}
+ s.busy=true;b.disabled=true;
+ try{
+  const p={...s.pick};
+  if(selected.includes('image'))p.image=await localImage05(p.image);
+  if(editLinkState07!==s||!b.isConnected||!$('#dlg').open||localSessionHeld07)return;
+  if(!editLinkPatch07(db.items,s.id,p,selected)){status.textContent='Produto indisponível ou sem alterações.';return}
+  change();editLinkState07=null;toast06('Ficha atualizada. Estoque preservado.');detail(s.id);
+ }catch{if(status.isConnected)status.textContent='A gravação não foi confirmada. Confira a recuperação do inventário.'}
+ finally{s.busy=false;if(b.isConnected)b.disabled=false}
+}
 
 hydrate04();
 render();if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
