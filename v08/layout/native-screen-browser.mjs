@@ -1,6 +1,10 @@
 // Browser checks use real APK CSS and chat markup, synthetic inventory only.
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {createServer} from 'node:https';
+import {execFileSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {applyLayout} from './mi08-layout.mjs';
 import {applyPolish} from './mi08-polish.mjs';
@@ -105,33 +109,49 @@ try{
   await page.close();
   console.log('Native screen geometry passed: '+width+'x'+height+' in dark and light');
  }
- const photoPage=await browser.newPage();
+ // Real loopback HTTPS origins, not intercepted responses (which may bypass CORS).
+ const temp=await mkdtemp(join(tmpdir(),'mi08-photo-cors-'));
+ const servers=[];
+ let photoPage;
  try{
-  // Fake HTTPS origins: real canvas pixels, CORS allowed and denied; no external network.
-  await photoPage.route('**/*',async route=>{
-   const url=new URL(route.request().url());
-   if(url.hostname==='inventory.test')return route.fulfill({contentType:'text/html',body:'<img id="newPhoto"><div id="dlg"></div>'});
-   if(url.hostname==='images.test'){
-    // Use a valid browser-generated PNG supplied below rather than depending on a remote store.
-    return route.fulfill({contentType:'image/png',body:Buffer.from(imageBytes,'base64'),headers:url.pathname==='/allowed.png'?{'access-control-allow-origin':'*'}:{}});
-   }
-   return route.abort();
+  const key=join(temp,'key.pem'),cert=join(temp,'cert.pem');
+  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-keyout',key,'-out',cert,'-days','1','-subj','/CN=localhost'],{stdio:'ignore'});
+  const tls={key:await readFile(key),cert:await readFile(cert)};
+  async function serve(handler){
+   const server=createServer(tls,handler);servers.push(server);
+   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
+   return 'https://127.0.0.1:'+server.address().port;
+  }
+  let imageBytes;
+  const appOrigin=await serve((req,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end('<img id="newPhoto"><div id="dlg"></div>')});
+  const imageOrigin=await serve((req,res)=>{
+   const headers={'Content-Type':'image/png','Cache-Control':'no-store'};
+   if(req.url==='/allowed.png')headers['Access-Control-Allow-Origin']=appOrigin;
+   res.writeHead(200,headers);res.end(imageBytes);
   });
-  await photoPage.goto('https://inventory.test/');
-  const imageBytes=await photoPage.evaluate(()=>{const c=document.createElement('canvas');c.width=4;c.height=2;const g=c.getContext('2d');g.fillStyle='red';g.fillRect(0,0,2,2);return c.toDataURL('image/png').split(',')[1]});
+  photoPage=await browser.newPage({ignoreHTTPSErrors:true});
+  await photoPage.goto(appOrigin);
+  imageBytes=Buffer.from(await photoPage.evaluate(()=>{const c=document.createElement('canvas');c.width=4;c.height=2;const g=c.getContext('2d');g.fillStyle='red';g.fillRect(0,0,2,2);return c.toDataURL('image/png').split(',')[1]}),'base64');
   const rt=source.slice(source.indexOf('(function polishRuntime(){'),source.indexOf('hydrate04();\nrender();',source.indexOf('(function polishRuntime(){')));
-  await photoPage.evaluate(rt=>{
-   window.settings06=()=>{};window.cloudReadSettings07=()=>'';window.captured='https://images.test/allowed.png';window.alerts=[];window.alert=m=>alerts.push(m);
+  await photoPage.evaluate(({rt,imageOrigin})=>{
+   window.settings06=()=>{};window.cloudReadSettings07=()=>'';window.captured=imageOrigin+'/allowed.png';window.alerts=[];window.alert=m=>alerts.push(m);
    window.applyPhoto06=(target,value)=>{window.captured=value;document.querySelector('#newPhoto').src=value};
    (0,eval)(rt);
    MI08RotateNew(1);
-  },rt);
-  await photoPage.waitForFunction(()=>captured.startsWith('data:image/jpeg'));
+  },{rt,imageOrigin});
+  await photoPage.waitForFunction(()=>captured.startsWith('data:image/jpeg')||alerts.length>0);
+  assert.deepEqual(await photoPage.evaluate(()=>alerts),[]);
   const dimensions=await photoPage.evaluate(async()=>{const im=document.querySelector('#newPhoto');await im.decode();return [im.naturalWidth,im.naturalHeight]});
   assert.deepEqual(dimensions,[2,4]);
-  await photoPage.evaluate(()=>{captured='https://images.test/denied.png';MI08RotateNew(-1)});
-  await photoPage.waitForFunction(()=>alerts.length>0);
-  assert.equal(await photoPage.evaluate(()=>captured),'https://images.test/denied.png');
-  console.log('Remote image rotation: real canvas, allowed CORS and denied CORS preservation passed');
- }finally{await photoPage.close()}
+  const denied=imageOrigin+'/denied.png';
+  await photoPage.evaluate(denied=>{captured=denied;MI08RotateNew(-1)},denied);
+  await photoPage.waitForFunction(denied=>alerts.length>0||captured!==denied,denied);
+  assert.equal(await photoPage.evaluate(()=>captured),denied,'CORS-denied source must remain unchanged');
+  assert.match(await photoPage.evaluate(()=>alerts.at(-1)),/original foi mantida/);
+  console.log('Remote image rotation: real HTTPS canvas, allowed CORS and denied CORS preservation passed');
+ }finally{
+  if(photoPage)await photoPage.close();
+  for(const server of servers)await new Promise(resolve=>{server.close(resolve);server.closeAllConnections()});
+  await rm(temp,{recursive:true,force:true});
+ }
 }finally{await browser.close()}

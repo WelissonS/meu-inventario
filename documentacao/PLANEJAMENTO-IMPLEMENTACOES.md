@@ -42,3 +42,6 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 ## Adendo — rotação Android
 - [x] CI e build debug da correção de ditado aprovados (49829472349); aparelho pendente.
 - [ ] Rotação local/remota com prévia, desfazer e confirmação implementada em staging; validar CI e aparelho, incluindo CORS bloqueado e foto original mantida. Depois caminho Drive.
+
+## Adendo — teste de rotação
+- [ ] CI 49831487758 não concluída com êxito: 60/60 testes Node, mas timeout do teste CORS e build pulado. Harness HTTPS real local em nova revisão; aguardar evidência de CI e aparelho antes de marcar concluído.
