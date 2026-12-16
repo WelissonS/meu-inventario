@@ -26,6 +26,7 @@ export function createBoundAssistantAdmission({enabled=false,ownerSubject,bindin
   let r;
   try{r=await binding.verifyNativeAssistantSession(token,ownerSubject)}catch{throw Error('auth_unavailable')}
   if(r?.ok===false&&Object.keys(r).sort().join(',')==='error,ok'&&r.error==='session_rejected')throw Error('session_rejected');
+  if(r?.ok===false&&Object.keys(r).sort().join(',')==='error,ok'&&r.error==='try_later')throw Error('try_later');
   if(r?.ok!==true||Object.keys(r).sort().join(',')!=='expiresAt,ok'||!expiryValid(r.expiresAt,now()))throw Error('auth_unavailable');
   return {subject:ownerSubject,expiresAt:r.expiresAt};
  }};

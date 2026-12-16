@@ -1,0 +1,38 @@
+{
+  "description": "Non-deployable configuration contract. Preserve current Worker bindings and Access policies. Never copy identifiers/secrets into Git.",
+  "auth": {
+    "entry": "v08/auth/assistant-auth-entry.mjs",
+    "vars": {
+      "V08_NATIVE_ASSISTANT_ENABLED": "0"
+    },
+    "existing": [
+      "V08_AUTH_ENABLED",
+      "V08_AUTH_MODE",
+      "V08_GOOGLE_OWNER_SUBJECT",
+      "V08_AUTH_DB",
+      "V08_AUTH_EDGE_LIMITER"
+    ],
+    "rpcEntrypoint": "NativeAssistantSession"
+  },
+  "gateway": {
+    "vars": {
+      "V08_NATIVE_ASSISTANT_ENABLED": "0",
+      "V08_NATIVE_ASSISTANT_ORIGIN": "<exact approved HTTPS gateway origin>"
+    },
+    "services": [
+      {
+        "binding": "V08_NATIVE_ASSISTANT_AUTH",
+        "service": "<existing auth Worker in same approved environment>",
+        "entrypoint": "NativeAssistantSession"
+      }
+    ],
+    "requiredExisting": [
+      "INVENTORY_DB",
+      "OPENROUTER_API_KEY",
+      "ASSISTANT_OPENROUTER_ENABLED",
+      "V08_GOOGLE_OWNER_SUBJECT"
+    ],
+    "requiredRateLimiter": "V08_NATIVE_ASSISTANT_EDGE_LIMITER",
+    "releaseGate": "NATIVE_ASSISTANT_RELEASED remains false in Android"
+  }
+}

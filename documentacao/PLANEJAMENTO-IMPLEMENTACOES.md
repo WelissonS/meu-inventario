@@ -80,3 +80,6 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## Adendo — composição isolada dos servidores
 - [ ] Corrigida asserção obsoleta; compositor e fixture ponta a ponta adicionados. Validar CI (incluindo JUnit), montagem dos Workers, cliente HTTP isolado e dispositivo antes de ativar.
+
+## Adendo — configuração segura dos servidores
+- [ ] Contrato de binding e limitação de autenticação em branch separada; validar CI, build de bundle e integração isolada. Não ativar produção.

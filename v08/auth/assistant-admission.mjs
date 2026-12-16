@@ -32,6 +32,6 @@ export function createNativeAssistantAdmission({enabled=false,ownerSubject,sessi
    // Authentication only, NOT authorization to generate. Gateway must still enforce
    // explicit consent, request validation, quota, storage admission and zero-price routing.
    return Object.freeze({ok:true,action,expiresAt:session.expiresAt,generationAuthorized:false});
-  }catch(e){return e?.message==='session_rejected'?reject(401,'session_rejected'):reject(503,'assistant_unavailable')}
+  }catch(e){return e?.message==='session_rejected'?reject(401,'session_rejected'):e?.message==='try_later'?reject(429,'try_later'):reject(503,'assistant_unavailable')}
  };
 }

@@ -1,0 +1,21 @@
+name: Native assistant server configuration verification
+on:
+  push:
+    branches: [dev/v08-native-assistant-config]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify synthetic authentication, quota and gateway configuration
+        run: node --test v08/layout/native-assistant-{admission,binding,gateway,composition,edge}.test.mjs
+      - name: Check staged entrypoint syntax
+        run: node --check v08/auth/assistant-auth-entry.mjs && node --check v08/auth/assistant-rpc-entrypoint.mjs
