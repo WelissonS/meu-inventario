@@ -19,9 +19,10 @@ test('candidate requires exact reviewed hash and unique mount; existing Access a
  assert.throws(()=>assembleGatewayCandidate(base),/gateway_source_not_reviewed/);
  assert.equal(reviewedGateway.version,'0.7-infra.155');
  const result=assembleGatewayCandidate(base,fixture(base));
- assert.ok(result.candidate.startsWith("import {createNativeAssistantEdge} from './gateway-module.mjs';"));
- assert.ok(result.candidate.includes("if(path==='/v08/native-assistant/status'||path==='/v08/native-assistant/chat')"));
- assert.ok(result.candidate.includes("if(env.V08_NATIVE_ASSISTANT_ENABLED!=='1')"));
+ assert.ok(result.candidate.startsWith("import {WorkerEntrypoint} from 'cloudflare:workers';"));
+ assert.ok(result.candidate.includes('export class NativeAssistantGeneration extends WorkerEntrypoint'));
+ assert.ok(result.candidate.includes('privateAssistantDispatch({env:this.env'));
+ assert.ok(!result.candidate.includes("if(path==='/v08/native-assistant/status'||path==='/v08/native-assistant/chat')"));
  assert.ok(result.candidate.includes('if(!ctx?.access||ctx.access.aud!==env.ACCESS_AUD)'));
  assert.ok(result.candidate.includes('if(!ctx.access.identity)return reply({error:"identity_not_allowed"},403,null);'));
  assert.ok(result.candidate.includes('model:OPENROUTER_MODEL,admission:readStorageAdmission,reserveSql:OPENROUTER_RESERVE_SQL,quota:externalQuota,tokenCount:validTokenCount'));

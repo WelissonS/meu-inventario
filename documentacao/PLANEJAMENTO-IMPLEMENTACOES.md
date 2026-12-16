@@ -91,3 +91,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 ## Adendo — gateway existente
 - [x] Build dos bundles aprovado; versão e âncoras do gateway ativo conferidas em leitura.
 - [ ] Montador offline e testes novos; validar CI, ingresso protegido, isolamento HTTP e configuração antes de implantar.
+
+## Adendo — ingresso nativo privado
+- [x] Montador anterior aprovado em CI 49871643952.
+- [ ] Ingresso pelo auth Worker + RPC privado do gateway preparado; verificar CI, binding real, transporte Android e candidato, sem alterar Access.

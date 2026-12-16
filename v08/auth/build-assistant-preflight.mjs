@@ -9,7 +9,7 @@ const dir=resolve(here,'dist/assistant-preflight');
 await mkdir(dir,{recursive:true});
 for(const [entry,filename,expected] of [
  ['assistant-auth-entry.mjs','auth-worker.mjs',['NativeAssistantSession','default']],
- ['native-assistant-edge.mjs','gateway-module.mjs',['createNativeAssistantEdge']]
+ ['assistant-private-generation.mjs','gateway-module.mjs',['privateAssistantDispatch']]
 ]){
  const out=resolve(dir,filename);
  const result=await build({absWorkingDir:here,entryPoints:[entry],outfile:out,bundle:true,

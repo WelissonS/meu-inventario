@@ -1,5 +1,5 @@
 {
-  "description": "Non-deployable configuration contract. Preserve current Worker bindings and Access policies. Never copy identifiers/secrets into Git.",
+  "description": "Non-deployable private ingress contract; supersedes the direct gateway HTTP candidate. Keep existing Access policies unchanged.",
   "auth": {
     "entry": "v08/auth/assistant-auth-entry.mjs",
     "vars": {
@@ -10,29 +10,29 @@
       "V08_AUTH_MODE",
       "V08_GOOGLE_OWNER_SUBJECT",
       "V08_AUTH_DB",
-      "V08_AUTH_EDGE_LIMITER"
+      "V08_AUTH_EDGE_LIMITER",
+      "V08_AUTH_ORIGIN"
     ],
-    "rpcEntrypoint": "NativeAssistantSession"
+    "rpcEntrypoint": "NativeAssistantSession",
+    "services": [
+      {
+        "binding": "V08_NATIVE_ASSISTANT_GATEWAY",
+        "service": "<existing protected gateway Worker>",
+        "entrypoint": "NativeAssistantGeneration"
+      }
+    ]
   },
   "gateway": {
     "vars": {
-      "V08_NATIVE_ASSISTANT_ENABLED": "0",
-      "V08_NATIVE_ASSISTANT_ORIGIN": "<exact approved HTTPS gateway origin>"
+      "V08_NATIVE_ASSISTANT_ENABLED": "0"
     },
-    "services": [
-      {
-        "binding": "V08_NATIVE_ASSISTANT_AUTH",
-        "service": "<existing auth Worker in same approved environment>",
-        "entrypoint": "NativeAssistantSession"
-      }
-    ],
+    "rpcEntrypoint": "NativeAssistantGeneration",
     "requiredExisting": [
       "INVENTORY_DB",
       "OPENROUTER_API_KEY",
-      "ASSISTANT_OPENROUTER_ENABLED",
-      "V08_GOOGLE_OWNER_SUBJECT"
+      "ASSISTANT_OPENROUTER_ENABLED"
     ],
-    "requiredRateLimiter": "V08_NATIVE_ASSISTANT_EDGE_LIMITER",
+    "publicNativeRoutes": false,
     "releaseGate": "NATIVE_ASSISTANT_RELEASED remains false in Android"
   }
 }
