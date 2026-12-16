@@ -99,3 +99,6 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 ## Adendo — transporte HTTPS isolado
 - [x] CI da comunicação privada 49872292251 aprovada.
 - [ ] Endereço auth e cliente isolado implementados; validar CI/HTTPS loopback, candidato RPC real e implantação autorizada.
+
+## 16/12/2026 — pré-validação runtime e candidato
+- CI servidores 49872956819 aprovada; APK 49872956786 Node/Chromium/build aprovados, JUnit/assinatura em execução na consulta. Candidato real montado em memória via GET do código ativo, SHA-256 f5e1ec5a80f12f1cef3eed8608b4ba38518ef4df43951ff1e4f17bf995ef02cb (1.375.739 bytes), fetch público inalterado, export privado presente; não salvo ou implantado. Adicionado teste local workerd/Miniflare com bundles reais, RPC nomeado, D1 fictício e provedor/limiter simulados; bloqueio de rede externa, teste de Access, sessão revogada e quota/registro. Branch separada dev/v08-native-assistant-runtime para preservar CI APK. ASSISTANT-DEPLOY-GATE.md registra critérios e sequência após autorização. Nova CI runtime pendente; nenhuma ativação.

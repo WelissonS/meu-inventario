@@ -6,12 +6,14 @@
   "scripts": {
     "build": "esbuild isolated-entry.mjs --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=dist/worker.mjs",
     "test": "node --test auth.test.mjs",
-    "build:assistant-preflight": "node build-assistant-preflight.mjs"
+    "build:assistant-preflight": "node build-assistant-preflight.mjs",
+    "test:assistant-runtime": "node --test assistant-runtime.test.mjs"
   },
   "dependencies": {
     "jose": "6.3.1"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "miniflare": "4.20260515.0"
   }
 }
