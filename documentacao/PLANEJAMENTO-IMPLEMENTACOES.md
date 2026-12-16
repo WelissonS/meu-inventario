@@ -62,3 +62,9 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 - [ ] Ações diretas e informações de lote/código de barras implementadas em staging; validar CI e aparelho. Próximo: notificações.
 
 - Commit funcional: [907e25a](https://github.com/WelissonS/meu-inventario/commit/907e25af5ccd9495b20d631bdbfd0d61ad412430). CI 49833115457: in_progress, sem conclusão. Sem publicação.
+
+## Adendo — notificações Android
+- [x] Ficha de produto compilada e testada em CI 49833115457; teste em aparelho pendente.
+- [ ] Recuperação de agendamento persistido, estado verificável, ícone e atalho de som/permissões implementados em staging; validar CI, reinício e entrega real. Próximo: IA e sincronização.
+
+- Commit funcional: [5a62dc1](https://github.com/WelissonS/meu-inventario/commit/5a62dc15fcfdd5f7f8ccd5b207c96a4e92112465). CI 49834607960: in_progress, sem conclusão. Sem publicação.

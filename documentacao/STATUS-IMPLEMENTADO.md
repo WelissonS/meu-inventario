@@ -63,3 +63,9 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 - Ficha APK: ações diretas Adicionar unidades e Foto do produto em todos os produtos, inclusive sem estoque; código de barras quando informado, lote nas unidades, layout adaptável com alvos de toque de 48px. Mantidos os handlers existentes, edição, histórico, consumo e validações; sem mutação automática. Novos testes unitários e Chromium (cinco resoluções, claro/escuro) propostos; CI pendente.
 
 - Commit funcional: [907e25a](https://github.com/WelissonS/meu-inventario/commit/907e25af5ccd9495b20d631bdbfd0d61ad412430). CI 49833115457: in_progress, sem conclusão. Sem publicação.
+
+## 16/12/2026 — notificações Android
+- Ficha: CI 49833115457 concluída com sucesso (testes Node, Chromium, build debug e assinatura). Aceitação física pendente.
+- Notificações APK: verifica JobScheduler persistido e recupera agendamento ausente ao retornar ao app, sem ativar automaticamente nem pedir permissões; apresenta estado agendado/bloqueado/não confirmado. Atalho para configurações nativas de som/permissões, ícone monocromático próprio, preferência de canal Android preservada; registra dia após solicitação aceita e usa mesmo prazo na contagem/mensagem. Testes de contrato e build pendentes; teste real de reinício, som e entrega em aparelho indispensável.
+
+- Commit funcional: [5a62dc1](https://github.com/WelissonS/meu-inventario/commit/5a62dc15fcfdd5f7f8ccd5b207c96a4e92112465). CI 49834607960: in_progress, sem conclusão. Sem publicação.
