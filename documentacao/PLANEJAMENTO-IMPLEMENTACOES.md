@@ -57,3 +57,8 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 - [ ] Caminho parcial/confirmado com escopo existente implementado em staging; conferir fixture Java, build e dispositivo. Não requer autorização mais ampla nem altera dados.
 
 - Commit funcional: [18f5f67](https://github.com/WelissonS/meu-inventario/commit/18f5f6759f323c07dfe67dbcc7632016d12a92d8). CI 49832543315: in_progress, sem conclusão. A CI de rotação 49831948291 foi confirmada integralmente com sucesso. Sem publicação.
+
+## Adendo — ficha de produto
+- [ ] Ações diretas e informações de lote/código de barras implementadas em staging; validar CI e aparelho. Próximo: notificações.
+
+- Commit funcional: [907e25a](https://github.com/WelissonS/meu-inventario/commit/907e25af5ccd9495b20d631bdbfd0d61ad412430). CI 49833115457: in_progress, sem conclusão. Sem publicação.
