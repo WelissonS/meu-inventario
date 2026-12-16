@@ -1,0 +1,36 @@
+# Planejamento de implementações
+
+Requisitos vivos: atualizar status por evidência e manter histórico das alterações em CONTINUIDADE.md. Ordem abaixo é proposta inicial baseada nas prioridades do proprietário; pedido específico mais recente prevalece.
+
+## Web — prioridade imediata
+- [x] Atualização por link com revisão e campos comerciais permitidos; proteger dados individuais.
+- [x] Galeria de imagens, recomendação local de fundo branco e seleção manual. CI aprovado; entrega/aceitação real pendentes.
+- [ ] Confirmar Pages/PWA no celular e testar links reais de lojas, incluindo foto principal publicitária, variantes, CORS, imagens inacessíveis, falta de dados, cancelamento, seleção manual e salvamento/reabertura. Verificar foto escolhida em backup; não armazenar galeria inteira. Melhorar extração/ranking quando falhar, sem inventar informações.
+- [ ] Organizar inventário oficial pelo site, exportar backup verificável com fotos e dados completos quando proprietário solicitar; preservar origem.
+
+## APK — estabilização
+- [x] Estrutura Capacitor e compilação; build 0.8.103 distribuído em canal privado na execução histórica; componentes de conta/Drive/SQLite, atualização e interface implementados em trilha experimental.
+- [x] Staging de diálogos/insets, foco do atualizador e espaçamento de categorias; CI 58/58 sem publicar.
+- [ ] Resolver ditado/microfone em português: permissões, integração nativa, erros/cancelamento, offline; testar no aparelho.
+- [ ] Rotação de foto remota e local, salvamento, orientação e fundo branco; não perder original sem confirmação.
+- [ ] Caminho Drive legível e fiel à autorização drive.file; não solicitar acesso total por conveniência. Validação de login/renovação, conta trocada, pasta existente e subpastas Informações, Sincronização, Imagens, Backups, Assistente.
+- [ ] Refinar ficha de produto, logos de fontes de pesquisa (SI5/Cosmos/OCR, verificar nomes e recursos existentes), ícone/som de notificações, layouts celular/tablet, modo claro/escuro. Verificar calendário/lembretes de 7/30 dias, permissões e reinício.
+- [ ] Testar atualizador completo (oferta, recusa, progresso, verificação, arquivo já baixado, instalação/retomada, versão/assinatura), armazenamento e proteção antes/depois. Publicação somente expressamente autorizada.
+
+## Dados, sincronização e backups
+- [ ] Consolidar transações SQLite, filas duráveis, IDs estáveis, versionamento, hash, tombstones, reconciliação de envio incerto, conflito sem last-write-wins cego, limites e retenção. Reaproveitar módulos existentes; confirmar lacunas antes de reimplementar.
+- [ ] Validar Google Drive entre dispositivos fictícios: primeira cópia, segunda cópia, offline, concorrência, conflito, retomada, sessão expirada, conta diferente, pastas duplicadas; preservar revisão local e não recarregar durante edição.
+- [ ] Imagens locais privadas e sincronização por hash; backups versionados no Drive com cópia de proteção, prévia e restauração, exportação offline; medir espaço real e mostrar erros. Não copiar credenciais para backup/Drive.
+- [ ] Planejar importação compatível do backup JSON/ZIP do site: primeiro fixtures; comparar IDs, produtos/unidades, lotes, validades, quantidades, consumo, histórico, fotos, notas, locais, categorias, preferências e campos desconhecidos. Contagens e hashes quando aplicáveis; cópia de segurança e rollback; não mesclar automaticamente. Dados reais somente com autorização.
+- [ ] Testes reais em celular e tablet antes de tornar APK principal; manter PWA disponível durante transição.
+
+## IA e serviços
+- [ ] Sessão autenticada compatível com APK, sem dependência de cookies de terceiros; validar identidade, isolamento de conta e escopos; não enviar token Drive ao gateway.
+- [ ] Chat, seleção de contexto, fotos/câmera, OCR/pesquisa e histórico opcional; validação humana de fichas e fontes. Não enviar inventário integral por padrão nem permitir IA escrever diretamente.
+- [ ] Reaproveitar Gemini, Groq, OpenRouter, Workers AI, Tavily conforme contratos e disponibilidade reais; roteamento gratuito e limitadores de RPM/TPM/RPD/créditos, max_price zero, sem fallback pago. Confirmar cotas ao vivo quando necessário, sem chamadas artificiais ou contratação.
+- [ ] Revisar recursos antigos D1/R2 e documentação técnica, não excluir sem autorização. Revisar faturamento apenas quando pertinente.
+- [ ] Manual de recuperação/distribuição final, dependências/assinatura, política de atualização; autorização específica para release.
+
+## Continuidade
+- [x] Estrutura e protocolo de documentação em branch própria, com links no README da branch.
+- [ ] Integrar documentação central na main apenas com autorização de merge que possa acionar Pages. Manter os quatro arquivos atualizados em cada mudança, inclusive trabalhos paralelos. Verificar PRs, conflitos e resultados reais. Não usar memória de uma conta como fonte única.
