@@ -65,3 +65,6 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 ## Adendo — autenticação de assistência
 - [x] Transferência nativa validada em CI 49852120400 (aparelho pendente).
 - [ ] Primeira camada de autenticação isolada implementada; validar CI, adaptador interno entre serviços, quotas e transporte nativo antes de qualquer deploy.
+
+## Adendo — comunicação entre serviços
+- [ ] Adaptador RPC e entrypoint nomeado em staging; verificar testes, configuração isolada, integração de quota e transporte nativo. Não alterar produção.
