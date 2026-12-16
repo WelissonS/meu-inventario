@@ -51,3 +51,9 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 - [ ] CI 49831487758 não concluída com êxito: 60/60 testes Node, mas timeout do teste CORS e build pulado. Harness HTTPS real local em nova revisão; aguardar evidência de CI e aparelho antes de marcar concluído.
 
 - Commit de correção do teste: [4c7a9bd](https://github.com/WelissonS/meu-inventario/commit/4c7a9bd15d23ce2d13483c9666035197b0b6c963). CI 49831948291: in_progress, sem conclusão. Sem publicação.
+
+## Adendo — Google Drive
+- [x] Teste Chromium de rotação real aprovado em 49831948291.
+- [ ] Caminho parcial/confirmado com escopo existente implementado em staging; conferir fixture Java, build e dispositivo. Não requer autorização mais ampla nem altera dados.
+
+- Commit funcional: [18f5f67](https://github.com/WelissonS/meu-inventario/commit/18f5f6759f323c07dfe67dbcc7632016d12a92d8). CI 49832543315: in_progress, sem conclusão. A CI de rotação 49831948291 foi confirmada integralmente com sucesso. Sem publicação.
