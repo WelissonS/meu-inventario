@@ -37,9 +37,13 @@
   function render(r){
     if(active!==controls||!box.isConnected)return;
     summaryState(r?.identityVerified===true?'Conectada':r?.ownerApprovalPending===true?'Aguardando aprovação':r?.configured===true?'Desconectada':'Aguardando configuração',r?.driveConnectionVerified===true?'Confirmada':'Não confirmada',r?.rootBound===true?'Vinculada: '+String(r.rootName||'Pasta principal'):'Não confirmada',r?.foldersReady===true?'Prontas':r?.rootBound===true?'Pendentes':'A confirmar');
-    const names=r?.rootBound===true&&Array.isArray(r.rootPath)&&r.rootPath.length<=8&&r.rootPath.every(n=>typeof n==='string'&&n.length>0&&n.length<=250)?r.rootPath:null;
-    folderPath.hidden=r?.rootBound!==true;folderPath.style.display=folderPath.hidden?'none':'block';
-    folderPath.textContent=names?(r.rootPathComplete===true?'':'… › ')+names.join(' › ')+(r.rootPathComplete===true?'':' · Caminho parcial'):'Caminho completo não confirmado pelo Drive.';
+    const visible=r?.identityVerified===true&&r?.driveConnectionVerified===true&&r?.rootBound===true;
+    const names=visible&&Array.isArray(r.rootPath)&&r.rootPath.length>0&&r.rootPath.length<=8&&r.rootPath.every(n=>typeof n==='string'&&n.trim().length>0&&n.length<=250)?r.rootPath:null;
+    const complete=!!names&&r.rootPathComplete===true&&names[0]==='Meu Drive';
+    const fallback=visible&&typeof r.rootName==='string'&&r.rootName.trim()&&r.rootName.length<=250?[r.rootName]:null;
+    const known=names||fallback;
+    folderPath.hidden=!visible;folderPath.style.display=folderPath.hidden?'none':'block';
+    folderPath.textContent=!visible?'':known?(complete?'':'… › ')+known.join(' › ')+(complete?'':' · Caminho parcial. Pastas superiores não confirmadas com a autorização atual.'):'Caminho completo não confirmado pelo Drive.';
     sign.disabled=r?.configured!==true||r?.identityVerified===true;sign.hidden=r?.identityVerified===true;
     logout.disabled=r?.identityVerified!==true;logout.hidden=r?.identityVerified!==true;
     refresh.disabled=false;

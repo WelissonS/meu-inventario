@@ -45,3 +45,7 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 ## 16/12/2026 — correção de teste de rotação
 - CI 49831487758: 60 testes Node aprovados, 0 falhas; geometria em cinco tamanhos, claro/escuro aprovada. Teste Chromium de CORS negado expirou na linha 133; build APK pulado. A hipótese é que a interceptação Playwright pode entregar resposta sem impor CORS real; não tratar como causa comprovada.
 - Teste substituído por dois servidores HTTPS loopback em portas distintas, certificado temporário e PNG gerado pelo navegador; origem autorizada explicitamente, origem negada sem cabeçalho CORS; sem acesso a lojas externas. Verifica rotação real e preservação da origem em caso de bloqueio. Código funcional não alterado nesta correção de harness. Nova CI pendente. Não declarar a rotação validada antes do resultado; teste físico ainda pendente.
+
+## 16/12/2026 — caminho Google Drive
+- Rotação: CI 49831948291 confirmou testes Node e Chromium, incluindo CORS autorizado/negado real e cinco resoluções. Build debug e verificação de assinatura concluídos com sucesso. Teste físico pendente.
+- Drive: separada a identificação da raiz da travessia de ancestrais acessíveis; sem inferir nomes, sem ampliar drive.file, sem alterar pastas. Caminho parcial explícito e ocultado sem sessão/conexão confirmada. Helper Java puro testado por fixture proposta (raiz negada, ciclo, ID incorreto, proprietário divergente, pasta excluída, limite, sessão revogada). CI do novo commit e teste físico pendentes; não houve acesso ao Drive real.

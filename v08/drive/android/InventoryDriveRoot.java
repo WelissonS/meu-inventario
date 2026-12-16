@@ -105,40 +105,27 @@ final class InventoryDriveRoot {
     }
     // Best-effort metadata only, under the already granted drive.file scope.
     // Never infer ancestor names or request broader access for display.
-    private JSONObject withPath(String subject, JSONObject bound, JSONObject folder) {
-        java.util.LinkedList<String> names = new java.util.LinkedList<>();
-        boolean complete = false;
-        try {
-            names.add(folder.getString("name"));
-            JSONObject driveRoot = transport.getFolder(subject,"root");
-            String rootId = driveRoot.getString("id");
-            if (!validId(rootId) || !MIME.equals(driveRoot.optString("mimeType")) ||
-                !Boolean.FALSE.equals(driveRoot.opt("trashed")) ||
-                !Boolean.TRUE.equals(driveRoot.opt("ownedByMe"))) throw new IOException("drive_path_unconfirmed");
-            java.util.Set<String> visited = new java.util.HashSet<>();
-            visited.add(folder.getString("id"));
-            JSONObject current = folder;
-            for (int depth=0; depth<6; depth++) {
-                JSONArray parents=current.optJSONArray("parents");
-                if (parents==null || parents.length()!=1) break;
-                String parent=parents.optString(0);
-                if (!validId(parent) || !visited.add(parent)) break;
-                if (rootId.equals(parent)) { complete=true; break; }
-                JSONObject next=transport.getFolder(subject,parent);
-                if (!parent.equals(next.optString("id")) || !MIME.equals(next.optString("mimeType")) ||
-                    !Boolean.FALSE.equals(next.opt("trashed")) || !Boolean.TRUE.equals(next.opt("ownedByMe"))) break;
-                String name=next.getString("name");
-                if (name.isEmpty() || name.length()>250) break;
-                names.addFirst(name);
-                current=next;
+    private static InventoryDrivePath.Folder pathFolder(JSONObject folder) {
+        if(folder==null)return null;
+        JSONArray parents=folder.optJSONArray("parents");
+        java.util.List<String> ids=new java.util.ArrayList<>();
+        if(parents!=null)for(int i=0;i<parents.length();i++)ids.add(parents.optString(i));
+        return new InventoryDrivePath.Folder(folder.optString("id"),folder.optString("name"),
+            folder.optString("mimeType"),Boolean.FALSE.equals(folder.opt("trashed")),
+            Boolean.TRUE.equals(folder.opt("ownedByMe")),ids);
+    }
+    private JSONObject withPath(String subject, JSONObject bound, JSONObject folder) throws Exception {
+        // Path is display metadata only. A failed lookup cannot change the binding.
+        // A lost owner/session, however, must prevent returning stale metadata.
+        InventoryDrivePath.Folder selected=pathFolder(folder);
+        if(selected==null||selected.name.trim().isEmpty()||selected.name.length()>250){transport.checkOwner(subject);return bound;}
+        InventoryDrivePath.Path path=InventoryDrivePath.resolve(selected,new InventoryDrivePath.Reader(){
+            public void checkOwner() throws Exception {transport.checkOwner(subject);}
+            public InventoryDrivePath.Folder get(String id) throws Exception {
+                return pathFolder(transport.getFolder(subject,id));
             }
-            transport.checkOwner(subject);
-        } catch(Exception ignored) { complete=false; }
-        try {
-            if (complete) names.addFirst("Meu Drive");
-            if (!names.isEmpty()) bound.put("pathNames",new JSONArray(names)).put("pathComplete",complete);
-        } catch(Exception ignored) {}
-        return bound;
+        });
+        return bound.put("pathNames",new JSONArray(path.names)).put("pathComplete",path.complete);
     }
     JSONObject restore(String subject) throws Exception {
         transport.checkOwner(subject);

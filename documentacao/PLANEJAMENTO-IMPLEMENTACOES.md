@@ -45,3 +45,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## Adendo — teste de rotação
 - [ ] CI 49831487758 não concluída com êxito: 60/60 testes Node, mas timeout do teste CORS e build pulado. Harness HTTPS real local em nova revisão; aguardar evidência de CI e aparelho antes de marcar concluído.
+
+## Adendo — Google Drive
+- [x] Teste Chromium de rotação real aprovado em 49831948291.
+- [ ] Caminho parcial/confirmado com escopo existente implementado em staging; conferir fixture Java, build e dispositivo. Não requer autorização mais ampla nem altera dados.
