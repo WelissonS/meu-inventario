@@ -1,12 +1,12 @@
 name: Private Android assistant test build
 on:
   push:
-    branches: [dev/v08-native-assistant-private-test]
+    branches: [dev/v08-native-assistant-private-105]
     paths: ['v08/android/prepare-native.mjs', '.github/workflows/native-assistant-private-test.yml', 'v08/layout/private-assistant-build.test.mjs']
 permissions:
   contents: read
 concurrency:
-  group: native-assistant-private-test-v08
+  group: native-assistant-private-test-105
   cancel-in-progress: true
 jobs:
   build:
@@ -61,7 +61,7 @@ jobs:
         env:
           INVENTORY_GOOGLE_WEB_CLIENT_ID: ${{ vars.INVENTORY_GOOGLE_WEB_CLIENT_ID }}
           INVENTORY_PRIVATE_ASSISTANT_TEST: '1'
-          INVENTORY_PRIVATE_TEST_VERSION: '104'
+          INVENTORY_PRIVATE_TEST_VERSION: '105'
         run: |
           node ../v08/android/prepare-native.mjs
           grep -Fq 'private static final boolean NATIVE_ASSISTANT_RELEASED = true;' android/app/src/main/java/br/com/meuinventario/dev/InventoryGooglePlugin.java
@@ -112,15 +112,15 @@ jobs:
           set -euo pipefail
           APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='br.com.meuinventario.dev' versionCode='1104' versionName='0.8.104'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='br.com.meuinventario.dev' versionCode='1105' versionName='0.8.105'"
           ACTUAL="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | awk -F': ' '/^Signer #1 certificate SHA-1 digest:/{print $2}')"
           EXPECTED="$(printf '%s' "$INVENTORY_TRIAL_SIGNING_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           test -n "$EXPECTED" && test "$ACTUAL" = "$EXPECTED"
           echo "Verified installed-app-compatible certificate and package."
           mkdir -p "$RUNNER_TEMP/mi08-private-test"
-          cp "$APK" "$RUNNER_TEMP/mi08-private-test/meu-inventario-1104-assistente-teste.apk"
+          cp "$APK" "$RUNNER_TEMP/mi08-private-test/meu-inventario-1105-assistente-teste.apk"
           cd "$RUNNER_TEMP/mi08-private-test"
-          sha256sum meu-inventario-1104-assistente-teste.apk > SHA256SUMS.txt
+          sha256sum meu-inventario-1105-assistente-teste.apk > SHA256SUMS.txt
       - name: Store only in private draft (never update official channel)
         env:
           GH_TOKEN: ${{ secrets.INVENTORY_PRIVATE_RELEASE_WRITE_TOKEN }}
@@ -128,13 +128,13 @@ jobs:
           set -euo pipefail
           test -n "$GH_TOKEN"
           REPO=WelissonS/meu-inventario-atualizacoes
-          TAG=private-assistant-test-1104
+          TAG=private-assistant-test-1105
           test "$(gh repo view "$REPO" --json isPrivate --jq .isPrivate)" = true
           test "$(gh api "repos/$REPO/releases/latest" --jq .tag_name)" = personal-1103
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             echo "Draft already exists; refusing replacement."; exit 1
           fi
-          gh release create "$TAG" --repo "$REPO" --draft --title "Meu Inventário 0.8.104 — teste privado do assistente" --notes "Teste autorizado; não publicar, não atualizar canal oficial. Instalar sobre 0.8.103 somente após backup e conferência da assinatura. Nenhum manifesto de atualização incluído." "$RUNNER_TEMP/mi08-private-test/meu-inventario-1104-assistente-teste.apk" "$RUNNER_TEMP/mi08-private-test/SHA256SUMS.txt"
+          gh release create "$TAG" --repo "$REPO" --draft --title "Meu Inventário 0.8.105 — teste privado do assistente" --notes "Teste de conexão automática autorizado; não publicar, não atualizar canal oficial. Instalar sobre 0.8.104 somente após backup e conferência da assinatura. Nenhum manifesto de atualização incluído." "$RUNNER_TEMP/mi08-private-test/meu-inventario-1105-assistente-teste.apk" "$RUNNER_TEMP/mi08-private-test/SHA256SUMS.txt"
           test "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)" = true
           test "$(gh api "repos/$REPO/releases/latest" --jq .tag_name)" = personal-1103
           echo "Private draft prepared; official channel unchanged."

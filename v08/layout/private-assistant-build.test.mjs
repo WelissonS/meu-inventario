@@ -6,12 +6,12 @@ test('private assistant test build does not enable the source gate or publish an
  const [prepare,plugin,workflow]=await Promise.all(['../android/prepare-native.mjs','../auth/android/InventoryGooglePlugin.java','../../.github/workflows/native-assistant-private-test.yml'].map(read));
  assert.match(plugin,/NATIVE_ASSISTANT_RELEASED = false;/);
  assert.ok(prepare.includes("process.env.INVENTORY_PRIVATE_ASSISTANT_TEST==='1'"));
- assert.ok(prepare.includes("process.env.GITHUB_REF!=='refs/heads/dev/v08-native-assistant-private-test'"));
- assert.ok(prepare.includes("runNumber!==104"));
+ assert.ok(prepare.includes("process.env.GITHUB_REF!=='refs/heads/dev/v08-native-assistant-private-105'"));
+ assert.ok(prepare.includes("runNumber!==105"));
  assert.ok(prepare.includes("java.replace(anchor,'private static final boolean NATIVE_ASSISTANT_RELEASED = true;')"));
- assert.ok(workflow.includes("branches: [dev/v08-native-assistant-private-test]"));
- assert.ok(workflow.includes("INVENTORY_PRIVATE_TEST_VERSION: '104'"));
- assert.ok(workflow.includes("versionCode='1104' versionName='0.8.104'"));
+ assert.ok(workflow.includes("branches: [dev/v08-native-assistant-private-105]"));
+ assert.ok(workflow.includes("INVENTORY_PRIVATE_TEST_VERSION: '105'"));
+ assert.ok(workflow.includes("versionCode='1105' versionName='0.8.105'"));
  assert.ok(workflow.includes('sign-trial.sh'));
  assert.ok(workflow.includes('isPrivate'));
  assert.ok(workflow.includes('--draft --title'));
