@@ -83,3 +83,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## Adendo — configuração segura dos servidores
 - [ ] Contrato de binding e limitação de autenticação em branch separada; validar CI, build de bundle e integração isolada. Não ativar produção.
+
+## Adendo — pacote de pré-implantação
+- [x] Testes de comunicação simulada e Android aprovados (49870597739 e 49870106073).
+- [ ] Verificar build dos bundles, obter fonte completa do gateway, integração e isolamento HTTP; autorização de implantação e teste físico.

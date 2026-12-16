@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "esbuild isolated-entry.mjs --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=dist/worker.mjs",
-    "test": "node --test auth.test.mjs"
+    "test": "node --test auth.test.mjs",
+    "build:assistant-preflight": "node build-assistant-preflight.mjs"
   },
   "dependencies": {
     "jose": "6.3.1"

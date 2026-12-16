@@ -7,7 +7,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,3 +19,23 @@ jobs:
         run: node --test v08/layout/native-assistant-{admission,binding,gateway,composition,edge}.test.mjs
       - name: Check staged entrypoint syntax
         run: node --check v08/auth/assistant-auth-entry.mjs && node --check v08/auth/assistant-rpc-entrypoint.mjs
+      - name: Install pinned auth build dependencies
+        working-directory: v08/auth
+        run: npm install --no-audit --no-fund
+      - name: Verify existing authentication with local cryptography and SQLite
+        working-directory: v08/auth
+        run: npm test
+      - name: Build and verify assistant preflight bundles (never deploy)
+        working-directory: v08/auth
+        run: |
+          npm run build:assistant-preflight
+          cd dist/assistant-preflight
+          node --check auth-worker.mjs
+          node --check gateway-module.mjs
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Meu-Inventario-native-assistant-preflight
+          path: v08/auth/dist/assistant-preflight/
+          retention-days: 3
+          if-no-files-found: error
