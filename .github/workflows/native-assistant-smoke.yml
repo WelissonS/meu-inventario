@@ -1,0 +1,20 @@
+name: Disabled assistant post-deployment smoke
+on:
+  push:
+    branches: [dev/v08-native-assistant-smoke]
+    paths: ['v08/auth/disabled-deployment-smoke.mjs', '.github/workflows/native-assistant-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify disabled public HTTP routes without credentials or generation
+        run: node v08/auth/disabled-deployment-smoke.mjs
