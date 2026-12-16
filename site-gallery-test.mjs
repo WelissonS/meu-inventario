@@ -24,5 +24,38 @@ try{
  await page.getByRole('button',{name:'Foto 1',exact:true}).click();
  await page.getByText('Fundo branco sugerido',{exact:true}).waitFor();
  assert.deepEqual(await page.evaluate(()=>picks),[['https://example.com/dark.jpg',false]]);
+ const full=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+ const errors=[];full.on('pageerror',e=>errors.push(e.message));
+ await full.route('**/*',r=>{const u=r.request().url();if(u==='https://inventory.test/')return r.fulfill({contentType:'text/html',body:html});if(u.startsWith('https://example.com/'))return r.fulfill({contentType:'image/svg+xml',headers:{'access-control-allow-origin':'*'},body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="'+(u.includes('white')?'white':'black')+'"/></svg>'});return r.abort()});
+ await full.goto('https://inventory.test/');
+ const fixtures=await full.evaluate(()=>{
+ const raw=JSON.stringify([{productName:'Creme teste',brand:'Marca teste',items:[{ean:'123',images:[{imageUrl:'https://example.com/dark.jpg'},{imageUrl:'https://example.com/white.jpg'}]}]}]);
+ const v=fromVtex0614(raw);
+ const h=fromHtml0612('<script type="application/ld+json">'+JSON.stringify({'@type':'Product',name:'Creme teste',image:['https://example.com/dark.jpg','https://example.com/white.jpg']})+'</'+'script>','https://example.com/p');
+ const x={svc:'pag',name:'Creme teste',brand:'Marca teste',title:'Creme teste',family:'Higiene',category:'Creme',size:'50 g',image:'https://example.com/dark.jpg',imageBig:'https://example.com/dark.jpg',gallery:v.gallery,source:'Teste'};
+ confirmNet06(x,'void(0)');
+ return [v.gallery,h.gallery];
+ });
+ assert.equal(fixtures[0].length,2);assert.equal(fixtures[1].length,2);
+ await full.getByText('Fundo branco sugerido',{exact:true}).waitFor();
+ assert.equal(await full.evaluate(()=>conf06.x.image),'https://example.com/white.jpg');
+ await full.getByRole('button',{name:'Foto 1',exact:true}).click();
+ assert.equal(await full.evaluate(()=>conf06.x.image),'https://example.com/dark.jpg');
+ await full.evaluate(()=>{
+ const a={productId:'gallery-test',id:'unit1',name:'Creme teste',brand:'Marca teste',image:'https://example.com/original.jpg',quantity:3,expiry:'2027-05-01'};
+ db.items=[a,{...a,id:'unit2',quantity:7}];
+ editLinkState07={id:a.productId,url:'https://example.com/p',pick:{image:'https://example.com/dark.jpg'},gallery:['https://example.com/dark.jpg','https://example.com/white.jpg']};
+ editLinkReview07(editLinkState07);
+ });
+ await full.getByText('Fundo branco sugerido',{exact:true}).waitFor();
+ assert.equal(await full.locator('[data-edit-link-field="image"]').isChecked(),false);
+ await full.getByRole('button',{name:'Foto 1',exact:true}).click();
+ assert.equal(await full.locator('[data-edit-link-field="image"]').isChecked(),true);
+ await full.getByRole('button',{name:'Manter foto atual',exact:true}).click();
+ assert.equal(await full.locator('[data-edit-link-field="image"]').isChecked(),false);
+ const saved=await full.evaluate(()=>{editLinkPatch07(db.items,'gallery-test',{image:'https://example.com/white.jpg',quantity:'999',expiry:'2099-01-01'},['image','quantity','expiry']);return db.items.map(x=>[x.image,x.quantity,x.expiry])});
+ assert.deepEqual(saved,[['https://example.com/white.jpg',3,'2027-05-01'],['https://example.com/white.jpg',7,'2027-05-01']]);
+ assert.deepEqual(errors,[]);
+ console.log('Full site: VTEX and HTML galleries, registration, edit, keep current photo, inventory preservation passed');
  console.log('Gallery URL filtering, white background scoring, manual override and recommendation passed');
 }finally{await browser.close()}
