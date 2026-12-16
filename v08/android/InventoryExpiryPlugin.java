@@ -15,10 +15,28 @@ public class InventoryExpiryPlugin extends Plugin {
         JSObject out=new JSObject();out.put("ok",true);
         out.put("enabled",InventoryExpiryJob.enabled(getContext()));
         out.put("allowed",InventoryExpiryJob.allowed(getContext()));
+        out.put("scheduled",InventoryExpiryJob.scheduled(getContext()));
         out.put("days",InventoryExpiryJob.prefs(getContext()).getInt("days",7));
         return out;
     }
-    @PluginMethod public void status(PluginCall call){call.resolve(state());}
+    @PluginMethod public void status(PluginCall call){
+        InventoryExpiryJob.reconcile(getContext());call.resolve(state());
+    }
+    @PluginMethod public void openSettings(PluginCall call){
+        getActivity().runOnUiThread(()->{
+            try{
+                android.content.Intent intent;
+                if(Build.VERSION.SDK_INT>=26){
+                    intent=new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    intent.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,getContext().getPackageName());
+                }else{
+                    intent=new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.parse("package:"+getContext().getPackageName()));
+                }
+                getActivity().startActivity(intent);call.resolve(state());
+            }catch(Exception e){call.reject("Não foi possível abrir as configurações do Android.");}
+        });
+    }
     @PluginMethod public void configure(PluginCall call){
         Boolean enable=call.getBoolean("enabled");Integer days=call.getInt("days");
         if(enable==null||days==null||(days!=7&&days!=30)){call.reject("Preferência inválida.");return;}

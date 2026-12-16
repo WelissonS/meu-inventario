@@ -43,6 +43,19 @@ public class InventoryExpiryJob extends JobService {
             c.getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
     }
+    static boolean scheduled(Context c){
+        JobScheduler scheduler=c.getSystemService(JobScheduler.class);
+        if(scheduler==null)return false;
+        JobInfo pending=scheduler.getPendingJob(JOB);
+        return pending!=null && pending.isPeriodic() && pending.isPersisted()
+            && new ComponentName(c,InventoryExpiryJob.class).equals(pending.getService());
+    }
+    // Recover a missing persisted job when the app resumes. Do not reset an
+    // existing periodic schedule, request permissions, or enable reminders.
+    static synchronized boolean reconcile(Context c){
+        if(!enabled(c)||!allowed(c))return false;
+        try{return scheduled(c)||schedule(c);}catch(Exception ignored){return false;}
+    }
     static boolean schedule(Context c){
         JobScheduler scheduler=c.getSystemService(JobScheduler.class);
         if(scheduler==null)return false;
@@ -53,6 +66,7 @@ public class InventoryExpiryJob extends JobService {
     static void checkSoon(Context c){
         JobScheduler scheduler=c.getSystemService(JobScheduler.class);
         if(scheduler==null||!enabled(c)||!allowed(c))return;
+        reconcile(c);
         for(JobInfo pending:scheduler.getAllPendingJobs())if(pending.getId()==IMMEDIATE)return;
         scheduler.schedule(new JobInfo.Builder(IMMEDIATE,new ComponentName(c,InventoryExpiryJob.class)).setMinimumLatency(1000).setOverrideDeadline(60000).build());
     }
@@ -92,20 +106,24 @@ public class InventoryExpiryJob extends JobService {
         soon.removeAll(expired);
         return new int[]{expired.size(),soon.size()};
     }
-    private static void notify(Context c,int id,String title,String body){
+    private static boolean notify(Context c,int id,String title,String body){
         channel(c);
         Intent launch=c.getPackageManager().getLaunchIntentForPackage(c.getPackageName());
-        if(launch==null)return;
+        if(launch==null||!allowed(c))return false;
         PendingIntent open=PendingIntent.getActivity(c,0,launch,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(c,CHANNEL):new Notification.Builder(c);
-        b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle(title).setContentText(body)
+        b.setSmallIcon(R.drawable.inventory_notice).setContentTitle(title).setContentText(body)
             .setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(open).setAutoCancel(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setOnlyAlertOnce(true);
-        c.getSystemService(NotificationManager.class).notify(id,b.build());
+        if(Build.VERSION.SDK_INT<26)b.setDefaults(Notification.DEFAULT_SOUND);
+        NotificationManager manager=c.getSystemService(NotificationManager.class);
+        if(manager==null||!allowed(c))return false;
+        manager.notify(id,b.build());return true;
     }
     static synchronized boolean testNotice(Context c){
         if(!allowed(c))return false;
-        notify(c,TEST,"Meu Inventário · teste","Notificação de teste. Nenhum produto foi alterado.");return true;
+        try{return notify(c,TEST,"Meu Inventário · teste","Notificação de teste. Nenhum produto foi alterado.");}
+        catch(Exception e){return false;}
     }
     private static synchronized void check(Context c)throws Exception{
         if(!enabled(c)||!allowed(c)||!c.getSharedPreferences("inventory_local_mode_v08",Context.MODE_PRIVATE).getBoolean("sqlite_primary",false)
@@ -113,15 +131,19 @@ public class InventoryExpiryJob extends JobService {
         Calendar today=day();
         String date=String.format(Locale.ROOT,"%04d-%02d-%02d",today.get(Calendar.YEAR),today.get(Calendar.MONTH)+1,today.get(Calendar.DAY_OF_MONTH));
         if(date.equals(prefs(c).getString("lastNotice","")))return;
+        int days=prefs(c).getInt("days",7)==30?30:7;
         int[] counts;
         try(InventoryLocalStore store=new InventoryLocalStore(c)){
             InventoryLocalStore.Snapshot s=store.read();if(s==null)return;
-            counts=count(s.raw,today,prefs(c).getInt("days",7)==30?30:7);
+            counts=count(s.raw,today,days);
         }
-        if(counts[0]+counts[1]==0||!enabled(c)||!allowed(c)||Thread.currentThread().isInterrupted())return;
-        int days=prefs(c).getInt("days",7)==30?30:7;
+        if(counts[0]+counts[1]==0||!enabled(c)||!allowed(c)||Thread.currentThread().isInterrupted()
+            ||days!=(prefs(c).getInt("days",7)==30?30:7))return;
         String body=counts[0]+" produto(s) vencido(s) · "+counts[1]+" a vencer em até "+days+" dias. Consulte a aba Alertas.";
-        if(prefs(c).edit().putString("lastNotice",date).commit())notify(c,NOTICE,"Vencimentos do inventário",body);
+        // Record delivery only after the system accepted the notification.
+        // The stable notification ID replaces an existing notice on retry.
+        if(notify(c,NOTICE,"Vencimentos do inventário",body))
+            prefs(c).edit().putString("lastNotice",date).commit();
     }
     private final java.util.concurrent.ExecutorService worker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private final java.util.concurrent.ConcurrentHashMap<Integer,java.util.concurrent.Future<?>> jobs=new java.util.concurrent.ConcurrentHashMap<>();

@@ -14,6 +14,16 @@ test('native reminders use local verified inventory, opt-in permission and persi
  assert.match(job,/parse\(row\.optString\("afterOpening"\)\)/);
  assert.match(job,/soon\.removeAll\(expired\)/);
  assert.match(job,/lastNotice/);
+ assert.match(job,/getPendingJob\(JOB\)/);
+ assert.match(job,/pending\.isPeriodic\(\) && pending\.isPersisted\(\)/);
+ assert.match(job,/return scheduled\(c\)\|\|schedule\(c\)/);
+ assert.match(job,/if\(notify\(c,NOTICE,[^\n]+\)\)\s*prefs\(c\)\.edit\(\)\.putString\("lastNotice",date\)/);
+ assert.match(job,/R\.drawable\.inventory_notice/);
+ assert.match(build,/inventory_notice\.xml/);
+ assert.match(plugin,/ACTION_APP_NOTIFICATION_SETTINGS/);
+ assert.match(plugin,/out\.put\("scheduled",InventoryExpiryJob\.scheduled/);
+ assert.match(ui,/r\.scheduled===true/);
+ assert.match(ui,/data-system/);
  assert.match(job,/VISIBILITY_PRIVATE/);
  assert.doesNotMatch(job,/\.commit\(raw|https?:\/\/|URLConnection/);
  assert.match(plugin,/requestPermissionForAlias\("notifications",call,"permissionResult"\)/);

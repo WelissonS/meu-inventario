@@ -52,3 +52,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## Adendo — ficha de produto
 - [ ] Ações diretas e informações de lote/código de barras implementadas em staging; validar CI e aparelho. Próximo: notificações.
+
+## Adendo — notificações Android
+- [x] Ficha de produto compilada e testada em CI 49833115457; teste em aparelho pendente.
+- [ ] Recuperação de agendamento persistido, estado verificável, ícone e atalho de som/permissões implementados em staging; validar CI, reinício e entrega real. Próximo: IA e sincronização.

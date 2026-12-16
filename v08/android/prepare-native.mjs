@@ -20,6 +20,9 @@ await writeFile(manifest,xml.replace('<application','<uses-permission android:na
 const updatePaths=resolve(mobile,'android/app/src/main/res/xml');
 await mkdir(updatePaths,{recursive:true});
 await writeFile(resolve(updatePaths,'inventory_update_paths.xml'),'<?xml version="1.0" encoding="utf-8"?><paths><cache-path name="inventory_update" path="inventory-update-v08/" /></paths>');
+const noticeDrawable=resolve(mobile,'android/app/src/main/res/drawable');
+await mkdir(noticeDrawable,{recursive:true});
+await writeFile(resolve(noticeDrawable,'inventory_notice.xml'),"<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<vector xmlns:android=\"http://schemas.android.com/apk/res/android\" android:width=\"24dp\" android:height=\"24dp\" android:viewportWidth=\"24\" android:viewportHeight=\"24\">\n <path android:fillColor=\"#FFFFFFFF\" android:pathData=\"M3,5H21V9H3ZM5,10H19V21H5ZM9,12V15H15V12Z\" android:fillType=\"evenOdd\"/>\n</vector>");
 const activity=resolve(pkg,'MainActivity.java');
 const original=await readFile(activity,'utf8');
 if(!/public class MainActivity extends BridgeActivity\s*\{\s*\}/.test(original))throw Error('unexpected MainActivity');
