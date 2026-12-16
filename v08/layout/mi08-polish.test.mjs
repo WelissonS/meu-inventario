@@ -19,7 +19,8 @@ test('modern chat keeps the original callable contract and syntax',()=>{
  assert.match(markup,/value="auto">Automático/);assert.doesNotMatch(markup,/Gemini · não liberado|Histórico local · salve/);assert.match(source,/fillStyle='#fff';g.fillRect\(0,0,c.width,c.height\);g.drawImage\(im/);
  assert.match(markup,/Anexos diretos ainda não estão integrados/);
  assert.match(markup,/id="mi08-dictate" aria-label="Ditar mensagem"/);
- assert.match(source,/if\(!confirm\('Enviar esta mensagem/);
+ assert.match(source,/if\(!window\.MI08NativeAssistant\(\)&&!confirm\('Enviar esta mensagem/);
+ assert.match(source,/p\.nativeAssistantSend\(\{messages,freeConfirmed:true\}\)/);
  assert.match(source,/openAssistantDraft07\(q,note,submit\)/);
  assert.match(source,/mountConversationArchive07\(key\+'-assistant-archive-v1'/);
  assert.match(source,/const provider='openrouter';/);

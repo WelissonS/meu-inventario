@@ -77,3 +77,6 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## Adendo — bridge e interface do assistente
 - [ ] Bridge nativa, UI e testes executáveis em staging; confirmar CI, teste de transporte isolado, configuração dos Workers e teste físico antes de ativar.
+
+## Adendo — composição isolada dos servidores
+- [ ] Corrigida asserção obsoleta; compositor e fixture ponta a ponta adicionados. Validar CI (incluindo JUnit), montagem dos Workers, cliente HTTP isolado e dispositivo antes de ativar.
