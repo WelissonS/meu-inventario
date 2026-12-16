@@ -77,7 +77,7 @@ test('native input is explicit, retains paste validation and never sends dictati
  await win.MI08Dictate(button,input,note);
  assert.equal(input.value,'meu estoque');assert.deepEqual(events,['input']);assert.equal(button.disabled,false);
  assert.match(source,/g.rotate\(direction===-1\?-Math.PI\/2:Math.PI\/2\)/);
- assert.match(source,/applyPhoto06\('new',c.toDataURL/);
+ assert.match(source,/applyPhoto06\('new',rotated\)/);
 });
 
 test('cloud service marks are bundled and are rendered beside existing names and links',()=>{
@@ -116,4 +116,19 @@ test('dictation handles cancellation, missing service, permission, busy, detache
  handler=async()=>({text:'novo'});await win.MI08Dictate(button,input,note);assert.equal(input.value,'rascunho novo');assert.deepEqual(events,['input']);assert.equal(note.textContent,'');
  input.value='a'.repeat(599);await win.MI08Dictate(button,input,note);assert.equal(input.value.length,600);
  delete win.Capacitor.Plugins.InventoryInput;await win.MI08Dictate(button,input,note);assert.match(note.textContent,/microfone do teclado/);
+});
+
+test('rotate local and remote previews safely, keep source on failure and ignore stale callbacks',()=>{
+ const start=source.indexOf('(function polishRuntime(){'),end=source.indexOf('hydrate04();\nrender();',start);
+ const local='data:image/png;base64,AAAA',remote='https://example.invalid/product.png',rotated='data:image/jpeg;base64,BBBB';
+ const preview={isConnected:true,closest:()=>({open:true})},images=[],alerts=[],commits=[],draws=[];
+ class FakeImage{constructor(){images.push(this);this.naturalWidth=800;this.naturalHeight=400}removeAttribute(){}}
+ const ctx={window:{},settings06:()=>{},cloudReadSettings07:()=>'',captured:local,URL,Image:FakeImage,setTimeout:()=>1,clearTimeout(){},alert:m=>alerts.push(m),applyPhoto06:(t,v)=>{commits.push([t,v]);ctx.captured=v},document:{addEventListener(){},getElementById:()=>preview,createElement:()=>({getContext:()=>({fillRect(){},translate(){},rotate:r=>draws.push(r),drawImage(){}}),toDataURL:()=>rotated})}};
+ runInNewContext(source.slice(start,end),ctx);
+ const rotate=ctx.window.MI08RotateNew;
+ rotate(-1);assert.equal(images[0].crossOrigin,undefined);images[0].onload();assert.deepEqual(commits,[['new',rotated]]);assert.equal(draws[0],-Math.PI/2);
+ ctx.captured=remote;rotate(1);assert.equal(images[1].crossOrigin,'anonymous');assert.equal(images[1].referrerPolicy,'no-referrer');rotate(1);assert.equal(images.length,2);images[1].onload();assert.equal(draws[1],Math.PI/2);assert.equal(ctx.captured,rotated);
+ ctx.captured=remote;rotate(1);images[2].onerror();assert.equal(ctx.captured,remote);assert.match(alerts.at(-1),/original foi mantida/);
+ rotate(1);ctx.captured=local;images[3].onload();assert.equal(ctx.captured,local);assert.equal(commits.length,2);
+ ctx.captured='http://example.invalid/a.png';rotate(1);assert.equal(images.length,4);assert.match(alerts.at(-1),/HTTPS/);
 });

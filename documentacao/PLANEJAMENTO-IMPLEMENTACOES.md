@@ -38,3 +38,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 ## Adendo de prioridade — 16/12/2026
 - [x] Proprietário determinou foco Android; validação e atualização do site ficam adiadas, sem descarte do trabalho.
 - [ ] Ditado: candidata de correção do foco transitório e mensagens de erro em staging; verificar CI e testar em aparelho. Depois rotação remota, caminho Drive, ficha e notificações. Release exige autorização.
+
+## Adendo — rotação Android
+- [x] CI e build debug da correção de ditado aprovados (49829472349); aparelho pendente.
+- [ ] Rotação local/remota com prévia, desfazer e confirmação implementada em staging; validar CI e aparelho, incluindo CORS bloqueado e foto original mantida. Depois caminho Drive.

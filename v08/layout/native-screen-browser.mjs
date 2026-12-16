@@ -105,4 +105,33 @@ try{
   await page.close();
   console.log('Native screen geometry passed: '+width+'x'+height+' in dark and light');
  }
+ const photoPage=await browser.newPage();
+ try{
+  // Fake HTTPS origins: real canvas pixels, CORS allowed and denied; no external network.
+  await photoPage.route('**/*',async route=>{
+   const url=new URL(route.request().url());
+   if(url.hostname==='inventory.test')return route.fulfill({contentType:'text/html',body:'<img id="newPhoto"><div id="dlg"></div>'});
+   if(url.hostname==='images.test'){
+    // Use a valid browser-generated PNG supplied below rather than depending on a remote store.
+    return route.fulfill({contentType:'image/png',body:Buffer.from(imageBytes,'base64'),headers:url.pathname==='/allowed.png'?{'access-control-allow-origin':'*'}:{}});
+   }
+   return route.abort();
+  });
+  await photoPage.goto('https://inventory.test/');
+  const imageBytes=await photoPage.evaluate(()=>{const c=document.createElement('canvas');c.width=4;c.height=2;const g=c.getContext('2d');g.fillStyle='red';g.fillRect(0,0,2,2);return c.toDataURL('image/png').split(',')[1]});
+  const rt=source.slice(source.indexOf('(function polishRuntime(){'),source.indexOf('hydrate04();\nrender();',source.indexOf('(function polishRuntime(){')));
+  await photoPage.evaluate(rt=>{
+   window.settings06=()=>{};window.cloudReadSettings07=()=>'';window.captured='https://images.test/allowed.png';window.alerts=[];window.alert=m=>alerts.push(m);
+   window.applyPhoto06=(target,value)=>{window.captured=value;document.querySelector('#newPhoto').src=value};
+   (0,eval)(rt);
+   MI08RotateNew(1);
+  },rt);
+  await photoPage.waitForFunction(()=>captured.startsWith('data:image/jpeg'));
+  const dimensions=await photoPage.evaluate(async()=>{const im=document.querySelector('#newPhoto');await im.decode();return [im.naturalWidth,im.naturalHeight]});
+  assert.deepEqual(dimensions,[2,4]);
+  await photoPage.evaluate(()=>{captured='https://images.test/denied.png';MI08RotateNew(-1)});
+  await photoPage.waitForFunction(()=>alerts.length>0);
+  assert.equal(await photoPage.evaluate(()=>captured),'https://images.test/denied.png');
+  console.log('Remote image rotation: real canvas, allowed CORS and denied CORS preservation passed');
+ }finally{await photoPage.close()}
 }finally{await browser.close()}

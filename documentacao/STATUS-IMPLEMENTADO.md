@@ -37,3 +37,7 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 ## 16/12/2026 — retomada Android (staging)
 - Proprietário priorizou o APK e adiou a validação/atualização do site. Branch dev/v08-native-navigation, base d7428c0, cinco commits à frente da distribuição 0.8.103.
 - Correção candidata de ditado: substituir exigência transitória de foco da janela por estado RESUMED e atividade válida; conservar checagem de foco para clipboard. Distinguir ausência de serviço, bloqueio de segurança, cancelamento e fala vazia; preservar rascunho e não enviar automaticamente. Acrescentados testes de regressão em mi08-polish.test.mjs. Causa no aparelho ainda não confirmada. CI e teste físico pendentes na criação do commit. Nenhuma versão distribuída.
+
+## 16/12/2026 — rotação de fotos Android
+- Ditado: [CI 49829472349](https://github.com/WelissonS/meu-inventario/actions/runs/49829472349) concluído com sucesso (testes, Chromium e APK debug); aceitação física pendente.
+- Rotação APK: imagens locais e HTTPS legíveis por CORS, sem proxy ou credenciais, JPEG em fundo branco e até 600px, limite de espera 12s; erro mantém foto original. Cadastro usa rascunho; ficha existente ganha prévia, desfazer e salvamento explícito, com verificação de identidade/fotos antes de aplicar. URLs bloqueadas exigem escolher a imagem pela galeria; não garante acesso a todas as lojas. Testes unitários e Chromium com origens fictícias acrescentados; CI do novo SHA e teste físico pendentes. Base 57b69c5, sem release.
