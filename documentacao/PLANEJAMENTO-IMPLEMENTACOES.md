@@ -61,3 +61,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 - [x] CI de notificações 49834607960 aprovada; aparelho pendente.
 - [ ] Transferência nativa de rascunho e importação revisada implementadas, CI/aparelho pendentes.
 - [ ] Contrato direto nativo entre autenticação e gateway, autorização de publicação, limites existentes e testes simulados/real autorizado; não confundir rascunho com chat direto.
+
+## Adendo — autenticação de assistência
+- [x] Transferência nativa validada em CI 49852120400 (aparelho pendente).
+- [ ] Primeira camada de autenticação isolada implementada; validar CI, adaptador interno entre serviços, quotas e transporte nativo antes de qualquer deploy.
