@@ -22,3 +22,6 @@ Data / objetivo / branch e SHA funcional / alterações / decisões e autorizaç
 
 ## 16/12/2026 — autorização de integração da documentação
 - Proprietário autorizou expressamente incorporar o protocolo à main. Revisão do PR #1 confirmou apenas seis arquivos Markdown, sem remoções ou alteração de código. A autorização é restrita à documentação, não a novos releases, despesas ou operações sobre dados. A próxima etapa funcional continua a mesma.
+
+## 16/12/2026 — integração confirmada
+- PR #1 mesclado na main em 6188eff94eb871743eca778d759cfb8704e81f7d. Readback dos seis arquivos aprovado e diff restrito a Markdown; index.html e sw.js preservados. Nenhuma nova publicação de APK, gasto deliberado, mudança de credencial ou operação sobre dados. Pages não verificado. Próxima ação: verificar entrega da galeria web conforme PONTO-DE-CONTINUIDADE.md.

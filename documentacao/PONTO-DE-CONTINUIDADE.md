@@ -14,3 +14,6 @@
 - Aceitação física das últimas mudanças e dados reais não confirmada; nenhuma ação do proprietário necessária para auditoria somente leitura.
 - Não há permissão implícita para despesas, novos serviços, alterações de credenciais, migração/exclusão de dados ou publicações.
 - Para retomar: leia AGENTS.md, STATUS-IMPLEMENTADO.md, PLANEJAMENTO-IMPLEMENTACOES.md e CONTINUIDADE.md; reconcilie todos com HEAD e CI atuais.
+
+## Confirmação de integração
+PR #1 concluído em 6188eff94eb871743eca778d759cfb8704e81f7d; seis arquivos conferidos na main. Próxima ação funcional: passo 1 acima (verificar entrega da galeria web), sem nova publicação não autorizada.

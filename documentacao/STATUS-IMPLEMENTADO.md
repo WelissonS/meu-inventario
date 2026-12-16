@@ -31,3 +31,5 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 
 ## Protocolo de continuidade
 - Seis arquivos (incluindo README) conferidos em docs/continuidade, commit 734f660e35b21c1578dbbf27dcbd1a268f5fa931. Proprietário autorizou expressamente incorporar somente a documentação à main pelo PR #1 em 16/12/2026. Confirmar merge e readback antes de declarar integrado; nenhuma alteração funcional ou de infraestrutura faz parte da mudança.
+
+- Integração confirmada: PR #1 mesclado em 6188eff94eb871743eca778d759cfb8704e81f7d. Readback dos seis arquivos na main e diff exclusivamente documental aprovados. index.html conserva blob d5aa97993756a3161c7b9d09c9889d20c8101308. Nenhum teste funcional novo necessário para este diff; implantação Pages não verificada.

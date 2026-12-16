@@ -33,4 +33,4 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## Continuidade
 - [x] Estrutura e protocolo de documentação em branch própria, com links no README da branch.
-- [ ] Confirmar integração do PR #1 à main e readback dos seis arquivos; autorização específica concedida em 16/12/2026. Manter os quatro arquivos atualizados em cada mudança, inclusive trabalhos paralelos. Verificar PRs, conflitos e resultados reais. Não usar memória de uma conta como fonte única.
+- [x] PR #1 integrado à main e seis arquivos conferidos em 6188eff94eb871743eca778d759cfb8704e81f7d; autorização específica concedida em 16/12/2026. Manter os quatro arquivos atualizados em cada mudança, inclusive trabalhos paralelos. Verificar PRs, conflitos e resultados reais. Não usar memória de uma conta como fonte única.
