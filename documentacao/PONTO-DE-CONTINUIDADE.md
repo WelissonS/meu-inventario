@@ -34,3 +34,7 @@ PR #1 concluído em 6188eff94eb871743eca778d759cfb8704e81f7d; seis arquivos conf
 ## 16/12/2026 — continuidade após rotação
 - Rotação: CI 49831948291 confirmou testes Node e Chromium, incluindo CORS autorizado/negado real e cinco resoluções. Build debug e verificação de assinatura concluídos com sucesso. Teste físico pendente.
 - Drive: separada a identificação da raiz da travessia de ancestrais acessíveis; sem inferir nomes, sem ampliar drive.file, sem alterar pastas. Caminho parcial explícito e ocultado sem sessão/conexão confirmada. Helper Java puro testado por fixture proposta (raiz negada, ciclo, ID incorreto, proprietário divergente, pasta excluída, limite, sessão revogada). Base 4c7a9bd, branch dev/v08-native-navigation. Conferir CI do novo HEAD, corrigir falhas, depois refinar ficha de produto e notificações. Teste físico de ditado/fotos/Drive e release dependem de autorização; site adiado.
+
+## 16/12/2026 — refinamento da ficha
+- Drive: CI 49832543315 confirmou testes de layout/protocolos e Chromium; build debug e assinatura aprovados. Teste físico pendente.
+- Ficha APK: ações diretas Adicionar unidades e Foto do produto em todos os produtos, inclusive sem estoque; código de barras quando informado, lote nas unidades, layout adaptável com alvos de toque de 48px. Mantidos os handlers existentes, edição, histórico, consumo e validações; sem mutação automática. Base 18f5f67, dev/v08-native-navigation. Verificar CI do novo HEAD e corrigir falhas; depois melhorar notificações. Teste físico e release pendentes. Site adiado.

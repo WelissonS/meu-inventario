@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {Script,runInNewContext} from 'node:vm';
 import {applyLayout} from './mi08-layout.mjs';
-import {applyPolish,automaticLocal} from './mi08-polish.mjs';
+import {applyPolish,automaticLocal,productQuickActions} from './mi08-polish.mjs';
 const base=await readFile(new URL('../../index.html',import.meta.url),'utf8');
 const out=applyPolish(applyLayout(base));
 const source=out.slice(out.indexOf('<script>')+8,out.lastIndexOf('</script>'));
@@ -131,4 +131,25 @@ test('rotate local and remote previews safely, keep source on failure and ignore
  ctx.captured=remote;rotate(1);images[2].onerror();assert.equal(ctx.captured,remote);assert.match(alerts.at(-1),/original foi mantida/);
  rotate(1);ctx.captured=local;images[3].onload();assert.equal(ctx.captured,local);assert.equal(commits.length,2);
  ctx.captured='http://example.invalid/a.png';rotate(1);assert.equal(images.length,4);assert.match(alerts.at(-1),/HTTPS/);
+});
+
+test('product ficha actions use original handlers and escape barcode and product identity',()=>{
+ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+ const encode=s=>esc(JSON.stringify(s)),icon=()=>'<svg></svg>',has=v=>typeof v==='string'&&!!v.trim();
+ const id='p"1<',a={barcode:'123<script>'},snapshot=JSON.stringify(a);
+ const markup=productQuickActions(id,a,encode,esc,icon,has);
+ assert.match(markup,/aria-label="Ações do produto"/);
+ assert.ok(markup.includes('onclick="addForm('+encode(id)+')"'));
+ assert.ok(markup.includes('onclick="photoMenu06('+encode(id)+')"'));
+ assert.match(markup,/123&lt;script&gt;/);assert.doesNotMatch(markup,/<script>/);
+ assert.equal(JSON.stringify(a),snapshot);
+ assert.doesNotMatch(productQuickActions(id,{},encode,esc,icon,has),/Código de barras/);
+ const start=source.indexOf('detail=function(id){',source.indexOf('function src0613(a){'));
+ const end=source.indexOf('// ---------- produto parecido ----------',start);
+ const detail=source.slice(start,end);
+ assert.match(detail,/productQuickActions\(id,a,encode,escape,icon,has\)/);
+ assert.equal((detail.match(/Adicionar unidades/g)||[]).length,1);
+ assert.match(detail,/editProd0613/);assert.match(detail,/consumptionDetail/);assert.match(detail,/Histórico/);assert.match(detail,/Nenhuma unidade ativa/);
+ const unit=source.slice(source.indexOf('function unit0613(x,cls){'),source.indexOf('function src0613(a){'));
+ assert.match(unit,/Lote: \$\{E\(x\.lot\)\}/);assert.match(unit,/remaining03/);assert.match(unit,/finish/);assert.match(unit,/move/);
 });

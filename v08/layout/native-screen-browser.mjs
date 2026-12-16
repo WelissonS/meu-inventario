@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {applyLayout} from './mi08-layout.mjs';
-import {applyPolish} from './mi08-polish.mjs';
+import {applyPolish,productQuickActions} from './mi08-polish.mjs';
 const require=createRequire(new URL('../../mobile/package.json',import.meta.url));
 const {chromium}=require('playwright-core');
 const html=applyPolish(applyLayout(await readFile(new URL('../../index.html',import.meta.url),'utf8')));
@@ -105,6 +105,24 @@ try{
    assert.ok(child.top>=33&&child.bottom<=height-35&&child.overflow,width+' secondary dialog safe bounds '+JSON.stringify(child));
    await page.evaluate(()=>{document.querySelector('#dlg06').close();document.querySelector('#dlg06').remove();document.querySelector('#dlg').close()});
   }
+  // Use the actual APK quick action renderer with fictional product data.
+  const quick=productQuickActions('fictional',{barcode:'78912345678901234567890'},s=>JSON.stringify(s).replaceAll('"','&quot;'),s=>String(s),()=>'<svg class="ico" viewBox="0 0 24 24"><path d="M4 12h16"/></svg>',Boolean);
+  for(const theme of ['dark','light']){
+   await page.evaluate(({quick,theme})=>{
+    document.body.classList.toggle('light',theme==='light');
+    const d=document.querySelector('#dlg');d.innerHTML='<h2>Produto experimental</h2>'+quick+'<p>Em estoque</p>';d.showModal();
+    window.productActionCalls=[];window.addForm=id=>productActionCalls.push(['add',id]);window.photoMenu06=id=>productActionCalls.push(['photo',id]);
+   },{quick,theme});
+   const group=page.locator('.mi08-product-actions');
+   assert.equal(await group.locator('button').count(),2);
+   const bounds=await group.evaluate(g=>{const d=g.closest('dialog').getBoundingClientRect();return [...g.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return {ok:r.left>=d.left-1&&r.right<=d.right+1&&r.height>=44,overflow:b.scrollWidth>b.clientWidth+1}})});
+   assert.ok(bounds.every(b=>b.ok&&!b.overflow),width+' product actions fit '+theme);
+   await group.getByRole('button',{name:'Adicionar unidades'}).click();
+   await group.getByRole('button',{name:'Foto do produto'}).click();
+   assert.deepEqual(await page.evaluate(()=>productActionCalls),[['add','fictional'],['photo','fictional']]);
+   await page.evaluate(()=>document.querySelector('#dlg').close());
+  }
+  console.log('Product quick actions fit and retain handlers: '+width+'x'+height);
   console.log('Safe form and nested dialog geometry passed: '+width+'x'+height);
   await page.close();
   console.log('Native screen geometry passed: '+width+'x'+height+' in dark and light');
