@@ -4358,7 +4358,7 @@ function editLinkReview07(s){
  const row=()=>$('#dlg [data-edit-link-field="image"]');
  keep.onclick=()=>{const cb=row();if(cb)cb.checked=false;s.keepPhoto=true};
  mountGallery07(host,s.gallery,s.pick.image,(u,auto)=>{
- if(!host.isConnected||!$('#dlg').open||editLinkState07!==s||s.busy||auto&&s.keepPhoto)return;
+ if(!host.isConnected||!$('#dlg').open||editLinkState07!==s||s.busy||auto&&(s.keepPhoto||row()?.checked))return;
  s.pick.image=u;let cb=row();
  if(!cb){const label=document.createElement('label');label.className='uprow069';label.innerHTML='<input type="checkbox" data-edit-link-field="image"><span class="tx"><strong>Foto</strong><img class="upimg069" alt="Nova foto" referrerpolicy="no-referrer"></span>';host.before(label);cb=row()}
  const label=cb.closest('label'),target=label.querySelector('.upc069 > span:last-child')||label.querySelector('.tx');let im=target.querySelector('img');if(!im){im=document.createElement('img');im.className='upimg069';im.referrerPolicy='no-referrer';im.alt='Nova foto';target.append(im)}im.src=u;
@@ -4413,6 +4413,12 @@ fromVtex0614=function(t){
  try{const s=String(t),p=JSON.parse(s.slice(s.indexOf('[{'),s.lastIndexOf('}]')+2))[0];o.gallery=galleryUrls07([o.image,...(p.items?.[0]?.images||[]).map(i=>String(i.imageUrl||'').replace(/^http:/,'https:'))].filter(Boolean))}catch{}
  return o;
 };
+const galleryMdBase07=fromMd0612;
+fromMd0612=function(md){
+ const o=galleryMdBase07(md),tokens=new Set(tok05((o.h1||'')+' '+(o.title||'')).filter(t=>t.length>3&&!GEN0614.has(t)));
+ const imgs=(o.imgs||[]).filter(g=>!g.other&&tok05(g.alt||'').some(t=>tokens.has(t)));
+ o.gallery=galleryUrls07([o.image,...imgs.map(g=>g.u)].filter(Boolean));return o;
+};
 const galleryCandBase07=cand0612;
 cand0612=function(o,url){
  const x=galleryCandBase07(o,url);
@@ -4439,10 +4445,10 @@ function mountGallery07(host,urls,current,onPick){
  const title=document.createElement('strong');title.textContent='Fotos encontradas ('+urls.length+')';section.append(title);
  const note=document.createElement('p');note.className='muted small05';note.textContent='Escolha uma capa. Verificando fundo branco quando o site permite…';section.append(note);
  const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px';section.append(grid);
- let selected=current,manual=false;
+ let selected=current,manual=!!current&&!urls.includes(current);
  const buttons=urls.map((u,i)=>{
  const b=document.createElement('button');b.type='button';b.className='btn05';b.style.cssText='display:flex;flex-direction:column;gap:5px;padding:6px;min-width:0';
- const im=document.createElement('img');im.src=u;im.loading='lazy';im.referrerPolicy='no-referrer';im.alt='Foto '+(i+1);im.style.cssText='width:100%;height:100px;object-fit:contain;background:white;border-radius:6px';b.append(im);
+ const im=document.createElement('img');im.src=u;im.loading='lazy';im.referrerPolicy='no-referrer';im.alt='';im.style.cssText='width:100%;height:100px;object-fit:contain;background:white;border-radius:6px';b.append(im);
  const label=document.createElement('span');label.textContent='Foto '+(i+1);b.append(label);
  b.onclick=()=>{manual=true;selected=u;draw();onPick(u)};grid.append(b);return {b,label,u};
  });
@@ -4454,12 +4460,14 @@ function mountGallery07(host,urls,current,onPick){
  else note.textContent='Não foi possível confirmar um fundo branco. Escolha visualmente a melhor foto.';
  })();
 }
+const galleryApplyPhotoBase07=applyPhoto06;
+applyPhoto06=function(t,v){if(t==='conf'&&v&&conf06?.x)conf06.x.galleryManual=true;return galleryApplyPhotoBase07(t,v)};
 const galleryConfirmBase07=confirmNet06;
 confirmNet06=function(x,back){
  galleryConfirmBase07(x,back);
  if(x.svc!=='pag'||!x.gallery?.length)return;
  const host=document.createElement('div'),preview=$('#dlg .cbig05');if(!preview)return;preview.after(host);
- mountGallery07(host,x.gallery,x.imageBig||x.image,(u)=>{if(conf06?.x!==x||!host.isConnected||!$('#dlg').open)return;x.image=x.imageBig=u;const im=preview.querySelector('img')||document.createElement('img');im.src=u;im.referrerPolicy='no-referrer';im.alt='Embalagem do produto';if(!im.isConnected)preview.replaceChildren(im)});
+ mountGallery07(host,x.gallery,x.imageBig||x.image,(u,auto)=>{if(conf06?.x!==x||!host.isConnected||!$('#dlg').open||auto&&x.galleryManual)return;if(!auto)x.galleryManual=true;x.image=x.imageBig=u;const im=preview.querySelector('img')||document.createElement('img');im.src=u;im.referrerPolicy='no-referrer';im.alt='Embalagem do produto';if(!im.isConnected)preview.replaceChildren(im)});
 };
 
 hydrate04();
