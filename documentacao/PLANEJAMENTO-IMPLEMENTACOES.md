@@ -75,3 +75,45 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 - [ ] Contrato direto nativo entre autenticação e gateway, autorização de publicação, limites existentes e testes simulados/real autorizado; não confundir rascunho com chat direto.
 
 - Confirmação após interrupção: commit e9ea31751b5361d3125bfb6e9554222f2c445850 em dev/v08-native-navigation; [CI 49852120400](https://github.com/WelissonS/meu-inventario/actions/runs/49852120400) concluída com sucesso. Testes físicos e distribuição continuam pendentes. Nenhum deploy ou geração de IA efetuado.
+
+## Consolidação Android — 16/12/2026
+
+## Adendo — autenticação de assistência
+- [x] Transferência nativa validada em CI 49852120400 (aparelho pendente).
+- [ ] Primeira camada de autenticação isolada implementada; validar CI, adaptador interno entre serviços, quotas e transporte nativo antes de qualquer deploy.
+
+## Adendo — comunicação entre serviços
+- [ ] Adaptador RPC e entrypoint nomeado em staging; verificar testes, configuração isolada, integração de quota e transporte nativo. Não alterar produção.
+
+## Adendo — limitadores do assistente
+- [ ] Núcleo OpenRouter compartilhado com adaptação de sessão nativa, testes fictícios de quota e reserva; conferir CI, transporte Android, configuração isolada e validação real autorizada.
+
+## Adendo — transporte Android do assistente
+- [ ] Transporte status/chat e validação nativa em staging; verificar CI, execução simulada, isolamento de cookies e bridge/UI antes de ativar.
+
+## Adendo — bridge e interface do assistente
+- [ ] Bridge nativa, UI e testes executáveis em staging; confirmar CI, teste de transporte isolado, configuração dos Workers e teste físico antes de ativar.
+
+## Adendo — composição isolada dos servidores
+- [ ] Corrigida asserção obsoleta; compositor e fixture ponta a ponta adicionados. Validar CI (incluindo JUnit), montagem dos Workers, cliente HTTP isolado e dispositivo antes de ativar.
+
+## Adendo — configuração segura dos servidores
+- [ ] Contrato de binding e limitação de autenticação em branch separada; validar CI, build de bundle e integração isolada. Não ativar produção.
+
+## Adendo — pacote de pré-implantação
+- [x] Testes de comunicação simulada e Android aprovados (49870597739 e 49870106073).
+- [ ] Verificar build dos bundles, obter fonte completa do gateway, integração e isolamento HTTP; autorização de implantação e teste físico.
+
+## Adendo — gateway existente
+- [x] Build dos bundles aprovado; versão e âncoras do gateway ativo conferidas em leitura.
+- [ ] Montador offline e testes novos; validar CI, ingresso protegido, isolamento HTTP e configuração antes de implantar.
+
+## Adendo — ingresso nativo privado
+- [x] Montador anterior aprovado em CI 49871643952.
+- [ ] Ingresso pelo auth Worker + RPC privado do gateway preparado; verificar CI, binding real, transporte Android e candidato, sem alterar Access.
+
+## Adendo — transporte HTTPS isolado
+- [x] CI da comunicação privada 49872292251 aprovada.
+- [ ] Endereço auth e cliente isolado implementados; validar CI/HTTPS loopback, candidato RPC real e implantação autorizada.
+
+- Referência consolidada: commit 4fa460489a3c9d4fc8505d0661b453c47510954b em dev/v08-native-assistant-config. CI servidores anterior 49872292251 aprovada; CI integrada APK 49872956786 e servidores 49872956819 iniciadas, resultados finais ainda não confirmados. A entrada privada, a nova origem auth e o cliente HTTPS isolado aguardam validação real; gate false/flags 0. Nenhum deploy ou consumo real. A documentação consolida o histórico, não autoriza publicação.
