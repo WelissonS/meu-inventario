@@ -17,3 +17,10 @@
 
 ## Confirmação de integração
 PR #1 concluído em 6188eff94eb871743eca778d759cfb8704e81f7d; seis arquivos conferidos na main. Próxima ação funcional: passo 1 acima (verificar entrega da galeria web), sem nova publicação não autorizada.
+
+## 16/12/2026 — prioridade alterada pelo proprietário (prevalece sobre a ordem anterior)
+- Foco exclusivo no APK por ora; deixar galeria/site para depois, sem perder a implementação web existente.
+- Retomada em dev/v08-native-navigation a partir de d7428c055c4685b5af55af44327d29ca6881855d; correção candidata de ditado e testes. Conferir HEAD e CI de Layout integration verification; corrigir falhas antes de avançar. Próximo passo: validar ditado real em tablet/celular após autorização de distribuição; em paralelo, corrigir rotação de foto remota e caminho Drive na staging, sem publicar.
+- Não alterar site, branch de distribuição ou inventário real. Não considerar o problema de microfone resolvido antes da confirmação física. Nenhuma autorização nova de release.
+
+- Referência funcional: [57b69c5](https://github.com/WelissonS/meu-inventario/commit/57b69c5e734fb1fdd9def03db6547932303e60b0). Readback da branch confirmou commit e oito arquivos; [CI 49829472349](undefined): in_progress, sem conclusão. Sem teste em aparelho. A documentação central é proposta separada, sem importar código Android à main.

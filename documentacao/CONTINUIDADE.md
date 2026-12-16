@@ -25,3 +25,9 @@ Data / objetivo / branch e SHA funcional / alterações / decisões e autorizaç
 
 ## 16/12/2026 — integração confirmada
 - PR #1 mesclado na main em 6188eff94eb871743eca778d759cfb8704e81f7d. Readback dos seis arquivos aprovado e diff restrito a Markdown; index.html e sw.js preservados. Nenhuma nova publicação de APK, gasto deliberado, mudança de credencial ou operação sobre dados. Pages não verificado. Próxima ação: verificar entrega da galeria web conforme PONTO-DE-CONTINUIDADE.md.
+
+## 16/12/2026 — retomada exclusiva do APK
+- Ordem do proprietário: foco Android; site adiado. Staging dev/v08-native-navigation, pai d7428c055c4685b5af55af44327d29ca6881855d (cinco commits de correções sobre 0.8.103).
+- Candidata de correção: ditado usa estado de atividade retomada em vez de foco transitório após confirmação; mensagens distintas para ausência de serviço, bloqueio e falhas; preserva rascunho e exige envio manual. Testes adicionados para consentimento, ocupado, cancelamento, erros, desconexão, limite e fallback. CI de staging sem publicação deve ser consultado; teste físico pendente. Não afirmar causa confirmada. Nenhuma modificação de site, dados, serviços ou distribuição.
+
+- Referência funcional: [57b69c5](https://github.com/WelissonS/meu-inventario/commit/57b69c5e734fb1fdd9def03db6547932303e60b0). Readback da branch confirmou commit e oito arquivos; [CI 49829472349](undefined): in_progress, sem conclusão. Sem teste em aparelho. A documentação central é proposta separada, sem importar código Android à main.

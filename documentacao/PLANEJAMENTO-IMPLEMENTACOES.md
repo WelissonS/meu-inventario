@@ -34,3 +34,9 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 ## Continuidade
 - [x] Estrutura e protocolo de documentação em branch própria, com links no README da branch.
 - [x] PR #1 integrado à main e seis arquivos conferidos em 6188eff94eb871743eca778d759cfb8704e81f7d; autorização específica concedida em 16/12/2026. Manter os quatro arquivos atualizados em cada mudança, inclusive trabalhos paralelos. Verificar PRs, conflitos e resultados reais. Não usar memória de uma conta como fonte única.
+
+## Adendo de prioridade — 16/12/2026
+- [x] Proprietário determinou foco Android; validação e atualização do site ficam adiadas, sem descarte do trabalho.
+- [ ] Ditado: candidata de correção do foco transitório e mensagens de erro em staging; verificar CI e testar em aparelho. Depois rotação remota, caminho Drive, ficha e notificações. Release exige autorização.
+
+- Referência funcional: [57b69c5](https://github.com/WelissonS/meu-inventario/commit/57b69c5e734fb1fdd9def03db6547932303e60b0). Readback da branch confirmou commit e oito arquivos; [CI 49829472349](undefined): in_progress, sem conclusão. Sem teste em aparelho. A documentação central é proposta separada, sem importar código Android à main.

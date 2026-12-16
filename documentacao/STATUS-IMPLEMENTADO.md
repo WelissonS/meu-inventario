@@ -33,3 +33,9 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 - Seis arquivos (incluindo README) conferidos em docs/continuidade, commit 734f660e35b21c1578dbbf27dcbd1a268f5fa931. Proprietário autorizou expressamente incorporar somente a documentação à main pelo PR #1 em 16/12/2026. Confirmar merge e readback antes de declarar integrado; nenhuma alteração funcional ou de infraestrutura faz parte da mudança.
 
 - Integração confirmada: PR #1 mesclado em 6188eff94eb871743eca778d759cfb8704e81f7d. Readback dos seis arquivos na main e diff exclusivamente documental aprovados. index.html conserva blob d5aa97993756a3161c7b9d09c9889d20c8101308. Nenhum teste funcional novo necessário para este diff; implantação Pages não verificada.
+
+## 16/12/2026 — retomada Android (staging)
+- Proprietário priorizou o APK e adiou a validação/atualização do site. Branch dev/v08-native-navigation, base d7428c0, cinco commits à frente da distribuição 0.8.103.
+- Correção candidata de ditado: substituir exigência transitória de foco da janela por estado RESUMED e atividade válida; conservar checagem de foco para clipboard. Distinguir ausência de serviço, bloqueio de segurança, cancelamento e fala vazia; preservar rascunho e não enviar automaticamente. Acrescentados testes de regressão em mi08-polish.test.mjs. Causa no aparelho ainda não confirmada. CI e teste físico pendentes na criação do commit. Nenhuma versão distribuída.
+
+- Referência funcional: [57b69c5](https://github.com/WelissonS/meu-inventario/commit/57b69c5e734fb1fdd9def03db6547932303e60b0). Readback da branch confirmou commit e oito arquivos; [CI 49829472349](undefined): in_progress, sem conclusão. Sem teste em aparelho. A documentação central é proposta separada, sem importar código Android à main.
