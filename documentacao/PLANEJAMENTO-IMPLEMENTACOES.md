@@ -87,3 +87,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 ## Adendo — pacote de pré-implantação
 - [x] Testes de comunicação simulada e Android aprovados (49870597739 e 49870106073).
 - [ ] Verificar build dos bundles, obter fonte completa do gateway, integração e isolamento HTTP; autorização de implantação e teste físico.
+
+## Adendo — gateway existente
+- [x] Build dos bundles aprovado; versão e âncoras do gateway ativo conferidas em leitura.
+- [ ] Montador offline e testes novos; validar CI, ingresso protegido, isolamento HTTP e configuração antes de implantar.
