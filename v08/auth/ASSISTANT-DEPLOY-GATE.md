@@ -12,3 +12,7 @@
 5. Publicação de APK e teste no aparelho são etapa autorizada separada. Gate Android permanece false neste commit.
 
 Nenhum passo de implantação foi executado.
+
+## 16/12 — correção da fixture e resultado Android
+CI Android 49872956786 e servidores 49872956819 concluídas com sucesso (APK, JUnit HTTPS loopback e assinatura incluídos). Primeira CI workerd 49873607526 compilou os bundles, mas falhou antes das requisições: D1 exec rejeitou linha de comentário do schema.sql. Corrigido setup local para executar somente quatro CREATE existentes individualmente, sem mudar schema de produção; acrescentado teste de esgotamento real do contador técnico D1 e ausência de nova reserva de IA. Nova CI pendente. Não houve deploy, ativação ou geração real.
+Critério de aceite permanece: CI workerd deve concluir com sucesso antes de qualquer implantação autorizada. O teste é local; não atesta configuração de bindings publicados. A primeira conversa real continua bloqueada.

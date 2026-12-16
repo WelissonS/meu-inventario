@@ -57,7 +57,11 @@ test('named service binding in workerd, actual D1 session and free core, web Acc
  ]});
  try{
   const db=await mf.getD1Database('V08_AUTH_DB','auth');
-  await db.exec(await read('./schema.sql'));
+  // D1 exec interprets a comment-only line as an empty SQL statement.
+  // Use each existing CREATE statement individually; production schema is unchanged.
+  const schema=(await read('./schema.sql')).split('\n').filter(line=>line.trim()&&!line.trimStart().startsWith('--'));
+  assert.equal(schema.length,4);
+  for(const sql of schema){assert.match(sql,/^CREATE TABLE IF NOT EXISTS /);assert.equal((await db.prepare(sql).run()).success,true);}
   const now=Date.now();
   await db.prepare('INSERT INTO v08_auth_sessions(token_hash,subject,issued_at,expires_at) VALUES(?,?,?,?)').bind(digest(token),owner,now,now+300000).run();
   const meter=await mf.getD1Database('INVENTORY_DB','gateway');
@@ -71,6 +75,11 @@ test('named service binding in workerd, actual D1 session and free core, web Acc
   assert.equal(await count(),1);
   r=await req('/gateway-test/v08/native-assistant/chat',{method:'POST',body});assert.equal(r.status,403);
   r=await req('/v08/native-assistant/chat',{method:'POST',body,headers:{...headers,Origin:'https://localhost'}});assert.equal(r.status,400);
+  // Exhaust the existing global auth allowance in the local D1 fixture.
+  assert.equal((await db.prepare("UPDATE v08_auth_rate SET day_count=500 WHERE action='status'").run()).meta.changes,1);
+  r=await req('/v08/native-assistant/chat',{method:'POST',body});assert.equal(r.status,429,await r.clone().text());
+  assert.equal(await count(),1);
+  await db.prepare("UPDATE v08_auth_rate SET day_count=0,minute_count=0 WHERE action='status'").run();
   await db.prepare('DELETE FROM v08_auth_sessions WHERE token_hash=?').bind(digest(token)).run();
   r=await req('/v08/native-assistant/chat',{method:'POST',body});assert.equal(r.status,401);
   assert.equal(await count(),1);
