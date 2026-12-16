@@ -95,6 +95,69 @@ public class InventoryGooglePlugin extends Plugin {
         try { network.execute(job); }
         catch (java.util.concurrent.RejectedExecutionException e) { fail(call, "auth_unavailable"); }
     }
+    // Release gate: only change after isolated server verification and explicit authorization.
+    private static final boolean NATIVE_ASSISTANT_RELEASED = false;
+    private boolean assistantForeground(){
+        if(getActivity()==null||getActivity().isFinishing()||getActivity().isDestroyed()||
+           !getActivity().getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))return false;
+        android.net.Uri uri=android.net.Uri.parse(getBridge().getWebView().getUrl()==null?"":getBridge().getWebView().getUrl());
+        return "https".equals(uri.getScheme())&&"localhost".equals(uri.getHost())&&uri.getPort()==-1;
+    }
+    private void assistantFail(PluginCall call,String code){
+        busy.set(false);call.reject("Operação do assistente não confirmada.",code);
+    }
+    private String assistantError(Exception e){
+        String code=e.getMessage();
+        return "assistant_quota_hold".equals(code)||"assistant_session_required".equals(code)||
+            "assistant_input_invalid".equals(code)?code:"assistant_response_unconfirmed";
+    }
+    @PluginMethod public void nativeAssistantStatus(PluginCall call){
+        if(!NATIVE_ASSISTANT_RELEASED){JSObject out=new JSObject();out.put("ok",true);out.put("enabled",false);call.resolve(out);return;}
+        if(!begin(call))return;
+        if(getActivity()==null){assistantFail(call,"assistant_unavailable");return;}
+        getActivity().runOnUiThread(()->{
+            if(!assistantForeground()){assistantFail(call,"assistant_unavailable");return;}
+            runNetwork(call,()->{
+                try{
+                    org.json.JSONObject r=auth.assistantStatus();
+                    JSObject out=new JSObject();out.put("ok",true);out.put("enabled",r.getBoolean("enabled"));
+                    finish(call,out);
+                }catch(Exception e){assistantFail(call,assistantError(e));}
+            });
+        });
+    }
+    @PluginMethod public void nativeAssistantSend(PluginCall call){
+        if(!NATIVE_ASSISTANT_RELEASED){call.reject("IA direta ainda não liberada.","assistant_unavailable");return;}
+        if(!begin(call))return;
+        if(getActivity()==null){assistantFail(call,"assistant_unavailable");return;}
+        final org.json.JSONArray messages;
+        final String preview;
+        try{
+            org.json.JSONObject payload=InventoryAssistantTransport.payload(call.getArray("messages"),Boolean.TRUE.equals(call.getBoolean("freeConfirmed")));
+            messages=payload.getJSONArray("messages");
+            StringBuilder text=new StringBuilder("Enviar ao OpenRouter as mensagens abaixo, sujeito à franquia gratuita? Nenhum dado adicional será anexado.\n\n");
+            for(int i=0;i<messages.length();i++){org.json.JSONObject m=messages.getJSONObject(i);text.append(i%2==0?"Você: ":"IA: ").append(m.getString("text")).append("\n\n");}
+            preview=text.toString();
+        }catch(Exception e){assistantFail(call,"assistant_input_invalid");return;}
+        getActivity().runOnUiThread(()->{
+            if(!assistantForeground()){assistantFail(call,"assistant_unavailable");return;}
+            try{
+                new android.app.AlertDialog.Builder(getActivity()).setTitle("Confirmar envio à IA").setMessage(preview)
+                    .setNegativeButton("Cancelar",(dialog,which)->assistantFail(call,"assistant_cancelled"))
+                    .setOnCancelListener(dialog->assistantFail(call,"assistant_cancelled"))
+                    .setPositiveButton("Enviar",(dialog,which)->{
+                        if(!assistantForeground()){assistantFail(call,"assistant_unavailable");return;}
+                        runNetwork(call,()->{
+                            try{
+                                if(!auth.assistantStatus().getBoolean("enabled")){assistantFail(call,"assistant_unavailable");return;}
+                                org.json.JSONObject r=auth.assistantSend(messages,true);
+                                JSObject out=new JSObject();out.put("ok",true);out.put("answer",r.getString("answer"));finish(call,out);
+                            }catch(Exception e){assistantFail(call,assistantError(e));}
+                        });
+                    }).show();
+            }catch(Exception e){assistantFail(call,"assistant_unavailable");}
+        });
+    }
     @PluginMethod public void status(PluginCall call) {
         if (!begin(call)) return;
         runNetwork(call, () -> {

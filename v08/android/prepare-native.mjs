@@ -10,6 +10,9 @@ for(const file of ['InventoryInputPlugin.java','InventoryExpiryPlugin.java','Inv
 await copyFile(resolve(src,'InventoryGooglePlugin.java'),resolve(pkg,'InventoryGooglePlugin.java'));
 await copyFile(resolve(src,'InventoryAuthTransport.java'),resolve(pkg,'InventoryAuthTransport.java'));
 await copyFile(resolve(src,'InventoryAssistantTransport.java'),resolve(pkg,'InventoryAssistantTransport.java'));
+const assistantTestDir=resolve(mobile,'android/app/src/test/java/br/com/meuinventario/dev');
+await mkdir(assistantTestDir,{recursive:true});
+await copyFile(resolve(src,'InventoryAssistantTransportTest.java'),resolve(assistantTestDir,'InventoryAssistantTransportTest.java'));
 await copyFile(resolve(src,'InventoryDriveAuthorization.java'),resolve(pkg,'InventoryDriveAuthorization.java'));
 for(const file of ['InventoryDriveRoot.java','InventoryDrivePath.java','InventoryDriveDiscovery.java','InventoryDriveFolderTransport.java','InventoryDriveProvision.java','InventoryTrialOutbox.java','InventoryTrialPublisher.java','InventoryTrialCheckpoint.java'])await copyFile(resolve(root,'v08/drive/android',file),resolve(pkg,file));
 for(const file of ['InventoryLocalStore.java','InventoryLocalPlugin.java'])await copyFile(resolve(root,'v08/storage/android',file),resolve(pkg,file));
@@ -35,7 +38,7 @@ if(!Number.isSafeInteger(runNumber)||runNumber<1||runNumber>2000000000)throw Err
 if(!/\bversionCode\s+\d+/.test(build)||!/\bversionName\s+["'][^"']+["']/.test(build))throw Error('Gradle version anchor missing');
 build=build.replace(/\bversionCode\s+\d+/,'versionCode '+(1000+runNumber)).replace(/\bversionName\s+["'][^"']+["']/,'versionName "0.8.'+runNumber+'"');
 if(!build.includes('dependencies {'))throw Error('Gradle anchor missing');
-await writeFile(gradle,build+"\ndependencies {\n implementation 'androidx.credentials:credentials:1.5.0'\n implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'\n implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'\n implementation 'com.google.android.gms:play-services-auth:22.0.0'\n}\n");
+await writeFile(gradle,build+"\ndependencies {\n implementation 'androidx.credentials:credentials:1.5.0'\n implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'\n implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'\n implementation 'com.google.android.gms:play-services-auth:22.0.0'\n testImplementation 'junit:junit:4.13.2'\n testImplementation 'org.json:json:20240303'\n}\n");
 const client=(process.env.INVENTORY_GOOGLE_WEB_CLIENT_ID||'').trim();
 if(client&&!/^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(client))throw Error('invalid Google client id');
 const res=resolve(mobile,'android/app/src/main/res/values');await mkdir(res,{recursive:true});

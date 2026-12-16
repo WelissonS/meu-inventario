@@ -90,6 +90,9 @@ jobs:
           else
             exit 1
           fi
+      - name: Execute native assistant transport unit tests (no network calls)
+        working-directory: mobile/android
+        run: ./gradlew testDebugUnitTest --no-daemon
       - name: Verify staging build only (never publish or install)
         working-directory: mobile/android
         run: |

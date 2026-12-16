@@ -74,3 +74,6 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## Adendo — transporte Android do assistente
 - [ ] Transporte status/chat e validação nativa em staging; verificar CI, execução simulada, isolamento de cookies e bridge/UI antes de ativar.
+
+## Adendo — bridge e interface do assistente
+- [ ] Bridge nativa, UI e testes executáveis em staging; confirmar CI, teste de transporte isolado, configuração dos Workers e teste físico antes de ativar.

@@ -21,6 +21,9 @@ test('native assistant transport uses fixed HTTPS, private session, validated co
  assert.match(auth,/InventoryAssistantTransport\.request\(sessionToken,expiresAt,body\)/);
  assert.match(auth,/InventoryAssistantTransport\.request\(sessionToken,expiresAt,null\)/);
  assert.match(prepare,/InventoryAssistantTransport\.java/);
- assert.doesNotMatch(plugin,/assistantSend|assistantStatus/);
+ assert.match(plugin,/NATIVE_ASSISTANT_RELEASED = false/);
+ assert.match(plugin,/if\(!NATIVE_ASSISTANT_RELEASED\)\{call.reject/);
+ assert.match(plugin,/setPositiveButton\("Enviar"/);
+ assert.match(plugin,/auth\.assistantSend\(messages,true\)/);
  assert.doesNotMatch(transport,/setDefault\(|Log\.|System\.out|return r;/);
 });

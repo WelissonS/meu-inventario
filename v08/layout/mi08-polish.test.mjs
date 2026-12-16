@@ -179,3 +179,19 @@ test('Android assistant handoff copies only explicit bounded drafts and preserve
  assert.match(direct,/p.paidFallback!==false/);assert.match(direct,/freeConfirmed:true/);
  assert.match(source,/chatDirectReady07\|\|window.MI08NativeAssistant\(\)/);
 });
+
+test('native direct chat uses bridge only when available and connected; no browser fallback',async()=>{
+ const start=source.indexOf('async function chatAppStatus07'),end=source.indexOf('async function chatRemoteSend07');
+ const calls=[];let enabled=false,ready=false;
+ const p={nativeAssistantStatus:async()=>({ok:true,enabled}),nativeAssistantSend:async body=>{calls.push(body);return {ok:true,answer:'Resposta fictícia'}}};
+ const ctx={window:{MI08NativeAssistant:()=>true,MI08NativeChatBridge:()=>p},location:{origin:'https://localhost'},chatDirectReady07:false,TextEncoder,fetch:()=>{throw Error('web fetch forbidden')}};
+ runInNewContext(source.slice(start,end),ctx);
+ assert.equal(await ctx.chatAppStatus07(),false);
+ await assert.rejects(()=>ctx.chatOrSend07('teste',[]),/assistant_unavailable/);assert.equal(calls.length,0);
+ enabled=true;assert.equal(await ctx.chatAppStatus07(),true);ctx.chatDirectReady07=true;
+ assert.equal(await ctx.chatOrSend07('teste',[]),'Resposta fictícia');
+ assert.equal(JSON.stringify(calls[0]),JSON.stringify({messages:[{role:'user',text:'teste'}],freeConfirmed:true}));
+ p.nativeAssistantSend=async()=>{throw {code:'assistant_cancelled'}};
+ await assert.rejects(()=>ctx.chatOrSend07('teste',[]),/assistant_cancelled/);
+ assert.match(source,/cancelled=true;chatDraft07=q;return/);
+});
