@@ -38,7 +38,7 @@ if(!Number.isSafeInteger(runNumber)||runNumber<1||runNumber>2000000000)throw Err
 if(!/\bversionCode\s+\d+/.test(build)||!/\bversionName\s+["'][^"']+["']/.test(build))throw Error('Gradle version anchor missing');
 build=build.replace(/\bversionCode\s+\d+/,'versionCode '+(1000+runNumber)).replace(/\bversionName\s+["'][^"']+["']/,'versionName "0.8.'+runNumber+'"');
 if(!build.includes('dependencies {'))throw Error('Gradle anchor missing');
-await writeFile(gradle,build+"\ndependencies {\n implementation 'androidx.credentials:credentials:1.5.0'\n implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'\n implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'\n implementation 'com.google.android.gms:play-services-auth:22.0.0'\n testImplementation 'junit:junit:4.13.2'\n testImplementation 'org.json:json:20240303'\n}\n");
+await writeFile(gradle,build+"\ndependencies {\n implementation 'androidx.credentials:credentials:1.5.0'\n implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'\n implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'\n implementation 'com.google.android.gms:play-services-auth:22.0.0'\n implementation 'com.squareup.okhttp3:okhttp:4.12.0'\n testImplementation 'com.squareup.okhttp3:mockwebserver:4.12.0'\n testImplementation 'com.squareup.okhttp3:okhttp-tls:4.12.0'\n testImplementation 'junit:junit:4.13.2'\n testImplementation 'org.json:json:20240303'\n}\n");
 const client=(process.env.INVENTORY_GOOGLE_WEB_CLIENT_ID||'').trim();
 if(client&&!/^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(client))throw Error('invalid Google client id');
 const res=resolve(mobile,'android/app/src/main/res/values');await mkdir(res,{recursive:true});

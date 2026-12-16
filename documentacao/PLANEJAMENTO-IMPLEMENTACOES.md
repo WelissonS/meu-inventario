@@ -95,3 +95,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 ## Adendo — ingresso nativo privado
 - [x] Montador anterior aprovado em CI 49871643952.
 - [ ] Ingresso pelo auth Worker + RPC privado do gateway preparado; verificar CI, binding real, transporte Android e candidato, sem alterar Access.
+
+## Adendo — transporte HTTPS isolado
+- [x] CI da comunicação privada 49872292251 aprovada.
+- [ ] Endereço auth e cliente isolado implementados; validar CI/HTTPS loopback, candidato RPC real e implantação autorizada.
