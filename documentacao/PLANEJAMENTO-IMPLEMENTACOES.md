@@ -68,3 +68,6 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## Adendo — comunicação entre serviços
 - [ ] Adaptador RPC e entrypoint nomeado em staging; verificar testes, configuração isolada, integração de quota e transporte nativo. Não alterar produção.
+
+## Adendo — limitadores do assistente
+- [ ] Núcleo OpenRouter compartilhado com adaptação de sessão nativa, testes fictícios de quota e reserva; conferir CI, transporte Android, configuração isolada e validação real autorizada.
