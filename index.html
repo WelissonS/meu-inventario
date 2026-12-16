@@ -4340,6 +4340,7 @@ async function editLinkRead07(s,input,button){
   const x=cand0612(o,s.url);
   const p={name:x.name,brand:x.brand,size:x.size,barcode:x.barcode,description:x.desc,image:externalImage04(x.imageBig||x.image||'')};
   s.pick=Object.fromEntries(EDIT_LINK_FIELDS07.filter(([k])=>typeof p[k]==='string'&&p[k].trim()&&!/^(não informado|a confirmar)$/i.test(p[k].trim())).map(([k])=>[k,p[k].trim()]));
+  s.gallery=x.gallery||[];
   editLinkReview07(s);
  }catch{if(input.isConnected&&editLinkState07===s)status.textContent='Não foi possível ler a página. Nenhum dado foi alterado. Tente outro link.'}
  finally{s.busy=false;if(button.isConnected)button.disabled=false}
@@ -4351,6 +4352,19 @@ function editLinkReview07(s){
  open(dlgTop05('editLink07('+enc(s.id)+','+enc(s.url)+')')+'<h2>O que trocar?</h2><p class="muted">Confira se é exatamente o mesmo produto, dosagem e apresentação. Os dados encontrados podem conter estimativas.</p><div class="list05">'+rows.map(([k,t])=>'<label class="uprow069"><input type="checkbox" data-edit-link-field="'+k+'"><span class="tx"><strong>'+E(t)+'</strong><span class="upc069"><span><small>Agora</small>'+val(k,a[k])+'</span>'+ico('chev')+'<span><small>Novo</small>'+val(k,s.pick[k])+'</span></span></span></label>').join('')+'</div><p class="muted small05">'+(rows.length?'Marque somente o que deseja trocar. Nenhuma unidade ou histórico será alterado.':'Não há informações diferentes para atualizar.')+'</p><button class="primary full" id="edit-link-save07" '+(rows.length?'':'disabled')+'>Salvar o que marquei</button><p id="edit-link-review-status07" role="status"></p>');
  noClose05();
  const b=$('#edit-link-save07');b.onclick=()=>editLinkSave07(s,b);
+ if(s.gallery?.length){
+ const host=document.createElement('div');b.before(host);
+ const keep=document.createElement('button');keep.type='button';keep.className='btn05';keep.textContent='Manter foto atual';host.before(keep);
+ const row=()=>$('#dlg [data-edit-link-field="image"]');
+ keep.onclick=()=>{const cb=row();if(cb)cb.checked=false;s.keepPhoto=true};
+ mountGallery07(host,s.gallery,s.pick.image,(u,auto)=>{
+ if(!host.isConnected||editLinkState07!==s||s.busy||auto&&s.keepPhoto)return;
+ s.pick.image=u;let cb=row();
+ if(!cb){const label=document.createElement('label');label.className='uprow069';label.innerHTML='<input type="checkbox" data-edit-link-field="image"><span class="tx"><strong>Foto</strong><img class="upimg069" alt="Nova foto" referrerpolicy="no-referrer"></span>';host.before(label);cb=row()}
+ const im=cb.closest('label').querySelector('img:last-of-type');if(im)im.src=u;
+ if(!auto){cb.checked=true;s.keepPhoto=false;b.disabled=false}
+ });
+ }
 }
 function editLinkPatch07(items,id,pick,selected){
  const keys=EDIT_LINK_FIELDS07.map(([k])=>k).filter(k=>selected.includes(k)&&Object.hasOwn(pick,k)&&typeof pick[k]==='string'&&pick[k].trim());
@@ -4374,6 +4388,79 @@ async function editLinkSave07(s,b){
  }catch{if(status.isConnected)status.textContent='A gravação não foi confirmada. Confira a recuperação do inventário.'}
  finally{s.busy=false;if(b.isConnected)b.disabled=false}
 }
+
+
+/* Temporary product gallery: only the selected cover enters inventory. */
+function galleryUrls07(values,base){
+ const out=[];
+ for(const v of values){try{const u=new URL(typeof v==='string'?v:v?.url||v?.contentUrl||'',base);if(u.protocol!=='https:'||u.username||u.password||BADIMG0614.test(u.href))continue;u.hash='';if(!out.includes(u.href))out.push(u.href)}catch{}}
+ return out.slice(0,40);
+}
+const galleryHtmlBase07=fromHtml0612;
+fromHtml0612=function(html,base){
+ const o=galleryHtmlBase07(html,base),urls=[];
+ try{
+ const d=new DOMParser().parseFromString(String(html),'text/html');
+ const walk=v=>{if(!v||typeof v!=='object')return;if(Array.isArray(v)){v.forEach(walk);return}if([].concat(v['@type']||[]).some(t=>/^(Product|Drug|IndividualProduct)$/i.test(t)))urls.push(...[].concat(v.image||[]));else{walk(v['@graph']);walk(v.mainEntity)}};
+ for(const s of d.querySelectorAll('script[type="application/ld+json"]'))try{walk(JSON.parse(s.textContent))}catch{}
+ for(const i of d.querySelectorAll('[class*="product-gallery"] img,[class*="productGallery"] img,[class*="productImages"] img,[class*="product-images"] img,[class*="productImage"] img'))urls.push(i.getAttribute('data-src')||i.getAttribute('src')||'');
+ }catch{}
+ o.gallery=galleryUrls07([o.image,...urls].filter(Boolean),base);return o;
+};
+const galleryVtexBase07=fromVtex0614;
+fromVtex0614=function(t){
+ const o=galleryVtexBase07(t);if(!o)return o;
+ try{const s=String(t),p=JSON.parse(s.slice(s.indexOf('[{'),s.lastIndexOf('}]')+2))[0];o.gallery=galleryUrls07([o.image,...(p.items?.[0]?.images||[]).map(i=>String(i.imageUrl||'').replace(/^http:/,'https:'))].filter(Boolean))}catch{}
+ return o;
+};
+const galleryCandBase07=cand0612;
+cand0612=function(o,url){
+ const x=galleryCandBase07(o,url);
+ x.gallery=galleryUrls07([x.image,...[o,...(o.all||[])].flatMap(v=>v.gallery||[])].filter(Boolean),url);
+ return x;
+};
+function galleryWhite07(data,w,h){
+ let white=0,n=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(x>=w*.12&&x<w*.88&&y>=h*.12&&y<h*.88)continue;const i=(y*w+x)*4;n++;if(data[i+3]<24||Math.min(data[i],data[i+1],data[i+2])>=240)white++}
+ return n?white/n:0;
+}
+function galleryScore07(url){
+ return new Promise(resolve=>{
+ const im=new Image();let done=false;const finish=v=>{if(done)return;done=true;clearTimeout(timer);im.onload=im.onerror=null;resolve(v)};
+ const timer=setTimeout(()=>finish(null),4500);
+ im.crossOrigin='anonymous';im.referrerPolicy='no-referrer';
+ im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.drawImage(im,0,0,64,64);finish(galleryWhite07(g.getImageData(0,0,64,64).data,64,64))}catch{finish(null)}};
+ im.onerror=()=>finish(null);im.src=url;
+ });
+}
+function mountGallery07(host,urls,current,onPick){
+ if(!host||!urls.length)return;
+ const section=document.createElement('section');section.className='card05';section.style.margin='12px 0';
+ const title=document.createElement('strong');title.textContent='Fotos encontradas ('+urls.length+')';section.append(title);
+ const note=document.createElement('p');note.className='muted small05';note.textContent='Escolha uma capa. Verificando fundo branco quando o site permite…';section.append(note);
+ const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px';section.append(grid);
+ let selected=current,manual=false;
+ const buttons=urls.map((u,i)=>{
+ const b=document.createElement('button');b.type='button';b.className='btn05';b.style.cssText='display:flex;flex-direction:column;gap:5px;padding:6px;min-width:0';
+ const im=document.createElement('img');im.src=u;im.loading='lazy';im.referrerPolicy='no-referrer';im.alt='Foto '+(i+1);im.style.cssText='width:100%;height:100px;object-fit:contain;background:white;border-radius:6px';b.append(im);
+ const label=document.createElement('span');label.textContent='Foto '+(i+1);b.append(label);
+ b.onclick=()=>{manual=true;selected=u;draw();onPick(u)};grid.append(b);return {b,label,u};
+ });
+ function draw(){for(const {b,u} of buttons){b.setAttribute('aria-pressed',String(u===selected));b.style.outline=u===selected?'2px solid #24b66d':'none'}}
+ draw();host.append(section);
+ (async()=>{let best=null;for(let i=0;i<urls.length&&section.isConnected;i+=4){const scores=await Promise.all(urls.slice(i,i+4).map(galleryScore07));scores.forEach((score,j)=>{if(score!==null&&score>=.85&&(!best||score>best.score))best={score,i:i+j}})}
+ if(!section.isConnected)return;
+ if(best){buttons[best.i].label.textContent='Fundo branco sugerido';note.textContent='Sugestão pelo fundo da imagem. Confira a embalagem; todas as opções continuam disponíveis.';if(!manual){selected=urls[best.i];draw();onPick(selected,true)}}
+ else note.textContent='Não foi possível confirmar um fundo branco. Escolha visualmente a melhor foto.';
+ })();
+}
+const galleryConfirmBase07=confirmNet06;
+confirmNet06=function(x,back){
+ galleryConfirmBase07(x,back);
+ if(x.svc!=='pag'||!x.gallery?.length)return;
+ const host=document.createElement('div'),preview=$('#dlg .cbig05');if(!preview)return;preview.after(host);
+ mountGallery07(host,x.gallery,x.imageBig||x.image,(u)=>{if(conf06?.x!==x||!host.isConnected)return;x.image=x.imageBig=u;const im=preview.querySelector('img')||document.createElement('img');im.src=u;im.referrerPolicy='no-referrer';im.alt='Embalagem do produto';if(!im.isConnected)preview.replaceChildren(im)});
+};
 
 hydrate04();
 render();if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
