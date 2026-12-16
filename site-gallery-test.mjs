@@ -27,6 +27,7 @@ try{
  const full=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
  const errors=[];full.on('pageerror',e=>errors.push(e.message));
  await full.route('**/*',r=>{const u=r.request().url();if(u==='https://inventory.test/')return r.fulfill({contentType:'text/html',body:html});if(u.startsWith('https://example.com/'))return r.fulfill({contentType:'image/svg+xml',headers:{'access-control-allow-origin':'*'},body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="'+(u.includes('white')?'white':'black')+'"/></svg>'});return r.abort()});
+ await full.addInitScript(()=>localStorage.setItem('meu-inventario-v01',JSON.stringify({schemaVersion:1,items:[],generalNotes:[],shopping:[],settings:{lowThreshold:20}})));
  await full.goto('https://inventory.test/');
  const fixtures=await full.evaluate(()=>{
  const raw=JSON.stringify([{productName:'Creme teste',brand:'Marca teste',items:[{ean:'123',images:[{imageUrl:'https://example.com/dark.jpg'},{imageUrl:'https://example.com/white.jpg'}]}]}]);
