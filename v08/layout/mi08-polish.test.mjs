@@ -92,3 +92,28 @@ test('cloud service marks are bundled and are rendered beside existing names and
  assert.doesNotMatch(html,/<img\b|<script\b|<foreignObject\b/i);
  assert.equal((html.match(/class="mi08-brand"/g)||[]).length,6);
 });
+
+test('dictation handles cancellation, missing service, permission, busy, detached input and preserves draft',async()=>{
+ const native=await readFile(new URL('../android/InventoryInputPlugin.java',import.meta.url),'utf8');
+ const dictate=native.slice(native.indexOf('public void dictate('),native.indexOf('@ActivityCallback'));
+ assert.doesNotMatch(dictate,/hasWindowFocus\(/);
+ assert.match(dictate,/Lifecycle\.State\.RESUMED/);
+ assert.match(dictate,/ActivityNotFoundException/);assert.match(dictate,/SecurityException/);
+ const start=source.indexOf('(function polishRuntime(){'),end=source.indexOf('hydrate04();\nrender();',start);
+ const events=[],input={isConnected:true,value:'rascunho',dispatchEvent:e=>events.push(e.type)},button={disabled:false},note={textContent:''};
+ let consent=true,calls=0,handler=async()=>({text:'novo'});
+ const plugin={dictate:async()=>{calls++;return handler()}};
+ const win={Capacitor:{Plugins:{InventoryInput:plugin}}};
+ runInNewContext(source.slice(start,end),{window:win,settings06:()=>{},cloudReadSettings07:()=>'',document:{addEventListener(){}},Event,confirm:()=>consent});
+ consent=false;await win.MI08Dictate(button,input,note);assert.equal(calls,0);
+ consent=true;button.disabled=true;await win.MI08Dictate(button,input,note);assert.equal(calls,0);button.disabled=false;
+ for(const [code,message] of [['cancelled',/^$/],['speech_no_handler',/Nenhum serviço/],['speech_permission',/permissões/],['speech_inactive',/Volte ao aplicativo/],['speech_empty',/Nenhuma fala/],['busy',/andamento/]]){
+  handler=async()=>{throw {code}};await win.MI08Dictate(button,input,note);
+  assert.match(note.textContent,message);assert.equal(input.value,'rascunho');assert.equal(button.disabled,false);
+ }
+ handler=async()=>({text:'  '});await win.MI08Dictate(button,input,note);assert.match(note.textContent,/Nenhuma fala/);
+ handler=async()=>{input.isConnected=false;return {text:'não inserir'}};await win.MI08Dictate(button,input,note);assert.equal(input.value,'rascunho');assert.equal(button.disabled,false);input.isConnected=true;
+ handler=async()=>({text:'novo'});await win.MI08Dictate(button,input,note);assert.equal(input.value,'rascunho novo');assert.deepEqual(events,['input']);assert.equal(note.textContent,'');
+ input.value='a'.repeat(599);await win.MI08Dictate(button,input,note);assert.equal(input.value.length,600);
+ delete win.Capacitor.Plugins.InventoryInput;await win.MI08Dictate(button,input,note);assert.match(note.textContent,/microfone do teclado/);
+});

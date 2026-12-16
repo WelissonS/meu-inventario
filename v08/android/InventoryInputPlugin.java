@@ -1,6 +1,7 @@
 package br.com.meuinventario.dev;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -32,16 +33,25 @@ public class InventoryInputPlugin extends Plugin {
     }
     @PluginMethod public void dictate(PluginCall call) {
         if(!speaking.compareAndSet(false,true)){call.reject("Ditado em andamento.","busy");return;}
-        getActivity().runOnUiThread(() -> {
+        final Activity activity=getActivity();
+        if(activity==null){speaking.set(false);call.reject("Aplicativo indisponível.","speech_inactive");return;}
+        activity.runOnUiThread(() -> {
             try {
-                if(!getActivity().hasWindowFocus())throw new IllegalStateException();
+                // A confirmation dialog can briefly remove window focus even while the app is resumed.
+                // Unlike clipboard access, launching the speech activity does not require window focus.
+                if(activity.isFinishing()||activity.isDestroyed()||
+                    !getActivity().getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
+                    speaking.set(false);call.reject("Abra o aplicativo para ditar.","speech_inactive");return;
+                }
                 Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
                 intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-BR");
                 intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
                 intent.putExtra(RecognizerIntent.EXTRA_PROMPT,"Fale sua mensagem");
                 startActivityForResult(call,intent,"dictationResult");
-            } catch(Exception e){speaking.set(false);call.reject("Ditado do Android indisponível.","speech_unavailable");}
+            } catch(ActivityNotFoundException e){speaking.set(false);call.reject("Nenhum serviço de reconhecimento de voz disponível.","speech_no_handler");}
+            catch(SecurityException e){speaking.set(false);call.reject("O Android bloqueou o reconhecimento de voz.","speech_permission");}
+            catch(Exception e){speaking.set(false);call.reject("Ditado do Android indisponível.","speech_unavailable");}
         });
     }
     @ActivityCallback private void dictationResult(PluginCall call, ActivityResult result) {
