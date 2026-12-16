@@ -1,0 +1,21 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const read=p=>readFile(new URL(p,import.meta.url),'utf8');
+test('private assistant test build does not enable the source gate or publish an update',async()=>{
+ const [prepare,plugin,workflow]=await Promise.all(['../android/prepare-native.mjs','../auth/android/InventoryGooglePlugin.java','../../.github/workflows/native-assistant-private-test.yml'].map(read));
+ assert.match(plugin,/NATIVE_ASSISTANT_RELEASED = false;/);
+ assert.ok(prepare.includes("process.env.INVENTORY_PRIVATE_ASSISTANT_TEST==='1'"));
+ assert.ok(prepare.includes("process.env.GITHUB_REF!=='refs/heads/dev/v08-native-assistant-private-test'"));
+ assert.ok(prepare.includes("runNumber!==104"));
+ assert.ok(prepare.includes("java.replace(anchor,'private static final boolean NATIVE_ASSISTANT_RELEASED = true;')"));
+ assert.ok(workflow.includes("branches: [dev/v08-native-assistant-private-test]"));
+ assert.ok(workflow.includes("INVENTORY_PRIVATE_TEST_VERSION: '104'"));
+ assert.ok(workflow.includes("versionCode='1104' versionName='0.8.104'"));
+ assert.ok(workflow.includes('sign-trial.sh'));
+ assert.ok(workflow.includes('isPrivate'));
+ assert.ok(workflow.includes('--draft --title'));
+ assert.ok(workflow.includes('isDraft'));
+ assert.ok(workflow.includes('personal-1103'));
+ assert.doesNotMatch(workflow,/upload-artifact|release edit|--draft=false|--latest|inventory-update\.json|prepare-release\.mjs/);
+});

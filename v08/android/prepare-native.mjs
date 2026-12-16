@@ -7,7 +7,15 @@ const mobile=resolve(root,'mobile'),src=resolve(root,'v08/auth/android');
 const pkg=resolve(mobile,'android/app/src/main/java/br/com/meuinventario/dev');
 await mkdir(pkg,{recursive:true});
 for(const file of ['InventoryInputPlugin.java','InventoryExpiryPlugin.java','InventoryExpiryJob.java'])await copyFile(resolve(root,'v08/android',file),resolve(pkg,file));
+const privateAssistantTest=process.env.INVENTORY_PRIVATE_ASSISTANT_TEST==='1';
+if(privateAssistantTest&&process.env.GITHUB_REF!=='refs/heads/dev/v08-native-assistant-private-test')throw Error('private assistant build requires isolated branch');
 await copyFile(resolve(src,'InventoryGooglePlugin.java'),resolve(pkg,'InventoryGooglePlugin.java'));
+if(privateAssistantTest){
+ const file=resolve(pkg,'InventoryGooglePlugin.java'),java=await readFile(file,'utf8');
+ const anchor='private static final boolean NATIVE_ASSISTANT_RELEASED = false;';
+ if(java.split(anchor).length!==2)throw Error('assistant release gate anchor missing');
+ await writeFile(file,java.replace(anchor,'private static final boolean NATIVE_ASSISTANT_RELEASED = true;'));
+}
 await copyFile(resolve(src,'InventoryAuthTransport.java'),resolve(pkg,'InventoryAuthTransport.java'));
 await copyFile(resolve(src,'InventoryAssistantTransport.java'),resolve(pkg,'InventoryAssistantTransport.java'));
 const assistantTestDir=resolve(mobile,'android/app/src/test/java/br/com/meuinventario/dev');
@@ -33,7 +41,8 @@ if(!/public class MainActivity extends BridgeActivity\s*\{\s*\}/.test(original))
 await writeFile(activity,original.replace(/public class MainActivity extends BridgeActivity\s*\{\s*\}/,'public class MainActivity extends BridgeActivity {\n    @Override public void onCreate(android.os.Bundle savedInstanceState) {\n        registerPlugin(InventoryGooglePlugin.class);\n        registerPlugin(InventoryLocalPlugin.class);\n        registerPlugin(InventoryUpdatePlugin.class);\n        registerPlugin(InventoryInputPlugin.class);\n        registerPlugin(InventoryExpiryPlugin.class);\n        super.onCreate(savedInstanceState);\n        android.webkit.WebView web = getBridge().getWebView();\n        web.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);\n        web.setVerticalScrollBarEnabled(false);\n        web.setHorizontalScrollBarEnabled(false);\n        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {\n            private boolean awaiting = false;\n            @Override public void handleOnBackPressed() {\n                if (awaiting) return;\n                android.net.Uri uri = android.net.Uri.parse(web.getUrl() == null ? "" : web.getUrl());\n                if (!"https".equals(uri.getScheme()) || !"localhost".equals(uri.getHost())) return;\n                awaiting = true;\n                web.evaluateJavascript("typeof window.__inventoryAndroidBack===\'function\'?window.__inventoryAndroidBack():\'handled\'", value -> {\n                    awaiting = false;\n                    if ("\\"exit\\"".equals(value)) moveTaskToBack(true);\n                });\n            }\n        });\n    }\n}'));
 const gradle=resolve(mobile,'android/app/build.gradle');
 let build=await readFile(gradle,'utf8');
-const runNumber=Number(process.env.GITHUB_RUN_NUMBER||'1');
+const runNumber=Number(privateAssistantTest?process.env.INVENTORY_PRIVATE_TEST_VERSION:(process.env.GITHUB_RUN_NUMBER||'1'));
+if(privateAssistantTest&&runNumber!==104)throw Error('private test version not approved');
 if(!Number.isSafeInteger(runNumber)||runNumber<1||runNumber>2000000000)throw Error('invalid build version');
 if(!/\bversionCode\s+\d+/.test(build)||!/\bversionName\s+["'][^"']+["']/.test(build))throw Error('Gradle version anchor missing');
 build=build.replace(/\bversionCode\s+\d+/,'versionCode '+(1000+runNumber)).replace(/\bversionName\s+["'][^"']+["']/,'versionName "0.8.'+runNumber+'"');
