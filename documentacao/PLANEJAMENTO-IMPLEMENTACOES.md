@@ -68,3 +68,10 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 - [ ] Recuperação de agendamento persistido, estado verificável, ícone e atalho de som/permissões implementados em staging; validar CI, reinício e entrega real. Próximo: IA e sincronização.
 
 - Commit funcional: [5a62dc1](https://github.com/WelissonS/meu-inventario/commit/5a62dc15fcfdd5f7f8ccd5b207c96a4e92112465). CI 49834607960: in_progress, sem conclusão. Sem publicação.
+
+## Adendo — assistente Android
+- [x] CI de notificações 49834607960 aprovada; aparelho pendente.
+- [ ] Transferência nativa de rascunho e importação revisada implementadas, CI/aparelho pendentes.
+- [ ] Contrato direto nativo entre autenticação e gateway, autorização de publicação, limites existentes e testes simulados/real autorizado; não confundir rascunho com chat direto.
+
+- Confirmação após interrupção: commit e9ea31751b5361d3125bfb6e9554222f2c445850 em dev/v08-native-navigation; [CI 49852120400](https://github.com/WelissonS/meu-inventario/actions/runs/49852120400) concluída com sucesso. Testes físicos e distribuição continuam pendentes. Nenhum deploy ou geração de IA efetuado.
