@@ -120,3 +120,9 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## 16/12/2026 — renovação segura do assistente
 - 0.8.105: conexão automática visual positiva; em 17/12 00:14:40Z três respostas HTTP 200, 905 tokens (394 da terceira); usuário relatou sessão expirada e seta sem ação. 00:21Z confirmou zero sessões ativas, três tentativas/905 tokens inalterados. Implementação isolada: renovar somente após vencimento local, mantendo identidade anterior cifrada como pista por até 24h (token expirado nunca enviado), nova credencial Google com nonce e verificação de proprietário já existentes; auto tentativa única por vencimento no processo, contas previamente autorizadas, sem novos escopos; rejeição remota/ logout limpa pista e exige ação explícita. Credential Manager pode solicitar interação. Botão Reconectar com Google no assistente; tentativa explícita isolada de envio, cache e single flight. Sem alteração de TTL, gateway, quotas, Drive ou estoque; consentimento de geração permanece. Testes estáticos/VM e JUnit da janela, CI staging sem distribuição; teste físico pendente. Versão 0.8.105 instalada continua inalterada.
+
+
+## 16/12/2026 — aceite da renovação e versão privada 0.8.106
+- [x] CI de staging da renovação (49941440453) aprovada.
+- [ ] CI privada 0.8.106/1106 com assinatura estável, pacote, SHA-256 e rascunho privado; latest personal-1103 inalterado.
+- [ ] Teste físico de renovação ao expirar, reconexão Google explícita quando necessária, bloqueio de conta divergente/revogação/logout, rascunho preservado, nenhuma geração duplicada, consentimento e limitadores mantidos. Backup e atualização sem desinstalação. Não consumir quotas artificialmente.

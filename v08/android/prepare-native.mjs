@@ -8,7 +8,7 @@ const pkg=resolve(mobile,'android/app/src/main/java/br/com/meuinventario/dev');
 await mkdir(pkg,{recursive:true});
 for(const file of ['InventoryInputPlugin.java','InventoryExpiryPlugin.java','InventoryExpiryJob.java'])await copyFile(resolve(root,'v08/android',file),resolve(pkg,file));
 const privateAssistantTest=process.env.INVENTORY_PRIVATE_ASSISTANT_TEST==='1';
-if(privateAssistantTest&&process.env.GITHUB_REF!=='refs/heads/dev/v08-native-assistant-private-105')throw Error('private assistant build requires isolated branch');
+if(privateAssistantTest&&process.env.GITHUB_REF!=='refs/heads/dev/v08-native-assistant-private-106')throw Error('private assistant build requires isolated branch');
 await copyFile(resolve(src,'InventoryGooglePlugin.java'),resolve(pkg,'InventoryGooglePlugin.java'));
 if(privateAssistantTest){
  const file=resolve(pkg,'InventoryGooglePlugin.java'),java=await readFile(file,'utf8');
@@ -42,7 +42,7 @@ await writeFile(activity,original.replace(/public class MainActivity extends Bri
 const gradle=resolve(mobile,'android/app/build.gradle');
 let build=await readFile(gradle,'utf8');
 const runNumber=Number(privateAssistantTest?process.env.INVENTORY_PRIVATE_TEST_VERSION:(process.env.GITHUB_RUN_NUMBER||'1'));
-if(privateAssistantTest&&runNumber!==105)throw Error('private test version not approved');
+if(privateAssistantTest&&runNumber!==106)throw Error('private test version not approved');
 if(!Number.isSafeInteger(runNumber)||runNumber<1||runNumber>2000000000)throw Error('invalid build version');
 if(!/\bversionCode\s+\d+/.test(build)||!/\bversionName\s+["'][^"']+["']/.test(build))throw Error('Gradle version anchor missing');
 build=build.replace(/\bversionCode\s+\d+/,'versionCode '+(1000+runNumber)).replace(/\bversionName\s+["'][^"']+["']/,'versionName "0.8.'+runNumber+'"');
