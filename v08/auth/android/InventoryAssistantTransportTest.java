@@ -86,4 +86,12 @@ public class InventoryAssistantTransportTest {
             client.connectionPool().evictAll();
         }finally{CookieHandler.setDefault(previous);}
     }
+    @org.junit.Test public void renewalWindowBoundedAndNeverTreatsFutureSessionAsExpired(){
+        long now=200000000L;
+        org.junit.Assert.assertFalse(InventoryAuthTransport.renewalWindow(0,now));
+        org.junit.Assert.assertFalse(InventoryAuthTransport.renewalWindow(now+1,now));
+        org.junit.Assert.assertTrue(InventoryAuthTransport.renewalWindow(now,now));
+        org.junit.Assert.assertTrue(InventoryAuthTransport.renewalWindow(now-86400000L,now));
+        org.junit.Assert.assertFalse(InventoryAuthTransport.renewalWindow(now-86400001L,now));
+    }
 }

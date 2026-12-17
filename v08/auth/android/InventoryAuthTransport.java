@@ -44,6 +44,29 @@ final class InventoryAuthTransport {
         sessionToken=null;expiresAt=0;rememberedSubject=null;rememberedEmail=null;
         if(saved!=null)saved.delete();
     }
+    // Keep only the previous account identity eligible for reauthentication after
+    // local expiry. The old token is never used; the encrypted record is unchanged
+    // for update compatibility, and expires as a renewal hint after 24 hours.
+    private static final long RENEWAL_HINT_MS=24L*60*60*1000;
+    static boolean renewalWindow(long deadline,long now){
+        return deadline>0&&deadline<=now&&now-deadline<=RENEWAL_HINT_MS;
+    }
+    static final class RenewalIdentity {
+        final String subject,email; final long expiredAt;
+        RenewalIdentity(String subject,String email,long expiredAt){
+            this.subject=subject;this.email=email;this.expiredAt=expiredAt;
+        }
+    }
+    private void expireLocal(){
+        sessionToken=null;
+        if(!renewalWindow(expiresAt,System.currentTimeMillis())||!validIdentity(rememberedSubject,rememberedEmail))clearSaved();
+    }
+    synchronized RenewalIdentity renewalIdentity(){
+        restore();
+        if(expiresAt<=System.currentTimeMillis())expireLocal();
+        return sessionToken==null&&renewalWindow(expiresAt,System.currentTimeMillis())&&validIdentity(rememberedSubject,rememberedEmail)
+            ?new RenewalIdentity(rememberedSubject,rememberedEmail,expiresAt):null;
+    }
     private void restore(){
         if(loaded)return;
         loaded=true;
@@ -59,9 +82,11 @@ final class InventoryAuthTransport {
             String token=o.getString("token"),subject=o.getString("subject"),email=o.getString("email");
             long deadline=o.getLong("expiresAt");
             if(!token.matches("[a-f0-9]{64}")||!validIdentity(subject,email)||
-                deadline<=System.currentTimeMillis()||deadline>System.currentTimeMillis()+3630000L)
+                deadline<=0||deadline>System.currentTimeMillis()+3630000L||
+                (deadline<=System.currentTimeMillis()&&!renewalWindow(deadline,System.currentTimeMillis())))
                 throw new IOException("session_invalid");
             sessionToken=token;expiresAt=deadline;rememberedSubject=subject;rememberedEmail=email;
+            if(expiresAt<=System.currentTimeMillis())expireLocal();
         }catch(java.io.FileNotFoundException absent){}catch(Exception invalid){clearSaved();}
     }
     synchronized String subject(){restore();return rememberedSubject;}
@@ -177,7 +202,7 @@ final class InventoryAuthTransport {
     synchronized State status() throws Exception {
         restore();
         if (sessionToken == null || expiresAt <= System.currentTimeMillis()) {
-            clearSaved();
+            expireLocal();
             return new State(false, false, 0);
         }
         JSONObject r;
@@ -194,12 +219,20 @@ final class InventoryAuthTransport {
     // Internal only; bridge activation and user confirmation are a separate step.
     synchronized JSONObject assistantStatus() throws Exception {
         restore();
-        return InventoryAssistantTransport.request(sessionToken,expiresAt,null);
+        if(sessionToken==null||expiresAt<=System.currentTimeMillis()){
+            expireLocal();throw new IOException("assistant_session_required");
+        }
+        try{return InventoryAssistantTransport.request(sessionToken,expiresAt,null);}
+        catch(IOException e){if("assistant_session_required".equals(e.getMessage()))clearSaved();throw e;}
     }
     synchronized JSONObject assistantSend(org.json.JSONArray messages,boolean freeConfirmed) throws Exception {
         restore();
         JSONObject body=InventoryAssistantTransport.payload(messages,freeConfirmed);
-        return InventoryAssistantTransport.request(sessionToken,expiresAt,body);
+        if(sessionToken==null||expiresAt<=System.currentTimeMillis()){
+            expireLocal();throw new IOException("assistant_session_required");
+        }
+        try{return InventoryAssistantTransport.request(sessionToken,expiresAt,body);}
+        catch(IOException e){if("assistant_session_required".equals(e.getMessage()))clearSaved();throw e;}
     }
 
     synchronized void logout() throws Exception {

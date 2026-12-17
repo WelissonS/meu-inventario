@@ -19,6 +19,7 @@ import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.exceptions.GetCredentialException;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -111,7 +112,21 @@ public class InventoryGooglePlugin extends Plugin {
         return "assistant_quota_hold".equals(code)||"assistant_session_required".equals(code)||
             "assistant_input_invalid".equals(code)?code:"assistant_response_unconfirmed";
     }
+    // Reauthentication is foreground, bounded, and independent of generation.
+    private long attemptedAssistantExpiry;
+    private long lastManualReconnect;
+    private void completeAssistantStatus(PluginCall call)throws Exception{
+        org.json.JSONObject r=auth.assistantStatus();
+        JSObject out=new JSObject();out.put("ok",true);out.put("enabled",r.getBoolean("enabled"));
+        finish(call,out);
+    }
     @PluginMethod public void nativeAssistantStatus(PluginCall call){
+        startAssistantStatus(call,false);
+    }
+    @PluginMethod public void nativeAssistantReconnect(PluginCall call){
+        startAssistantStatus(call,true);
+    }
+    private void startAssistantStatus(PluginCall call,boolean interactive){
         if(!NATIVE_ASSISTANT_RELEASED){JSObject out=new JSObject();out.put("ok",true);out.put("enabled",false);call.resolve(out);return;}
         if(!begin(call))return;
         if(getActivity()==null){assistantFail(call,"assistant_unavailable");return;}
@@ -119,12 +134,94 @@ public class InventoryGooglePlugin extends Plugin {
             if(!assistantForeground()){assistantFail(call,"assistant_unavailable");return;}
             runNetwork(call,()->{
                 try{
-                    org.json.JSONObject r=auth.assistantStatus();
-                    JSObject out=new JSObject();out.put("ok",true);out.put("enabled",r.getBoolean("enabled"));
-                    finish(call,out);
+                    InventoryAuthTransport.RenewalIdentity previous=auth.renewalIdentity();
+                    if(previous==null){
+                        try{completeAssistantStatus(call);return;}
+                        catch(Exception e){
+                            // Rejected or revoked server sessions must never silently reauthenticate.
+                            if(!interactive||!"assistant_session_required".equals(e.getMessage()))throw e;
+                        }
+                    }
+                    if(!configured())throw new java.io.IOException("assistant_session_required");
+                    if(!interactive){
+                        if(previous==null||attemptedAssistantExpiry==previous.expiredAt)
+                            throw new java.io.IOException("assistant_session_required");
+                        attemptedAssistantExpiry=previous.expiredAt;
+                    }else{
+                        long now=android.os.SystemClock.elapsedRealtime();
+                        if(lastManualReconnect!=0&&now-lastManualReconnect<5000L)
+                            throw new java.io.IOException("assistant_session_required");
+                        lastManualReconnect=now;
+                    }
+                    InventoryAuthTransport.Challenge challenge=auth.challenge();
+                    getActivity().runOnUiThread(()->requestAssistantCredential(call,previous,challenge,interactive));
                 }catch(Exception e){assistantFail(call,assistantError(e));}
             });
         });
+    }
+    // Parsing an unverified claim is only a preflight REJECTION check, never authentication.
+    private static String candidateSubject(String jwt)throws Exception{
+        if(jwt==null||jwt.length()>16384)throw new java.io.IOException("identity_invalid");
+        String[] parts=jwt.split("\\.",-1);
+        if(parts.length!=3)throw new java.io.IOException("identity_invalid");
+        byte[] raw=android.util.Base64.decode(parts[1],android.util.Base64.URL_SAFE|android.util.Base64.NO_WRAP|android.util.Base64.NO_PADDING);
+        String sub=new org.json.JSONObject(new String(raw,java.nio.charset.StandardCharsets.UTF_8)).optString("sub","");
+        if(!sub.matches("[0-9]{1,255}"))throw new java.io.IOException("identity_invalid");
+        return sub;
+    }
+    private void requestAssistantCredential(PluginCall call,InventoryAuthTransport.RenewalIdentity previous,
+                                            InventoryAuthTransport.Challenge challenge,boolean interactive){
+        if(!assistantForeground()){assistantFail(call,"assistant_session_required");return;}
+        final CancellationSignal signal=new CancellationSignal();
+        final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+        final java.util.concurrent.atomic.AtomicBoolean completed=new java.util.concurrent.atomic.AtomicBoolean(false);
+        final Runnable timeout=()->{if(completed.compareAndSet(false,true)){signal.cancel();assistantFail(call,"assistant_session_required");}};
+        try{
+            GetCredentialRequest.Builder builder=new GetCredentialRequest.Builder();
+            if(interactive)builder.addCredentialOption(new GetSignInWithGoogleOption.Builder(clientId()).setNonce(challenge.nonce).build());
+            else builder.addCredentialOption(new GetGoogleIdOption.Builder().setServerClientId(clientId())
+                .setFilterByAuthorizedAccounts(true).setAutoSelectEnabled(true).setNonce(challenge.nonce).build())
+                .setPreferImmediatelyAvailableCredentials(true);
+            GetCredentialRequest request=builder.build();
+            handler.postDelayed(timeout,interactive?90000L:30000L);
+            CredentialManager.create(getActivity()).getCredentialAsync(getActivity(),request,signal,
+                ContextCompat.getMainExecutor(getActivity()),new CredentialManagerCallback<GetCredentialResponse,GetCredentialException>(){
+                    @Override public void onResult(GetCredentialResponse response){
+                        if(!completed.compareAndSet(false,true))return;
+                        handler.removeCallbacks(timeout);
+                        try{
+                            if(!assistantForeground())throw new java.io.IOException("assistant_session_required");
+                            Credential c=response.getCredential();
+                            if(!(c instanceof CustomCredential)||!GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType()))
+                                throw new java.io.IOException("credential_invalid");
+                            GoogleIdTokenCredential google=GoogleIdTokenCredential.createFrom(c.getData());
+                            String jwt=google.getIdToken(),email=google.getId(),candidate=candidateSubject(jwt);
+                            if(email==null||email.length()>320||!email.matches("[^\\s@]+@[^\\s@]+")||
+                               (previous!=null&&(!previous.subject.equals(candidate)||!previous.email.equalsIgnoreCase(email))))
+                                throw new java.io.IOException("assistant_session_required");
+                            runNetwork(call,()->{
+                                try{
+                                    // The existing server verifies signature, audience, nonce, expiry and owner.
+                                    InventoryAuthTransport.State verified=auth.exchange(challenge,jwt);
+                                    if(!verified.verified||!candidate.equals(InventoryDriveAuthorization.verifiedSubject(jwt)))
+                                        throw new java.io.IOException("assistant_session_required");
+                                    if(ownerSubject!=null&&!ownerSubject.equals(candidate))clearDrive();
+                                    ownerSubject=candidate;driveEmail=email;authUntil=verified.expiresAt;
+                                    auth.rememberIdentity(candidate,email);
+                                    // No Drive request, no inventory read/write, no chat or provider call.
+                                    completeAssistantStatus(call);
+                                }catch(Exception e){assistantFail(call,assistantError(e));}
+                            });
+                        }catch(Exception e){assistantFail(call,"assistant_session_required");}
+                    }
+                    @Override public void onError(GetCredentialException e){
+                        if(!completed.compareAndSet(false,true))return;
+                        handler.removeCallbacks(timeout);assistantFail(call,"assistant_session_required");
+                    }
+                });
+        }catch(Exception e){
+            if(completed.compareAndSet(false,true)){handler.removeCallbacks(timeout);assistantFail(call,"assistant_session_required");}
+        }
     }
     @PluginMethod public void nativeAssistantSend(PluginCall call){
         if(!NATIVE_ASSISTANT_RELEASED){call.reject("IA direta ainda não liberada.","assistant_unavailable");return;}
