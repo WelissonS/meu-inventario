@@ -126,3 +126,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 - [x] CI de staging da renovação (49941440453) aprovada.
 - [ ] CI privada 0.8.106/1106 com assinatura estável, pacote, SHA-256 e rascunho privado; latest personal-1103 inalterado.
 - [ ] Teste físico de renovação ao expirar, reconexão Google explícita quando necessária, bloqueio de conta divergente/revogação/logout, rascunho preservado, nenhuma geração duplicada, consentimento e limitadores mantidos. Backup e atualização sem desinstalação. Não consumir quotas artificialmente.
+
+
+## 26/12/2026 — proteção de reconexão do assistente
+- [x] 0.8.106 compilada/assinada; testes físicos relatados de chat, cancelamento, histórico e produtos offline e reconexão de rede. [ ] Confirmar CI do guard de reconexão e teste físico. [ ] Confirmar renovação após vencimento dentro da janela, login explícito após janela, conta incorreta/logout, sem repetição e sem consumo durante status; preservar quotas e dados. [ ] Sincronização, backup/restore e migração apenas em ambiente seguro com autorização.
