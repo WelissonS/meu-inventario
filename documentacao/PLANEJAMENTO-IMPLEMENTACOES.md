@@ -179,3 +179,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## 26/12/2026 — proteção de reconexão do assistente
 - [x] CI/assinatura e distribuição privada 0.8.106 aprovadas; instalação e testes físicos básicos relatados. [ ] Confirmar CI da proteção de reconexão 13629f5301ead499518dcc4ec06925eaa8b6c0bf e teste físico em nova versão privada autorizada. [ ] Validar expiração real e identidade/logout/cancelamento/ausência de geração automática; sincronização, backups e migração seguem pendentes.
+
+
+## 26/12/2026 — preparação privada 0.8.107
+- [x] CI staging de reconexão 52054496336 aprovada. [ ] Confirmar CI privada 0.8.107/1107 (39fc5752a7d8c0490ca51be7d9f4dff703b92f52), assinatura estável, hash, pacote e rascunho sem manifesto. [ ] Testar reconexão, texto preservado, consulta local, expiração e consentimento no aparelho.

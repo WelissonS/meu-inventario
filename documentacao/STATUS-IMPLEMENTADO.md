@@ -172,3 +172,7 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 
 ## 26/12/2026 — proteção de reconexão do assistente
 - CI 0.8.106 [49942680668](https://github.com/WelissonS/meu-inventario/actions/runs/49942680668) aprovada integralmente; rascunho privado 485657423 contém APK 6.870.521 bytes e SHA256SUMS.txt; latest personal-1103 inalterado. Instalação e chat consentido, cancelamento, rascunho, histórico/produtos/descrições offline e retorno de internet relatados pelo proprietário. Renovação após expiração ainda não comprovada. Correção de reconexão em staging 13629f5301ead499518dcc4ec06925eaa8b6c0bf: cache invalidado em eventos de rede, estado offline/reconexão, descarte de status antigo, envio remoto bloqueado até pronto, texto e consultas locais preservados; [CI](https://github.com/WelissonS/meu-inventario/actions/runs/52054496336) iniciada, resultado pendente. Sem alteração de infraestrutura ou quotas.
+
+
+## 26/12/2026 — preparação privada 0.8.107
+- CI da reconexão 52054496336 concluída com sucesso integral (Node, Chromium, APK, JUnit, assinatura staging). Autorizada e preparada a 0.8.107/1107, commit 39fc5752a7d8c0490ca51be7d9f4dff703b92f52, branch dev/v08-native-assistant-private-107. [CI privada](https://github.com/WelissonS/meu-inventario/actions/runs/52055705730) iniciada; assinatura estável, pacote e rascunho ainda pendentes de confirmação. Canal regular personal-1103 preservado.

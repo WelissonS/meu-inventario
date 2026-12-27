@@ -159,3 +159,7 @@ PR #1 concluído em 6188eff94eb871743eca778d759cfb8704e81f7d; seis arquivos conf
 
 ## 26/12/2026 — proteção de reconexão do assistente
 - Base 0.8.106 aprovada e instalada (run 49942680668). Defeito observado no retorno de rede: envio prematuro; sessão anterior não havia expirado no teste. Nova branch dev/v08-assistant-reconnect-guard, commit 13629f5301ead499518dcc4ec06925eaa8b6c0bf, [CI staging](https://github.com/WelissonS/meu-inventario/actions/runs/52054496336) iniciada. Conferir resultados exatos e corrigir falhas; depois, somente com autorização, preparar novo APK privado e testar no aparelho reconexão com texto, bloqueio de envio, consulta local, renovação após vencimento, cancelamento e logout. Após mais de 24h da expiração, reconexão explícita pode ser exigida. Manter site adiado e dados oficiais intactos.
+
+
+## 26/12/2026 — preparação privada 0.8.107
+- CI 52054496336 da proteção de reconexão aprovada. Novo build privado 0.8.107/1107 autorizado, SHA 39fc5752a7d8c0490ca51be7d9f4dff703b92f52; [CI 52055705730](https://github.com/WelissonS/meu-inventario/actions/runs/52055705730) iniciada. Próxima ação: verificar sucesso, assinatura/pacote/versão, hash e rascunho privado sem manifesto, latest personal-1103. Somente então instalar sobre 0.8.106 após backup, sem desinstalar. Teste físico de reconexão e renovação após expiração ainda pendente; sem publicação oficial.
