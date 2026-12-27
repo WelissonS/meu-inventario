@@ -176,3 +176,7 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 
 ## 26/12/2026 — preparação privada 0.8.107
 - CI da reconexão 52054496336 concluída com sucesso integral (Node, Chromium, APK, JUnit, assinatura staging). Autorizada e preparada a 0.8.107/1107, commit 39fc5752a7d8c0490ca51be7d9f4dff703b92f52, branch dev/v08-native-assistant-private-107. [CI privada](https://github.com/WelissonS/meu-inventario/actions/runs/52055705730) iniciada; assinatura estável, pacote e rascunho ainda pendentes de confirmação. Canal regular personal-1103 preservado.
+
+
+## 27/12/2026 — APK privado 0.8.107 aprovado
+CI privada [52055705730](https://github.com/WelissonS/meu-inventario/actions/runs/52055705730) concluída com sucesso no SHA 39fc5752a7d8c0490ca51be7d9f4dff703b92f52: testes Node/Chromium, compilação, JUnit, assinatura estável, pacote/versão e armazenamento privado aprovados. Rascunho 499167875 private-assistant-test-1107, repositório de distribuição privado, somente APK de 6.870.521 bytes e SHA256SUMS.txt; SHA-256 do APK registrado pelo GitHub: c2c72b562592408769978ea9e61c887411682488512afc19b27c67e5cef23793. Latest personal-1103 preservado, sem manifesto. Binário não baixado independentemente; verificação baseada na CI e metadados. Nenhuma publicação oficial, alteração de servidor, dados ou credenciais. Instalação e teste físico pendentes.

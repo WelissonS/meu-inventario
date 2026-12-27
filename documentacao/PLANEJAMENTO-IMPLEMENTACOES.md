@@ -183,3 +183,8 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## 26/12/2026 — preparação privada 0.8.107
 - [x] CI staging de reconexão 52054496336 aprovada. [ ] Confirmar CI privada 0.8.107/1107 (39fc5752a7d8c0490ca51be7d9f4dff703b92f52), assinatura estável, hash, pacote e rascunho sem manifesto. [ ] Testar reconexão, texto preservado, consulta local, expiração e consentimento no aparelho.
+
+
+## 27/12/2026 — APK privado 0.8.107 aprovado
+- [x] CI privada 0.8.107/1107, assinatura estável, pacote/versão, hash registrado e rascunho privado confirmado; latest preservado.
+- [ ] Instalação e validação física da reconexão, renovação pós-expiração, rascunho e cancelamento, sem consumo artificial.
