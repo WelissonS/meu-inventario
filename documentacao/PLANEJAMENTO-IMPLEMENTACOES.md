@@ -175,3 +175,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 - [x] Preparar versão privada 0.8.106 com renovação segura (CI de staging aprovada, commit 3ff18cb8656e834db336afd4f3877c87ab2d6350).
 - [ ] Confirmar [CI privada](https://github.com/WelissonS/meu-inventario/actions/runs/49942680668), assinatura estável, SHA-256, pacote/versão, rascunho 1106 e manutenção de latest personal-1103.
 - [ ] Aceite físico da sessão renovada, rascunho, cancelamento, identidade, logout e não repetição de geração; preservar autenticação, dados e limitadores.
+
+
+## 26/12/2026 — proteção de reconexão do assistente
+- [x] CI/assinatura e distribuição privada 0.8.106 aprovadas; instalação e testes físicos básicos relatados. [ ] Confirmar CI da proteção de reconexão 13629f5301ead499518dcc4ec06925eaa8b6c0bf e teste físico em nova versão privada autorizada. [ ] Validar expiração real e identidade/logout/cancelamento/ausência de geração automática; sincronização, backups e migração seguem pendentes.

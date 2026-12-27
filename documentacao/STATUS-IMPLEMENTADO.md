@@ -168,3 +168,7 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 
 ## 16/12/2026 — versão privada 0.8.106
 - CI de renovação [49941440453](https://github.com/WelissonS/meu-inventario/actions/runs/49941440453) aprovada integralmente. Versão privada 0.8.106/1106 preparada em 3ff18cb8656e834db336afd4f3877c87ab2d6350, branch dev/v08-native-assistant-private-106; [CI privada](https://github.com/WelissonS/meu-inventario/actions/runs/49942680668) iniciada, protocolos e testes Node aprovados, demais etapas ainda não confirmadas. Não há APK confirmado para instalação. Canal oficial personal-1103 conferido; sem alteração de servidor, dados, credenciais ou limitadores.
+
+
+## 26/12/2026 — proteção de reconexão do assistente
+- CI 0.8.106 [49942680668](https://github.com/WelissonS/meu-inventario/actions/runs/49942680668) aprovada integralmente; rascunho privado 485657423 contém APK 6.870.521 bytes e SHA256SUMS.txt; latest personal-1103 inalterado. Instalação e chat consentido, cancelamento, rascunho, histórico/produtos/descrições offline e retorno de internet relatados pelo proprietário. Renovação após expiração ainda não comprovada. Correção de reconexão em staging 13629f5301ead499518dcc4ec06925eaa8b6c0bf: cache invalidado em eventos de rede, estado offline/reconexão, descarte de status antigo, envio remoto bloqueado até pronto, texto e consultas locais preservados; [CI](https://github.com/WelissonS/meu-inventario/actions/runs/52054496336) iniciada, resultado pendente. Sem alteração de infraestrutura ou quotas.
