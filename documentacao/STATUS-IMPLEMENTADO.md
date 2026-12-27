@@ -124,3 +124,7 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 
 ## 26/12/2026 — proteção de reconexão do assistente
 - 0.8.106/1106: CI 49942680668 concluída com sucesso (compilação, testes, assinatura estável, pacote e rascunho privado 485657423). Proprietário confirmou instalação, chat consentido, cancelamento, rascunho, histórico/produtos/descrições offline, recuperação de internet. Renovação após expiração não comprovada. Em 26/12 leitura Cloudflare: zero sessões ativas e zero chamadas OpenRouter nas últimas 24h; sem auditoria financeira. Defeito observado: envio antes de reconectar. Corrigido em staging guardando envio remoto por disponibilidade, invalidando cache em eventos de rede, rejeitando resposta de status de época anterior, mostrando estado offline/reconexão e retry explícito. Consulta local mantida. CI nova pendente; não publicado.
+
+
+## 26/12/2026 — preparação privada 0.8.107
+- CI da proteção de reconexão [52054496336](https://github.com/WelissonS/meu-inventario/actions/runs/52054496336) aprovada integralmente no SHA 13629f5301ead499518dcc4ec06925eaa8b6c0bf (Node, Chromium, APK, JUnit, assinatura staging). Proprietário autorizou preparar 0.8.107 privada. Branch dev/v08-native-assistant-private-107, versionCode 1107, gate somente na cópia Java gerada; testes repetidos e assinatura estável obrigatórios antes do rascunho privado 1107. Nenhuma mudança funcional adicional, servidor, dados, Drive, credenciais ou limitadores. CI privada e APK ainda pendentes de confirmação.

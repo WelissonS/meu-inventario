@@ -108,3 +108,7 @@ PR #1 concluído em 6188eff94eb871743eca778d759cfb8704e81f7d; seis arquivos conf
 
 ## 26/12/2026 — proteção de reconexão do assistente
 - Prioridade Android: base 3ff18cb8656e834db336afd4f3877c87ab2d6350 (0.8.106 privada aprovada, run 49942680668). Branch dev/v08-assistant-reconnect-guard corrige envio prematuro/reconexão, mantém texto, consentimento, consultas locais e limitadores. Testes VM adicionados; CI staging sem distribuição. Próximo: conferir CI e corrigir eventuais falhas, confirmar nova versão privada somente com autorização específica; no aparelho validar perda/retorno de rede, texto preservado, consulta local, status sem geração, expiração real e cancelamento. Janela de identidade anterior de 24h após vencimento: após dias sem uso reconexão explícita pode ser necessária. Sem migração ou publicação oficial.
+
+
+## 26/12/2026 — preparação privada 0.8.107
+- Base funcional 13629f5301ead499518dcc4ec06925eaa8b6c0bf, CI 52054496336 aprovada integralmente. Preparação privada 0.8.107/1107 autorizada e restrita à branch dev/v08-native-assistant-private-107. Próximo: confirmar CI privada, assinatura/pacote/versão, SHA-256, rascunho privado sem manifesto e latest personal-1103. Só então orientar backup e instalação sobre 0.8.106 sem desinstalar. Teste físico da reconexão e renovação real após vencimento ainda pendentes. Não publicar oficialmente.

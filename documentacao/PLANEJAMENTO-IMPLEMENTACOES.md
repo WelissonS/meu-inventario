@@ -130,3 +130,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## 26/12/2026 — proteção de reconexão do assistente
 - [x] 0.8.106 compilada/assinada; testes físicos relatados de chat, cancelamento, histórico e produtos offline e reconexão de rede. [ ] Confirmar CI do guard de reconexão e teste físico. [ ] Confirmar renovação após vencimento dentro da janela, login explícito após janela, conta incorreta/logout, sem repetição e sem consumo durante status; preservar quotas e dados. [ ] Sincronização, backup/restore e migração apenas em ambiente seguro com autorização.
+
+
+## 26/12/2026 — preparação privada 0.8.107
+- [x] CI de staging de reconexão 52054496336 aprovada. [ ] CI privada 0.8.107/1107, assinatura estável, SHA-256, pacote e rascunho privado; preservar latest personal-1103. [ ] Aceite físico de texto preservado, bloqueio remoto durante reconexão, consulta local, cancelamento, expiração e ausência de geração automática.
