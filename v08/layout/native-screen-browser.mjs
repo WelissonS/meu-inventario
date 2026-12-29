@@ -15,7 +15,7 @@ const source=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>')
 const begin=source.indexOf('function chatPage07(){'),end=source.indexOf(' const feed=',begin);
 const markup=JSON.parse(source.slice(source.indexOf('main.innerHTML=',begin)+15,end).trim().replace(/;$/,''));
 const fixture=html.slice(0,html.indexOf('<script>'))+'</body></html>';
-const navStart=source.indexOf('function fixNav(){'),navEnd=source.indexOf('function menu(',navStart);
+const navStart=source.lastIndexOf('function fixNav(){'),navEnd=source.indexOf('function menu(',navStart);
 const navSource=source.slice(navStart,navEnd);
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
 try{

@@ -138,3 +138,6 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 ## 29/12/2026 — IA dedicada ao cadastro e quatro abas
 - [x] 14 testes físicos da 0.8.107 relatados; [ ] CI e aceite físico das quatro abas e seção IA. [ ] Cofre de chaves pessoais por identidade Google (preferir segredo cifrado no backend, não texto em Drive, dados locais ou backups), autenticação persistente com renovação segura, adicionar/substituir/revogar e mostrar apenas status mascarado, isolamento, recuperação no novo aparelho. [ ] Interpretar cadastro via IA com estrutura restrita, pesquisa de produtos por fontes, revisão de campos/quantidades/validades antes de gravar; manter parser local e bases existentes, franquias e bloqueio gratuito. [ ] Sincronização e backup/restore fictícios. Chat genérico deixa de ser prioridade; nenhum dado apagado.
+
+
+- 29/12: primeira CI 52556405478 falhou em um teste novo por extrair a definição histórica de fixNav em vez da última definição efetiva (ReferenceError: families is not defined no ambiente simulado). Ajustados apenas os seletores do teste e do Chromium para a última definição; resultado da nova CI pendente. Nenhuma mudança adicional no código funcional.

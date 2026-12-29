@@ -132,3 +132,6 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 
 ## 29/12/2026 — IA dedicada ao cadastro e quatro abas
 - Proprietário confirmou 14 testes físicos da 0.8.107 (inclui OpenRouter, ditado, histórico, conexão Drive, notificações, rotação, temas e persistência); renovação automática ainda não confirmada. Sessão prolongadamente expirada bloqueada em 29/12. Nova prioridade: retirar aba conversação do APK, preservar cadastro e pesquisa. Overlay limita navegação a Início/Produtos/Alertas/Ajustes e redireciona rota antiga. Nova seção Ajustes > Inteligência artificial informa estado e oferece atalhos para conta, bases e limites existentes; não aceita chaves enquanto cofre seguro não existir. Código/histórico do chat, voz, parser local splitUtter05/parse05, busca findOnline05, fotos, links, autenticação, limites, Drive e dados preservados. Não medido tamanho do APK. CI staging pendente.
+
+
+- 29/12: primeira CI 52556405478 falhou em um teste novo por extrair a definição histórica de fixNav em vez da última definição efetiva (ReferenceError: families is not defined no ambiente simulado). Ajustados apenas os seletores do teste e do Chromium para a última definição; resultado da nova CI pendente. Nenhuma mudança adicional no código funcional.

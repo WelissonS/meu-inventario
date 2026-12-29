@@ -11,14 +11,14 @@ new Script(source);
 function section(s,from,to,last=false){const a=last?s.lastIndexOf(from):s.indexOf(from),b=s.indexOf(to,a+from.length);assert.ok(a>=0&&b>a,from);return s.slice(a,b)}
 test('actual APK navigation has four destinations, original PWA unchanged',()=>{
  const nav={innerHTML:''},ctx={view:'Início',$:()=>nav,ico:()=>''};
- runInNewContext(section(source,'function fixNav(){','function menu('),ctx);
+ runInNewContext(section(source,'function fixNav(){','function menu(',true),ctx);
  for(const selected of ['Início','Produtos','Alertas','Ajustes','Estoque']){
   ctx.view=selected;ctx.fixNav();
   assert.deepEqual([...nav.innerHTML.matchAll(/<span>([^<]+)<\/span>/g)].map(x=>x[1]),['Início','Produtos','Alertas','Ajustes']);
   assert.equal((nav.innerHTML.match(/class="active"/g)||[]).length,1);
   assert.doesNotMatch(nav.innerHTML,/Assistente/);
  }
- assert.match(section(original,'function fixNav(){','function menu('),/Assistente/);
+ assert.match(section(original,'function fixNav(){','function menu(',true),/Assistente/);
 });
 test('old chat route returns home without starting chat status or generation',()=>{
  const ctx={view:'Assistente',filter:'',family:'',query:'',dedicatedQuery:'',cloudClear07(){},render(){},document:{getElementById:()=>null}};
