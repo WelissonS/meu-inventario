@@ -29,10 +29,10 @@ test('automatic only routes known inventory requests to local, never bypasses re
  for(const q of ['resumodoestoque','meuestoque','vencimentos','emuso','reposicao'])assert.equal(automaticLocal(q),true);
  for(const q of ['pesquise','analisefoto','comoutilizaromeuproduto','apagar','meuestoqueepesquise',''])assert.equal(automaticLocal(q),false);
 });
-test('groups keep original stable menu handlers and all eleven settings',()=>{
+test('groups keep original stable menu handlers and all twelve settings',()=>{
  const start=source.indexOf('(function polishRuntime(){'),end=source.indexOf('hydrate04();\nrender();',start);
  const runtime=source.slice(start,end);
- const keys=['conta08','sync08','local08','backup','aparencia','alertas','pesquisa','nuvem','update08','sobre','diag08'];
+ const keys=['conta08','sync08','local08','backup','aparencia','alertas','pesquisa','ia08','nuvem','update08','sobre','diag08'];
  const moved=[],rows=keys.map(k=>({key:k,getAttribute:()=> "openSet06('"+k+"')"}));
  const list={children:rows,before(h,g){moved.push([h.textContent,g.rows.map(r=>r.key)])},remove(){this.removed=true}};
  const ctx={window:{},set06:null,settings06:()=>42,cloudReadSettings07:()=>'<p>old protected services</p>',ico:()=>'',CLOUD_READ_ORIGIN07:'https://example.invalid',document:{addEventListener(){},querySelector:()=>list,createElement:()=>({rows:[],append(r){this.rows.push(r)}})}};

@@ -15,6 +15,8 @@ const source=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>')
 const begin=source.indexOf('function chatPage07(){'),end=source.indexOf(' const feed=',begin);
 const markup=JSON.parse(source.slice(source.indexOf('main.innerHTML=',begin)+15,end).trim().replace(/;$/,''));
 const fixture=html.slice(0,html.indexOf('<script>'))+'</body></html>';
+const navStart=source.indexOf('function fixNav(){'),navEnd=source.indexOf('function menu(',navStart);
+const navSource=source.slice(navStart,navEnd);
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
 try{
  for(const [width,height] of [[360,740],[412,915],[800,1280],[1280,800],[800,480]]){
@@ -22,13 +24,17 @@ try{
   await page.route('**/*',route=>route.abort());
   await page.setContent(fixture);
   await page.addStyleTag({content:'body{padding-top:max(env(safe-area-inset-top,0px),var(--inventory-native-top,0px))} :root{--inventory-native-top:26px;--inventory-native-bottom:28px}'});
-  await page.evaluate(markup=>{
+  await page.evaluate(({markup,navSource})=>{
    document.querySelector('header').innerHTML='<h1>Meu Inventário</h1>';
-   document.querySelector('#nav').innerHTML='<div class="bar05">'+['Início','Produtos','Alertas','Assistente','Ajustes'].map(x=>'<button>'+x+'</button>').join('')+'</div>';
+   new Function('view','$','ico',navSource+';fixNav();')('Início',s=>document.querySelector(s),()=>'<svg class="ico" viewBox="0 0 24 24"><path d="M4 12h16"/></svg>');
    document.querySelector('#main').innerHTML=markup;
    document.querySelector('#chat-prompts07').innerHTML='<button>Meu estoque</button><button>Vencimentos</button>';
    document.querySelector('#chat-mode-note07').textContent='Consultas simples do estoque ficam no aparelho. Outras perguntas usam a IA protegida, com confirmação.';
-  },markup);
+  },{markup,navSource});
+  const tabs=await page.locator('#nav .bar05 button').evaluateAll(bs=>bs.map(b=>({label:b.textContent.trim(),width:b.getBoundingClientRect().width,active:b.classList.contains('active')})));
+  assert.deepEqual(tabs.map(b=>b.label),['Início','Produtos','Alertas','Ajustes']);
+  assert.ok(tabs[0].active&&tabs.slice(1).every(b=>!b.active));
+  assert.ok(Math.max(...tabs.map(b=>b.width))-Math.min(...tabs.map(b=>b.width))<=1,'four equal-width navigation buttons');
   for(const theme of ['dark','light']){
    await page.evaluate(t=>document.body.classList.toggle('light',t==='light'),theme);
    const before=await page.evaluate(()=>{

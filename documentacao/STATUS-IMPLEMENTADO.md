@@ -128,3 +128,7 @@ Leitura direcionada de branches, commits recentes da main, README, index.html, s
 
 ## 26/12/2026 — preparação privada 0.8.107
 - CI da proteção de reconexão [52054496336](https://github.com/WelissonS/meu-inventario/actions/runs/52054496336) aprovada integralmente no SHA 13629f5301ead499518dcc4ec06925eaa8b6c0bf (Node, Chromium, APK, JUnit, assinatura staging). Proprietário autorizou preparar 0.8.107 privada. Branch dev/v08-native-assistant-private-107, versionCode 1107, gate somente na cópia Java gerada; testes repetidos e assinatura estável obrigatórios antes do rascunho privado 1107. Nenhuma mudança funcional adicional, servidor, dados, Drive, credenciais ou limitadores. CI privada e APK ainda pendentes de confirmação.
+
+
+## 29/12/2026 — IA dedicada ao cadastro e quatro abas
+- Proprietário confirmou 14 testes físicos da 0.8.107 (inclui OpenRouter, ditado, histórico, conexão Drive, notificações, rotação, temas e persistência); renovação automática ainda não confirmada. Sessão prolongadamente expirada bloqueada em 29/12. Nova prioridade: retirar aba conversação do APK, preservar cadastro e pesquisa. Overlay limita navegação a Início/Produtos/Alertas/Ajustes e redireciona rota antiga. Nova seção Ajustes > Inteligência artificial informa estado e oferece atalhos para conta, bases e limites existentes; não aceita chaves enquanto cofre seguro não existir. Código/histórico do chat, voz, parser local splitUtter05/parse05, busca findOnline05, fotos, links, autenticação, limites, Drive e dados preservados. Não medido tamanho do APK. CI staging pendente.
