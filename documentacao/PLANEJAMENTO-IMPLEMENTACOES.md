@@ -188,3 +188,7 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 ## 27/12/2026 — APK privado 0.8.107 aprovado
 - [x] CI privada 0.8.107/1107, assinatura estável, pacote/versão, hash registrado e rascunho privado confirmado; latest preservado.
 - [ ] Instalação e validação física da reconexão, renovação pós-expiração, rascunho e cancelamento, sem consumo artificial.
+
+
+## 29/12/2026 — IA dedicada ao cadastro e quatro abas
+- [x] 14 testes físicos 0.8.107 relatados; [ ] CI e teste físico da barra de quatro abas e seção IA. [ ] Gerenciamento de chaves pessoais com cofre cifrado, autenticação Google persistente/renovável, recuperação multiaparelho, isolamento, revogação e sem exposição em backups. [ ] Integração efetiva de IA para interpretação de texto e pesquisa de cadastro, estrutura validada, fontes, confirmação humana e fallback local, cotas gratuitas existentes. [ ] Sincronização e backup/restore fictícios. Chat genérico deixa de ser prioridade, histórico preservado.
