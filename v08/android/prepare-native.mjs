@@ -48,7 +48,7 @@ const gradle=resolve(mobile,'android/app/build.gradle');
 let build=await readFile(gradle,'utf8');
 const privateProductCandidate=process.env.INVENTORY_PRIVATE_PRODUCT_CANDIDATE==='1';
 if(privateProductCandidate&&(privateAssistantTest||process.env.GITHUB_REF!=='refs/heads/dev/v08-four-tab-navigation'))throw Error('private product candidate requires isolated staging branch');
-const runNumber=Number(privateProductCandidate?108:privateAssistantTest?process.env.INVENTORY_PRIVATE_TEST_VERSION:(process.env.GITHUB_RUN_NUMBER||'1'));
+const runNumber=Number(privateProductCandidate?109:privateAssistantTest?process.env.INVENTORY_PRIVATE_TEST_VERSION:(process.env.GITHUB_RUN_NUMBER||'1'));
 if(privateAssistantTest&&runNumber!==107)throw Error('private test version not approved');
 if(!Number.isSafeInteger(runNumber)||runNumber<1||runNumber>2000000000)throw Error('invalid build version');
 if(!/\bversionCode\s+\d+/.test(build)||!/\bversionName\s+["'][^"']+["']/.test(build))throw Error('Gradle version anchor missing');

@@ -192,10 +192,11 @@ try{
   await settingsPage.route('**/*',r=>r.abort());await settingsPage.setContent(fixture);
   await settingsPage.evaluate(()=>{
    document.querySelector('#main').innerHTML='<div id="mi08-ai-vault"></div>';
-   window.checks=0;window.edits=0;
+   window.checks=0;window.edits=0;window.removes=0;window.stored08=false;window.confirmRemove08=false;
    window.Capacitor={Plugins:{InventoryGoogle:{
-    aiKeyStatus:async()=>{checks++;return {ok:true,providers:['gemini','groq','openrouter','tavily','exa','firecrawl'].map(id=>({id,state:'missing',stored:false})),syncEnabled:false};},
-    aiKeyEdit:async()=>{edits++;return {cancelled:true};}
+    aiKeyStatus:async()=>{checks++;return {ok:true,providers:['gemini','groq','openrouter','tavily','exa','firecrawl'].map(id=>id==='tavily'&&stored08?{id,state:'stored_not_verified',stored:true,tail:'ABCD'}:{id,state:'missing',stored:false}),syncEnabled:false};},
+    aiKeyEdit:async()=>{edits++;return {cancelled:true};},
+    aiKeyRemove:async()=>{removes++;if(!confirmRemove08)return {cancelled:true};stored08=false;return {ok:true,state:'missing'};}
    }}};
    window.settings05=()=>{};
    window.MI08Brand=()=>document.createElement('span');
@@ -212,7 +213,24 @@ try{
   await settingsPage.getByRole('button',{name:/Adicionar/}).click();
   await settingsPage.waitForFunction(()=>checks===2);
   assert.equal(await settingsPage.evaluate(()=>edits),1);
-  console.log('Provider settings: automatic masked status, six detail pages, guide, native edit and no sync button passed');
+  await settingsPage.evaluate(()=>{stored08=true});
+  // Refresh on simulated return to the provider list.
+  await settingsPage.getByRole('button',{name:/Todas as ferramentas/}).click();
+  await settingsPage.getByRole('button',{name:'Verificar novamente'}).click();
+  await settingsPage.waitForFunction(()=>checks===3&&document.querySelector('#mi08-ai-vault').textContent.includes('Guardada'));
+  await settingsPage.getByRole('button',{name:/Tavily/}).click();
+  assert.match(await settingsPage.locator('#mi08-ai-vault').textContent(),/ABCD/);
+  assert.equal(await settingsPage.getByRole('button',{name:'Testar e ligar'}).isDisabled(),true);
+  await settingsPage.getByRole('button',{name:'Remover chave deste aparelho'}).click();
+  await settingsPage.waitForFunction(()=>document.querySelector('#mi08-ai-vault').textContent.includes('Remoção cancelada'));
+  assert.equal(await settingsPage.evaluate(()=>stored08),true);
+  await settingsPage.evaluate(()=>{confirmRemove08=true});
+  await settingsPage.getByRole('button',{name:'Remover chave deste aparelho'}).click();
+  await settingsPage.waitForFunction(()=>document.querySelector('#mi08-ai-vault').textContent.includes('Chave local removida'));
+  assert.equal(await settingsPage.evaluate(()=>removes),2);
+  assert.equal(await settingsPage.evaluate(()=>stored08),false);
+  assert.equal(await settingsPage.getByRole('button',{name:'Testar e ligar'}).count(),0);
+  console.log('Provider settings: automatic masked status, guide, native edit, explicit removal/cancel, and blocked activation passed');
  }finally{await settingsPage.close();}
  // Real loopback HTTPS origins, not intercepted responses (which may bypass CORS).
  const temp=await mkdtemp(join(tmpdir(),'mi08-photo-cors-'));

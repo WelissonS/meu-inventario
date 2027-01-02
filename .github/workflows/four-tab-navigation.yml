@@ -97,5 +97,5 @@ jobs:
         run: |
           test -s app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='br.com.meuinventario.dev' versionCode='1108' versionName='0.8.108'"
-          echo "Staging 0.8.108 APK compiled. No private signing, release, or deployment performed."
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='br.com.meuinventario.dev' versionCode='1109' versionName='0.8.109'"
+          echo "Staging 0.8.109 APK compiled. No private signing, release, or deployment performed."

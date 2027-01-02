@@ -81,6 +81,15 @@ final class InventoryAiVault {
         if(readNative(owner,id)!=null)throw new IOException("ai_revision_conflict");
         store(owner,id,secret);
     }
+    // Explicit local removal only. The caller must reject removal when remote recovery
+    // is released until a revisioned remote tombstone protocol is available.
+    synchronized void removeLocal(String owner,String id)throws Exception{
+        AtomicFile f=file(owner,id);
+        File base=f.getBaseFile();
+        f.delete();
+        if(base.exists()||new File(base.getPath()+".bak").exists()||new File(base.getPath()+".new").exists())
+            throw new IOException("ai_removal_unconfirmed");
+    }
     synchronized JSONObject status(String owner,String id)throws Exception{
         String value=readNative(owner,id);
         if(value==null)return new JSONObject().put("id",id).put("stored",false).put("state","missing");

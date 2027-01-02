@@ -17,7 +17,7 @@
  function mount(){
   const slot=document.getElementById('mi08-ai-vault');if(!slot||slot.dataset.mounted)return;
   slot.dataset.mounted='true';
-  const model={slot,selected:null,records:new Map(),verified:false,message:'Verificando chaves da conta…'};
+  const model={slot,selected:null,records:new Map(),verified:false,syncEnabled:false,message:'Verificando chaves da conta…'};
   active=model;
   const alive=()=>active===model&&slot.isConnected;
   async function check(){
@@ -32,7 +32,7 @@
      if(!alive())return;
      if(r?.ok!==true||!Array.isArray(r.providers))throw Error('unconfirmed');
      for(const p of r.providers)if(providers.some(x=>x[0]===p.id))model.records.set(p.id,p);
-     model.verified=true;model.message='Chaves locais protegidas. Testes de conexão e sincronização ainda não liberados.';
+     model.verified=true;model.syncEnabled=r.syncEnabled===true;model.message='Chaves locais protegidas. Testes de conexão e sincronização ainda não liberados.';
     }catch{if(alive())model.message=navigator.onLine===false?'Sem internet. O inventário local continua disponível.':'Sessão ainda não confirmada. Verifique a conta Google se necessário.';}
    })();
    pending=work;
@@ -64,6 +64,23 @@
    },'primary full');
    edit.disabled=!model.verified||!['missing','stored_not_verified'].includes(record?.state);
    detail.append(edit,node('p','O campo de chave e o botão Colar ficam na janela protegida do Android. Guardar não significa que a chave foi validada.','muted small05'));
+   if(stored){
+    const test=node('button','Testar e ligar','btn05 full');test.type='button';test.disabled=true;
+    detail.append(test,node('p','Teste e ativação aguardam a verificação da franquia e a integração com o limitador central.','muted small05'));
+    const remove=button('Remover chave deste aparelho',async()=>{
+     if(!alive()||!model.verified||model.syncEnabled||pending||editing)return;
+     editing=true;remove.disabled=true;
+     let feedback='';
+     try{const r=await plugin()?.aiKeyRemove({id});
+      if(r?.cancelled===true)feedback='Remoção cancelada.';
+      else if(r?.ok===true&&r.state==='missing')feedback='Chave local removida. Revogação no provedor é separada.';
+      else throw Error('unconfirmed');
+     }catch{feedback='Remoção não confirmada. Confira o estado da chave.';}
+     finally{editing=false;if(alive()){await check();if(alive()){model.message=feedback;draw();}}}
+    },'btn05 full mi08-key-remove');
+    remove.disabled=!model.verified||model.syncEnabled;
+    detail.append(remove,node('p','A remoção exige confirmação nativa e não revoga a chave no site do provedor.','muted small05'));
+   }
    const metrics=node('div','','card05');metrics.append(node('h3','Consumo e limites'));
    const grid=node('div','','mi08-provider-metrics');
    for(const label of ['Franquia','Uso contabilizado','Saldo disponível','Renovação'])grid.append(node('span',label),node('b','Não verificado'));

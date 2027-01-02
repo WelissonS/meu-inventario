@@ -453,6 +453,37 @@ public class InventoryGooglePlugin extends Plugin {
             finish(call,out);
         }catch(Exception e){assistantFail(call,"ai_identity_required");}});
     }
+    @PluginMethod public void aiKeyRemove(PluginCall call){
+        final String id=call.getString("id","");
+        if(AI_RECOVERY_RELEASED||!InventoryAiVault.supported(id)){
+            call.reject("Remoção indisponível","ai_removal_unavailable");return;
+        }
+        if(!begin(call))return;
+        runNetwork(call,()->{try{
+            final String owner=aiOwner();
+            if(getActivity()==null){assistantFail(call,"ai_unavailable");return;}
+            getActivity().runOnUiThread(()->{
+                if(!assistantForeground()){assistantFail(call,"ai_unavailable");return;}
+                try{
+                    new android.app.AlertDialog.Builder(getActivity())
+                      .setTitle("Remover chave deste aparelho?")
+                      .setMessage("A chave de "+id+" será removida apenas do cofre local. Isso não revoga a chave no site do provedor. Seus produtos não serão alterados.")
+                      .setNegativeButton("Cancelar",(d,w)->{JSObject o=new JSObject();o.put("cancelled",true);finish(call,o);})
+                      .setOnCancelListener(d->{JSObject o=new JSObject();o.put("cancelled",true);finish(call,o);})
+                      .setPositiveButton("Remover",(d,w)->{
+                          if(!assistantForeground()){assistantFail(call,"ai_unavailable");return;}
+                          runNetwork(call,()->{try{
+                              if(AI_RECOVERY_RELEASED||!owner.equals(aiOwner())||!aiForegroundLifecycle())throw new java.io.IOException("ai_identity_changed");
+                              InventoryAiVault vault=new InventoryAiVault(getContext());
+                              vault.removeLocal(owner,id);
+                              if(!"missing".equals(vault.status(owner,id).optString("state")))throw new java.io.IOException("ai_removal_unconfirmed");
+                              JSObject o=new JSObject();o.put("ok",true);o.put("state","missing");finish(call,o);
+                          }catch(Exception e){assistantFail(call,"ai_removal_unconfirmed");}});
+                      }).show();
+                }catch(Exception e){assistantFail(call,"ai_unavailable");}
+            });
+        }catch(Exception e){assistantFail(call,"ai_identity_required");}});
+    }
     @PluginMethod public void aiKeyEdit(PluginCall call){
         final String id=call.getString("id","");
         if(!InventoryAiVault.supported(id)){call.reject("Provedor indisponível","ai_provider_invalid");return;}

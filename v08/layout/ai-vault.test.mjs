@@ -9,3 +9,14 @@ test('native-only key entry and isolated metadata; no provider network',async()=
  assert.match(vault,/getNoBackupFilesDir\(\)/);assert.match(vault,/AES\/GCM\/NoPadding/);assert.match(vault,/updateAAD\(aad\)/);assert.doesNotMatch(vault,/https?:\/\/|SharedPreferences/);
  for(const id of ['gemini','groq','openrouter','tavily','exa','firecrawl']){assert.ok(ui.includes('"'+id+'"'));assert.ok(vault.includes('"'+id+'"'));}
 });
+
+test('local removal requires explicit native confirmation and verified same owner; remote sync blocks removal',async()=>{
+ const ui=await read('../auth/android/ai-vault-ui.js'),java=await read('../auth/android/InventoryGooglePlugin.java'),vault=await read('../auth/android/InventoryAiVault.java');
+ const method=java.slice(java.indexOf('public void aiKeyRemove('),java.indexOf('public void aiKeyEdit('));
+ assert.match(method,/AI_RECOVERY_RELEASED\|\|!InventoryAiVault.supported/);
+ assert.match(method,/setPositiveButton\("Remover"/);assert.match(method,/setNegativeButton\("Cancelar"/);
+ assert.match(method,/!owner.equals\(aiOwner\(\)\)/);assert.match(method,/vault.removeLocal\(owner,id\)/);
+ assert.match(vault,/f.delete\(\)/);assert.match(vault,/ai_removal_unconfirmed/);
+ assert.match(ui,/aiKeyRemove\(\{id\}\)/);assert.match(ui,/test.disabled=true/);
+ assert.doesNotMatch(method,/auth.aiRecovery\(|assistantSend\(|InventoryLocalStore/);
+});
