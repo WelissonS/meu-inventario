@@ -6,7 +6,19 @@ import {planSpecialists} from './specialist-plan.mjs';
 const now=()=>10000000,owner='123456',origin='https://fixture.invalid',token='a'.repeat(64),secret='fixture-secret-1234';
 function dbFixture(){
  const db=new DatabaseSync(':memory:');db.exec(vaultSchema);
- return {db,prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args),run:async()=>({success:true,meta:{changes:Number(db.prepare(sql).run(...args).changes)}})}}}};
+ return {
+  db,
+  prepare(sql){
+   return {
+    bind(...args){
+     return {
+      first:async()=>db.prepare(sql).get(...args),
+      run:async()=>({success:true,meta:{changes:Number(db.prepare(sql).run(...args).changes)}})
+     };
+    }
+   };
+  }
+ };
 }
 function req(method,id='gemini',obj,headers={}){
  return new Request(origin+'/v08/native-ai-vault/'+id,{method,headers:{authorization:'Bearer '+token,'X-Inventory-Intent':'ai-vault-v1',...(obj?{'content-type':'application/json'}:{}),...headers},...(obj?{body:JSON.stringify(obj)}:{})});
