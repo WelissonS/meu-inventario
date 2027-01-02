@@ -47,7 +47,7 @@ await writeFile(activity,original.replace(/public class MainActivity extends Bri
 const gradle=resolve(mobile,'android/app/build.gradle');
 let build=await readFile(gradle,'utf8');
 const privateProductCandidate=process.env.INVENTORY_PRIVATE_PRODUCT_CANDIDATE==='1';
-if(privateProductCandidate&&(privateAssistantTest||process.env.GITHUB_REF!=='refs/heads/dev/v08-four-tab-navigation'))throw Error('private product candidate requires isolated staging branch');
+if(privateProductCandidate&&(privateAssistantTest||!['refs/heads/dev/v08-four-tab-navigation','refs/heads/dev/v08-product-private-108'].includes(process.env.GITHUB_REF)))throw Error('private product candidate requires isolated staging branch');
 const runNumber=Number(privateProductCandidate?108:privateAssistantTest?process.env.INVENTORY_PRIVATE_TEST_VERSION:(process.env.GITHUB_RUN_NUMBER||'1'));
 if(privateAssistantTest&&runNumber!==107)throw Error('private test version not approved');
 if(!Number.isSafeInteger(runNumber)||runNumber<1||runNumber>2000000000)throw Error('invalid build version');

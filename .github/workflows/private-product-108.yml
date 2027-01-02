@@ -1,0 +1,159 @@
+name: Private Android product test 0.8.108
+on:
+  push:
+    branches: [dev/v08-product-private-108]
+    paths: ['.github/workflows/private-product-108.yml']
+permissions:
+  contents: read
+concurrency:
+  group: private-product-108
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Ensure SDK 36
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          test -d "$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$MANAGER" ]; then
+            MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          test -n "$MANAGER" && test -x "$MANAGER"
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-36' 'build-tools;36.0.0'
+          test -f "$SDK/platforms/android-36/android.jar"
+      - name: Prepare isolated web bundle
+        run: npm run prepareWeb
+      - name: Install pinned direct dependencies
+        run: npm install --no-audit --no-fund
+      - name: Generate Android project
+        run: npx --no-install cap add android
+      - name: Install pinned storage conversion parser
+        run: npm install --prefix ../v08/storage --no-save --ignore-scripts --no-audit --no-fund acorn@8.16.0
+      - name: Verify layout and existing protocols
+        working-directory: .
+        run: node --test v08/layout/*.test.mjs v08/storage/*.test.mjs v08/sync/*.test.mjs v08/update/*.test.mjs
+      - name: Verify screen geometry in Chromium (synthetic content only)
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+          CHROME_BIN="$(command -v google-chrome || command -v chromium)" node ../v08/layout/native-screen-browser.mjs
+          if [ "$GITHUB_REF" = "refs/heads/dev/v08-updater-compact" ]; then
+            CHROME_BIN="$(command -v google-chrome || command -v chromium)" node ../v08/update/updater-compact-browser.mjs
+          fi
+      - name: Install native credential trial and safe area
+        env:
+          INVENTORY_GOOGLE_WEB_CLIENT_ID: ${{ vars.INVENTORY_GOOGLE_WEB_CLIENT_ID }}
+          INVENTORY_PRIVATE_PRODUCT_CANDIDATE: '1'
+        run: |
+          node ../v08/android/prepare-native.mjs
+          grep -Fq 'PRODUCT_TEXT_RELEASED=false,PRODUCT_LOOKUP_RELEASED=false' android/app/src/main/java/br/com/meuinventario/dev/InventoryGooglePlugin.java
+          grep -Fq 'AI_RECOVERY_RELEASED=false' android/app/src/main/java/br/com/meuinventario/dev/InventoryGooglePlugin.java
+          grep -Fq 'NATIVE_ASSISTANT_RELEASED = false;' android/app/src/main/java/br/com/meuinventario/dev/InventoryGooglePlugin.java
+          npx --no-install cap sync android
+      - name: Cache public Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ runner.os }}-inventory-gradle-v1-${{ hashFiles('mobile/package.json', 'v08/android/prepare-native.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-inventory-gradle-v1-
+      - name: Build debug APK
+        working-directory: mobile/android
+        run: |
+          set -euo pipefail
+          LOG="$RUNNER_TEMP/inventory-gradle-build.log"
+          if ./gradlew assembleDebug --no-daemon 2>&1 | tee "$LOG"; then
+            exit 0
+          fi
+          if grep -Eq 'status code 429|HTTP 429|429 Too Many Requests|Could not resolve all artifacts for configuration|Could not find [^ ]+:[^ ]+:[^ ]+' "$LOG"; then
+            echo "Maven rate limit detected; one bounded retry after 45 seconds."
+            sleep 15
+            ./gradlew assembleDebug --no-daemon --refresh-dependencies
+          else
+            exit 1
+          fi
+      - name: Execute native assistant transport unit tests (no network calls)
+        working-directory: mobile/android
+        run: ./gradlew testDebugUnitTest --no-daemon
+      - name: Required stable test signature
+        working-directory: mobile/android
+        env:
+          INVENTORY_GOOGLE_WEB_CLIENT_ID: ${{ vars.INVENTORY_GOOGLE_WEB_CLIENT_ID }}
+          INVENTORY_TRIAL_SIGNING_SHA1: ${{ vars.INVENTORY_TRIAL_SIGNING_SHA1 }}
+          INVENTORY_TRIAL_SIGNING_JKS_B64: ${{ secrets.INVENTORY_TRIAL_SIGNING_JKS_B64 }}
+          INVENTORY_TRIAL_SIGNING_STORE_PASS: ${{ secrets.INVENTORY_TRIAL_SIGNING_STORE_PASS }}
+          INVENTORY_TRIAL_SIGNING_KEY_PASS: ${{ secrets.INVENTORY_TRIAL_SIGNING_KEY_PASS }}
+          INVENTORY_TRIAL_SIGNING_ALIAS: ${{ secrets.INVENTORY_TRIAL_SIGNING_ALIAS }}
+        run: bash ../../v08/android/sign-trial.sh
+      - name: Verify package, version, and stable signing certificate against 0.8.107
+        working-directory: mobile/android
+        env:
+          INVENTORY_TRIAL_SIGNING_SHA1: ${{ vars.INVENTORY_TRIAL_SIGNING_SHA1 }}
+          GH_TOKEN: ${{ secrets.INVENTORY_PRIVATE_RELEASE_WRITE_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          SDK="$ANDROID_HOME/build-tools/36.0.0"
+          test -s "$APK"
+          "$SDK/aapt" dump badging "$APK" | grep -F "package: name='br.com.meuinventario.dev' versionCode='1108' versionName='0.8.108'"
+          REPO=WelissonS/meu-inventario-atualizacoes
+          test "$(gh repo view "$REPO" --json isPrivate --jq .isPrivate)" = true
+          test "$(gh api "repos/$REPO/releases/latest" --jq .tag_name)" = personal-1103
+          test "$(gh release view private-assistant-test-1107 --repo "$REPO" --json isDraft --jq .isDraft)" = true
+          OLD="$RUNNER_TEMP/mi08-previous"
+          mkdir -p "$OLD"
+          gh release download private-assistant-test-1107 --repo "$REPO" --pattern meu-inventario-1107-assistente-teste.apk --dir "$OLD"
+          PREVIOUS="$OLD/meu-inventario-1107-assistente-teste.apk"
+          printf '%s  %s\n' c2c72b562592408769978ea9e61c887411682488512afc19b27c67e5cef23793 "$PREVIOUS" | sha256sum -c -
+          "$SDK/aapt" dump badging "$PREVIOUS" | grep -F "package: name='br.com.meuinventario.dev' versionCode='1107' versionName='0.8.107'"
+          "$SDK/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/new-cert.txt"
+          "$SDK/apksigner" verify --print-certs "$PREVIOUS" > "$RUNNER_TEMP/old-cert.txt"
+          ! grep -q '^Signer #2 certificate' "$RUNNER_TEMP/new-cert.txt"
+          ! grep -q '^Signer #2 certificate' "$RUNNER_TEMP/old-cert.txt"
+          ACTUAL="$(awk -F': ' '/^Signer #1 certificate SHA-1 digest:/{print $2}' "$RUNNER_TEMP/new-cert.txt")"
+          EXPECTED="$(printf '%s' "$INVENTORY_TRIAL_SIGNING_SHA1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          NEW256="$(awk -F': ' '/^Signer #1 certificate SHA-256 digest:/{print $2}' "$RUNNER_TEMP/new-cert.txt")"
+          OLD256="$(awk -F': ' '/^Signer #1 certificate SHA-256 digest:/{print $2}' "$RUNNER_TEMP/old-cert.txt")"
+          test -n "$EXPECTED" && test "$ACTUAL" = "$EXPECTED"
+          test -n "$NEW256" && test "$NEW256" = "$OLD256"
+          echo "Verified identical signing certificate (SHA-256) to private 0.8.107."
+          mkdir -p "$RUNNER_TEMP/mi08-private-test"
+          cp "$APK" "$RUNNER_TEMP/mi08-private-test/meu-inventario-1108-teste-privado.apk"
+          cd "$RUNNER_TEMP/mi08-private-test"
+          sha256sum meu-inventario-1108-teste-privado.apk > SHA256SUMS.txt
+      - name: Store only in private draft (never update official channel)
+        env:
+          GH_TOKEN: ${{ secrets.INVENTORY_PRIVATE_RELEASE_WRITE_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          REPO=WelissonS/meu-inventario-atualizacoes
+          TAG=private-product-test-1108
+          test "$(gh repo view "$REPO" --json isPrivate --jq .isPrivate)" = true
+          test "$(gh api "repos/$REPO/releases/latest" --jq .tag_name)" = personal-1103
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Draft already exists; refusing replacement."; exit 1
+          fi
+          gh release create "$TAG" --repo "$REPO" --draft --title "Meu Inventário 0.8.108 — teste privado" --notes "Teste autorizado: quatro abas, central IA com cofre local, galeria de links e fotos. Novas consultas e recuperação remota desativadas. Instalar sobre 0.8.107 somente após backup; assinatura comparada com APK anterior. Sem manifesto, sem alteração do canal oficial." "$RUNNER_TEMP/mi08-private-test/meu-inventario-1108-teste-privado.apk" "$RUNNER_TEMP/mi08-private-test/SHA256SUMS.txt"
+          test "$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)" = true
+          test "$(gh api "repos/$REPO/releases/latest" --jq .tag_name)" = personal-1103
+          echo "Private draft prepared; official channel unchanged."
