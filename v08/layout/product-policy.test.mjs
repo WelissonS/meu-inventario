@@ -1,0 +1,50 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {runInNewContext,Script} from 'node:vm';
+import {createProductPolicy} from './product-policy.mjs';
+import {applyLayout} from './mi08-layout.mjs';
+import {applyPolish} from './mi08-polish.mjs';
+const p=createProductPolicy(),size=s=>{const m=String(s).match(/^(\d+)\s*(ml|l|g|kg)$/i);return m?{v:+m[1]*(['l','kg'].includes(m[2])?1000:1),u:m[2]==='l'?'ml':m[2]==='kg'?'g':m[2]}:null;};
+test('product identity keeps size, variant, brand and barcode distinct',()=>{
+ const base={title:'Perfume Exemplo',brand:'Marca A',size:'100 ml',barcode:'7891234567895'};
+ assert.notEqual(p.identityKey(base,size),p.identityKey({...base,size:'50 ml'},size));
+ assert.notEqual(p.identityKey(base,size),p.identityKey({...base,variant:'Intense'},size));
+ assert.notEqual(p.identityKey(base,size),p.identityKey({...base,brand:'Marca B'},size));
+ assert.notEqual(p.identityKey(base,size),p.identityKey({...base,barcode:'7891234567888'},size));
+ assert.equal(p.identityKey({...base,size:'1 l'},size),p.identityKey({...base,size:'1000 ml'},size));
+ assert.equal(p.gtin('7891234567895'),'07891234567895');assert.equal(p.gtin('7891234567890'),'');
+ assert.equal(p.exactSize('100 ml','',size),false);assert.equal(p.exactSize('100 ml','105 ml',size),false);
+ assert.equal(p.exactSize('1 l','1000 ml',size),true);
+});
+test('store-only and blocked page names are not products',()=>{
+ for(const x of ['Mercado Livre','MercadoLivre Brasil','Acesso negado','Produto','Mercado Livre Ofertas'])assert.equal(p.genericName(x,'https://www.mercadolivre.com.br/p/MLB123'),true,x);
+ assert.equal(p.genericName('Perfume Exemplo','https://www.mercadolivre.com.br/p/MLB123'),false);
+ assert.equal(p.genericName('O Boticário Malbec Gold','https://www.boticario.com.br/produto'),false);
+});
+test('task instructions are product-specific and evidence gate rejects unsupported claims',()=>{
+ for(const task of ['purchase','label','research','page','image'])assert.match(p.instruction(task),/produtos físicos brasileiros/);
+ assert.match(p.instruction('purchase'),/quantidades/);assert.match(p.instruction('image'),/fundo branco/);
+ assert.throws(()=>p.instruction('book'));
+ const raw=JSON.stringify({products:[{fields:{name:'Perfume Exemplo',brand:'Marca A',size:'100 ml',barcode:'7891234567895',description:'Não consta',expiry:'2027-09-30'},evidence:{name:{sourceId:'s1',quote:'Perfume Exemplo Marca A 100 ml'},brand:{sourceId:'s1',quote:'Marca A'},size:{sourceId:'s1',quote:'100 ml'},barcode:{sourceId:'s1',quote:'7891234567895'},description:{sourceId:'s2',quote:'Não consta'}},quantity:99,expiry:'2027-09-30'}]});
+ const r=p.review(raw,[{id:'s1',text:'Perfume Exemplo Marca A 100 ml. EAN 7891234567895'}]);
+ assert.deepEqual(r.products[0].fields,{name:'Perfume Exemplo',brand:'Marca A',size:'100 ml',barcode:'7891234567895'});
+ assert.equal(r.products[0].quantity,null);assert.equal(r.products[0].expiry,null);assert.equal(r.inventoryWritesEnabled,false);
+ assert.equal(p.reviewImage('{"imageId":"invented"}',['photo1']).imageId,null);
+ assert.equal(p.reviewImage('{"imageId":"photo1"}',['photo1']).imageId,'photo1');
+ assert.throws(()=>p.review('not json',[]));
+});
+test('real generated ranking retains variants and never strongly matches wrong or missing size',async()=>{
+ const original=await readFile(new URL('../../index.html',import.meta.url),'utf8'),html=applyPolish(applyLayout(original));
+ const source=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>'));new Script(source);
+ const start=source.lastIndexOf('function score05('),end=source.indexOf('function rankPersonal05(',start);
+ assert.ok(start>=0&&end>start);
+ const ctx={tok05:s=>String(s).toLowerCase().split(/\s+/).filter(Boolean),sizeParse05:size,sizeScore05:(a,b)=>p.exactSize(a,b,size)?2.5:-.8,plain05:s=>String(s).toLowerCase(),productPolicy08:p};
+ runInNewContext(source.slice(start,end),ctx);
+ const q={coreT:['perfume','exemplo'],descT:[],size:'100 ml'},rows=[{title:'Perfume Exemplo',brand:'Marca A',size:'50 ml'},{title:'Perfume Exemplo',brand:'Marca A',size:'100 ml'},{title:'Perfume Exemplo',brand:'Marca A',size:''}];
+ const ranked=ctx.rankOnline05(rows,q);assert.equal(ranked.length,3);assert.equal(ranked[0].size,'100 ml');assert.equal(ranked[0]._strong,true);
+ assert.equal(ranked.filter(x=>x._strong).length,1);
+ assert.match(source,/if\(productPolicy08\.genericName\(x\.name,u\)\)throw Error/);
+ assert.match(source,/const productPolicy08=/);
+ assert.doesNotMatch(original,/productPolicy08/);
+});
