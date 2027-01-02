@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {applyLayout} from './mi08-layout.mjs';
+import {mountProductAi08} from './product-ai-ui.mjs';
 import {applyPolish,productQuickActions} from './mi08-polish.mjs';
 const require=createRequire(new URL('../../mobile/package.json',import.meta.url));
 const {chromium}=require('playwright-core');
@@ -133,6 +134,41 @@ try{
   await page.close();
   console.log('Native screen geometry passed: '+width+'x'+height+' in dark and light');
  }
+ // Registration AI panel: fake bridge only; no real network or personal data.
+ const productPage=await browser.newPage({viewport:{width:360,height:740}});
+ try{
+  await productPage.route('**/*',r=>r.abort());
+  await productPage.setContent(fixture);
+  await productPage.evaluate(fn=>{
+   const d=document.getElementById('dlg');d.innerHTML='<h2>Cadastro fictício</h2><div id="ai-test"></div>';d.showModal();
+   window.calls08=[];window.allow08=false;window.cancel08=true;
+   window.mountFixture08=(task)=>{
+    const target=document.getElementById('ai-test');target.replaceChildren();
+    const mount=(0,eval)('('+fn+')');
+    mount(target,task,()=> 'Perfume Exemplo 100 ml',()=>({
+     productAiCapabilities:async()=>({ok:true,textEnabled:allow08,lookupEnabled:allow08}),
+     productAiRequest:async request=>{calls08.push(request);return cancel08?{cancelled:true}:{ok:true,requiresReview:true,paidFallback:false,automaticRetry:false,inventoryWritesEnabled:false,provider:'tavily',sources:[{title:'<img src=x>',text:'100 ml',url:'https://fixture-shop.com/p'}]};}
+    }),()=>true);
+   };
+   mountFixture08('research');
+  },mountProductAi08.toString());
+  const panel=productPage.locator('.mi08-product-ai'),button=panel.getByRole('button',{name:'Pesquisar com Tavily'});
+  await panel.locator('summary').click();
+  await panel.getByRole('status').waitFor();
+  assert.equal(await button.isDisabled(),true);
+  assert.deepEqual(await productPage.evaluate(()=>calls08),[]);
+  await productPage.evaluate(()=>{allow08=true;mountFixture08('research')});
+  await panel.locator('summary').click();await productPage.waitForFunction(()=>!document.querySelector('.mi08-product-ai button').disabled);
+  await button.click();await productPage.waitForFunction(()=>document.querySelector('.mi08-product-ai [role=status]').textContent.includes('cancelado'));
+  assert.equal(await panel.locator('textarea').inputValue(),'Perfume Exemplo 100 ml');
+  assert.deepEqual(await productPage.evaluate(()=>calls08),[{kind:'lookup',body:{field:'identity',freeConfirmed:true,productName:'Perfume Exemplo 100 ml'}}]);
+  await productPage.evaluate(()=>{cancel08=false});await button.click();
+  await productPage.waitForFunction(()=>document.querySelector('.mi08-product-ai [role=status]').textContent.includes('Nada foi salvo'));
+  assert.equal(await panel.locator('img').count(),0);
+  assert.match(await panel.textContent(),/<img src=x>/);
+  assert.equal(await productPage.evaluate(()=>calls08.length),2);
+  console.log('Product registration AI panel: release gate, explicit minimal input, cancel and safe review passed');
+ }finally{await productPage.close();}
  // Real loopback HTTPS origins, not intercepted responses (which may bypass CORS).
  const temp=await mkdtemp(join(tmpdir(),'mi08-photo-cors-'));
  const servers=[];

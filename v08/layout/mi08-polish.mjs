@@ -119,6 +119,7 @@ export function applyPolish(html){
  once("x.via=o.via;pg0612.x=x;pg0612.st='ok';","if(productPolicy08.genericName(x.name,u))throw Error('A página não identificou um produto específico. Pesquise pelo nome.');\n    x.via=o.via;pg0612.x=x;pg0612.st='ok';");
  once("let s=o.slug;\n  el.innerHTML=", "let s=productPolicy08.genericName(o.slug,o.url)?'':o.slug;\n  el.innerHTML=");
  const productUi='const mountProductAi08=('+mountProductAi08.toString()+');\n'+`(function productRegistrationAi08(){
+ if(typeof drawSA05!=='function'||typeof voicePage!=='function'||typeof pagDraw0612!=='function')return;
  const bridge=()=>window.Capacitor?.Plugins?.InventoryGoogle;
  const draw=drawSA05;drawSA05=function(...args){const r=draw.apply(this,args);const p=document.getElementById('sa05');if(sa05.q.trim()&&sa05.status!=='busca'&&!sa05.personal.some(x=>x._strong)&&!sa05.online.some(x=>x._strong&&x._clear))mountProductAi08(p,'research',()=>document.getElementById('catalogQuery')?.value||sa05.q,bridge);return r;};
  const voice=voicePage;voicePage=function(...args){const r=voice.apply(this,args);mountProductAi08(document.getElementById('dlg'),'purchase',()=>document.getElementById('voiceText')?.value,bridge);return r;};
