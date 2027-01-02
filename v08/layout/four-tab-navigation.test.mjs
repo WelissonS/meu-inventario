@@ -36,7 +36,7 @@ test('registration interpretation and shared search remain intact, chat code is 
  assert.ok(source.includes('function chatPage07(){'));
 });
 test('AI settings use native vault slot and no web secret input',()=>{
- assert.ok(source.includes("['ia08','sparkles','#24b66d','Inteligência artificial'"));
+ assert.ok(source.includes("['ia08','sparkles','#24b66d','Pesquisa e inteligência artificial'"));
  const settings=section(source,'function settings06(S){','// ===== v0.6.8');
  assert.ok(settings.includes('mi08-ai-vault'));
  assert.ok(settings.includes('ainda não estão habilitados'));

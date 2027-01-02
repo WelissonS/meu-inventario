@@ -14,6 +14,7 @@
    }
    return starting;
  }
+ window.MI08AccountStatus=()=>startupStatus();
  startupStatus();
  function panel(){
   const main=window.MI08?window.MI08.slot('conta08'):document.querySelector('#main');if(!main||main.querySelector('#native-google-trial'))return;

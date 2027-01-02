@@ -449,13 +449,32 @@ public class InventoryGooglePlugin extends Plugin {
                 input.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
                 input.setSaveEnabled(false);
                 input.setHint("Cole a chave de API");
+                android.widget.LinearLayout fields=new android.widget.LinearLayout(getActivity());
+                fields.setOrientation(android.widget.LinearLayout.VERTICAL);
+                int pad=(int)(20*getContext().getResources().getDisplayMetrics().density);
+                fields.setPadding(pad,0,pad,0);
+                fields.addView(input);
+                android.widget.Button paste=new android.widget.Button(getActivity());
+                paste.setText("Colar");
+                fields.addView(paste);
+                paste.setOnClickListener(v->{
+                    if(!assistantForeground())return;
+                    try{
+                        android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                        android.content.ClipData clip=clipboard==null?null:clipboard.getPrimaryClip();
+                        CharSequence text=clip==null||clip.getItemCount()!=1?null:clip.getItemAt(0).getText();
+                        if(text==null||text.length()>2048){input.setError("Copie uma chave em texto primeiro");return;}
+                        input.setText(InventoryAiVault.clean(text.toString()));
+                    }catch(Exception e){input.setError("Não foi possível colar uma chave válida");}
+                });
                 android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(getActivity())
                   .setTitle("Chave de API · "+id)
                   .setMessage("Salvar ou substituir apenas neste aparelho. A chave não será testada nem usada para chamadas à IA nesta etapa.")
-                  .setView(input).setNegativeButton("Cancelar",null).setPositiveButton("Salvar",null).create();
+                  .setView(fields).setNegativeButton("Cancelar",null).setPositiveButton("Guardar no aparelho",null).create();
                 final boolean[] saving={false};
                 dialog.setOnDismissListener(d->{aiDialogOpen=false;input.setText("");if(!saving[0]){JSObject out=new JSObject();out.put("cancelled",true);finish(call,out);}});
-                dialog.show();dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                if(dialog.getWindow()!=null)dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                dialog.show();
                 dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                     final String value;
                     try{value=InventoryAiVault.clean(input.getText().toString());}catch(Exception invalid){input.setError("Chave inválida");return;}

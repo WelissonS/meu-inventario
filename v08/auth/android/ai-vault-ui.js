@@ -1,59 +1,81 @@
 (() => {
- const providers=[["gemini","Gemini","Texto e imagem"],["groq","Groq","Texto e imagem (modelos compatíveis)"],["openrouter","OpenRouter","Texto e imagem (modelos gratuitos compatíveis)"],["tavily","Tavily","Pesquisa de produtos"],["exa","Exa","Pesquisa de produtos"],["firecrawl","Firecrawl","Pesquisa e extração de páginas"]];
+ const providers=[
+ ["gemini","Gemini","Texto e imagem","Interpretação de etiquetas e dados comerciais.","https://aistudio.google.com/apikey","https://ai.google.dev/gemini-api/docs/get-started",["Entre no Google AI Studio com sua conta Google.","Abra API keys e escolha Create API key. Selecione ou crie um projeto sem habilitar faturamento.","Nomeie a chave, se a opção estiver disponível, e copie o valor."]],
+ ["groq","Groq","Texto e imagem (modelos compatíveis)","Interpretação textual rápida de dados comerciais.","https://console.groq.com/keys","https://console.groq.com/docs/quickstart",["Entre no GroqCloud ou crie sua conta.","Escolha o projeto e abra API Keys. Toque em Create API Key.","Informe o nome da chave e copie o valor exibido."]],
+ ["openrouter","OpenRouter","Texto e imagem (modelos gratuitos compatíveis)","Interpretação de produtos com modelos autorizados.","https://openrouter.ai/keys","https://openrouter.ai/docs/quickstart",["Entre na sua conta OpenRouter.","Abra API Keys no painel e escolha criar uma chave no workspace correto.","Informe o nome da chave e revise os controles de crédito. Copie a chave imediatamente; ela não será exibida inteira novamente."]],
+ ["tavily","Tavily","Busca","Pesquisa de produtos, fontes e códigos de barras.","https://app.tavily.com","https://help.tavily.com/articles/9170796666-how-can-i-create-an-api-key",["Entre na plataforma Tavily ou crie uma conta.","No painel, localize API Keys e toque em + para criar outra chave.","Defina o nome e confira o limite mensal disponível. Copie a chave."]],
+ ["exa","Exa","Busca","Localização complementar de fontes comerciais.","https://dashboard.exa.ai/api-keys","https://docs.exa.ai/reference/quickstart",["Entre no painel Exa ou crie sua conta.","Abra API Keys e procure a opção de criar uma chave.","Informe um nome se solicitado e copie a chave."]],
+ ["firecrawl","Firecrawl","Busca e páginas","Extração de informações comerciais de páginas.","https://www.firecrawl.dev","https://docs.firecrawl.dev/introduction",["Entre no site Firecrawl ou crie uma conta.","Abra o Dashboard e localize API Keys.","Crie uma chave se necessário e copie o valor."]]
+ ];
  const plugin=()=>window.Capacitor?.Plugins?.InventoryGoogle;
- let pending=false;
+ let active=null,pending=null;
+ const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
+ const button=(text,fn,cls='btn05')=>{const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;};
+ const link=(text,url)=>{const a=node('a',text,'btn05');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;};
+ const brand=id=>window.MI08Brand?.(id)||node('span','','mi08-brand');
+ function state(p){return p?.state==='missing'?'Sem chave':p?.state==='stored_not_verified'&&p.stored===true?'Guardada · não testada':p?.state==='unavailable'?'Cofre indisponível':'Não confirmado';}
  function mount(){
   const slot=document.getElementById('mi08-ai-vault');if(!slot||slot.dataset.mounted)return;
   slot.dataset.mounted='true';
-  const status=document.createElement('p');status.setAttribute('role','status');status.textContent='Verifique a conta Google para gerenciar as chaves.';
-  const refresh=document.createElement('button');refresh.type='button';refresh.textContent='Verificar chaves';
-  const list=document.createElement('div');list.className='list05';
-  const rows=new Map();
-  for(const [id,name,role] of providers){
-   const row=document.createElement('div');row.className='srow05';
-   const tx=document.createElement('span');tx.className='tx';
-   const title=document.createElement('strong');title.textContent=name;
-   const label=document.createElement('small');label.textContent=role;
-   const state=document.createElement('small');state.textContent='Não verificado';
-   const edit=document.createElement('button');edit.type='button';edit.className='btn05 sm06';edit.textContent='Adicionar';edit.disabled=true;
-   const sync=document.createElement('button');sync.type='button';sync.className='btn05 sm06';sync.textContent='Sincronizar';sync.hidden=true;sync.disabled=true;
-   tx.append(title,label,state);row.append(tx,edit,sync);list.append(row);rows.set(id,{state,edit,sync});
-   sync.onclick=async()=>{
-    if(pending||!slot.isConnected)return;pending=true;disable();
-    try{const r=await plugin()?.aiKeyRecover({id});
-     if(r?.cancelled===true)status.textContent='Operação cancelada.';
-     else if(r?.ok===true){const messages={restored:'Chave recuperada.',published:'Primeira cópia guardada.',matching:'Chaves iguais.',conflict:'Chaves diferentes. Nenhuma foi substituída.',missing:'Nenhuma chave encontrada.',local_only:'Chave apenas local.'};status.textContent=messages[r.state]||'Resultado não confirmado.';}
-     else throw Error('unconfirmed');
-    }catch{status.textContent='Recuperação não confirmada. Nenhuma nova tentativa automática.';}
-    finally{pending=false;refresh.disabled=false;}
-   };
-   edit.onclick=async()=>{
-    if(pending||!slot.isConnected)return;pending=true;disable();
-    try{const r=await plugin()?.aiKeyEdit({id});if(r?.cancelled===true)status.textContent='Operação cancelada.';else if(r?.ok===true)status.textContent='Chave guardada neste aparelho. Ainda não testada.';else throw Error('unconfirmed');}
-    catch{status.textContent='Não foi possível confirmar a gravação. Verifique a conta Google.'}
-    finally{pending=false;if(slot.isConnected)await check();}
-   };
-  }
-  function disable(){refresh.disabled=true;for(const r of rows.values()){r.edit.disabled=true;r.sync.disabled=true;}}
+  const model={slot,selected:null,records:new Map(),verified:false,message:'Verificando chaves da conta…'};
+  active=model;
+  const alive=()=>active===model&&slot.isConnected;
   async function check(){
-   if(pending||!slot.isConnected)return;pending=true;disable();
-   for(const r of rows.values()){r.state.textContent='A verificar';r.edit.textContent='Adicionar';}
-   try{
-    const r=await plugin()?.aiKeyStatus();
-    if(r?.ok!==true||!Array.isArray(r.providers))throw Error('unconfirmed');
-    if(!slot.isConnected)return;
-    for(const p of r.providers){
-     const row=rows.get(p.id);if(!row)continue;
-     if(p.state==='missing'){row.state.textContent='Sem chave';row.edit.disabled=false;}
-     else if(p.state==='stored_not_verified'&&p.stored===true&&typeof p.tail==='string'&&/^[!-~]{4}$/.test(p.tail)){row.state.textContent='•••• '+p.tail+' · Guardada, não testada';row.edit.textContent='Substituir';row.edit.disabled=false;}
-     else row.state.textContent='Cofre indisponível';
-     row.sync.hidden=r.syncEnabled!==true;row.sync.disabled=r.syncEnabled!==true||row.edit.disabled;
-    }
-    status.textContent=r.syncEnabled===true?'Sincronização protegida disponível · consultas de IA ainda desativadas.':'Chaves locais · sincronização e uso pelas IAs ainda não habilitados.';
-   }catch{status.textContent='Conecte sua conta Google e tente novamente.';for(const r of rows.values())r.state.textContent='Não confirmado';}
-   finally{pending=false;if(slot.isConnected)refresh.disabled=false;}
+   if(!alive())return;
+   if(pending){await pending.catch(()=>{});if(alive()&&active===model&&!model.verified)await check();return;}
+   model.verified=false;model.records.clear();model.message='Verificando chaves da conta…';draw();
+   const work=(async()=>{
+    try{
+     if(navigator.onLine===false)throw Error('offline');
+     if(window.MI08AccountStatus)await window.MI08AccountStatus();
+     const r=await plugin()?.aiKeyStatus();
+     if(!alive())return;
+     if(r?.ok!==true||!Array.isArray(r.providers))throw Error('unconfirmed');
+     for(const p of r.providers)if(providers.some(x=>x[0]===p.id))model.records.set(p.id,p);
+     model.verified=true;model.message='Chaves locais protegidas. Testes de conexão e sincronização ainda não liberados.';
+    }catch{if(alive())model.message=navigator.onLine===false?'Sem internet. O inventário local continua disponível.':'Sessão ainda não confirmada. Verifique a conta Google se necessário.';}
+   })();
+   pending=work;
+   try{await work;}finally{if(pending===work)pending=null;if(alive())draw();}
   }
-  refresh.onclick=check;slot.append(status,refresh,list);
+  function draw(){
+   if(!alive())return;slot.replaceChildren();
+   const status=node('p',model.message,'muted small05');status.setAttribute('role','status');slot.append(status);
+   if(!model.selected){
+    const list=node('div','','list05');
+    for(const p of providers){
+     const [id,name,role]=p;
+     const row=button('',()=>{model.selected=id;draw();},'srow05 btnrow05 mi08-provider-row');
+     const tx=node('span','','tx');tx.append(node('strong',name),node('small',role));
+     row.append(brand(id),tx,node('span',state(model.records.get(id)),'mi08-provider-state'),node('span','›'));
+     list.append(row);
+    }
+    slot.append(list,button('Verificar novamente',check));return;
+   }
+   const p=providers.find(x=>x[0]===model.selected),[id,name,role,description,site,docs,steps]=p,record=model.records.get(id);
+   const detail=node('section','','mi08-provider-detail');
+   detail.append(button('‹ Todas as ferramentas',()=>{model.selected=null;draw();}));
+   const heading=node('div','','mi08-provider-heading'),title=node('div');title.append(node('h3',name),node('small',role,'muted'));heading.append(brand(id),title);detail.append(heading,node('p',description),node('p',state(record),'muted'));
+   const stored=record?.state==='stored_not_verified'&&record.stored===true;
+   if(stored&&typeof record.tail==='string'&&/^[!-~]{4}$/.test(record.tail))detail.append(node('p','Chave: •••• '+record.tail));
+   const edit=button(stored?'Trocar chave protegida':'Já tem a chave? Adicionar',async()=>{
+    if(!alive()||!model.verified||pending)return;edit.disabled=true;
+    try{await plugin()?.aiKeyEdit({id});}catch{}finally{if(alive())await check();}
+   },'primary full');
+   edit.disabled=!model.verified||!['missing','stored_not_verified'].includes(record?.state);
+   detail.append(edit,node('p','O campo de chave e o botão Colar ficam na janela protegida do Android. Guardar não significa que a chave foi validada.','muted small05'));
+   const metrics=node('div','','card05');metrics.append(node('h3','Consumo e limites'));
+   const grid=node('div','','mi08-provider-metrics');
+   for(const label of ['Franquia','Uso contabilizado','Saldo disponível','Renovação'])grid.append(node('span',label),node('b','Não verificado'));
+   metrics.append(grid,node('p','Sem consulta ao provedor: os valores reais da sua chave ainda não foram verificados. Os limitadores existentes continuam ativos.','muted small05'));detail.append(metrics);
+   const guide=node('div','','card05');guide.append(node('h3','Não tem a chave? Siga os passos'),link('Abrir '+name,site));
+   const ol=node('ol');for(const step of steps)ol.append(node('li',step));ol.append(node('li','Volte ao Meu Inventário, toque em Adicionar e depois em Colar na janela protegida.'));guide.append(ol,node('small','Nome sugerido para identificar a chave:'));
+   const copy=node('div','','srow05');copy.append(node('strong','Meu Inventário'),button('Copiar',async()=>{try{await window.MI08CopyDraft('Meu Inventário');}catch{}}));guide.append(copy,link('Documentação oficial',docs),node('p','Confira as condições da franquia antes de criar a chave. Não habilite cobrança ou crédito para este teste. Se a chave aparecer apenas uma vez, copie-a antes de fechar.','muted small05'));detail.append(guide);
+   const errors=node('div','','card05');errors.append(node('h3','Se algo der errado'),node('p','Chave recusada: será necessário verificar ou trocar a chave quando a validação estiver liberada.'),node('p','Limite atingido: nenhuma consulta adicional nem fallback pago.'),node('p','Sem internet: continue usando o inventário local.'));detail.append(errors);
+   slot.append(detail);
+  }
+  model.check=check;draw();void check();
  }
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active?.slot.isConnected&&!pending)void active.check();});
  if(typeof settings05==='function'){const original=settings05;settings05=function(...args){const r=original.apply(this,args);mount();return r;};mount();}
 })();

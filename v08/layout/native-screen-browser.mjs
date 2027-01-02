@@ -48,7 +48,8 @@ try{
    assert.ok(before.head.top>=25,label+' system status inset');
    assert.ok(before.composer.bottom<=before.nav.top+1,label+' composer above nav');
    assert.ok(before.scroll.bottom<=before.composer.top+1,label+' no overlap');
-   assert.ok(before.nav.bottom<=height-27,label+' nav above system navigation');
+   assert.ok(before.nav.bottom<=height-27&&before.nav.bottom>=height-29,label+' exactly one system navigation inset');
+   assert.equal(await page.locator('#nav').evaluate(e=>getComputedStyle(e).paddingBottom),'6px',label+' no duplicated bottom inset');
    assert.ok(before.scrollWidth<=width+1&&before.scrollHeight<=height+1,label+' root not scrolling');
    assert.equal(before.scrollbar,'none');
    await page.evaluate(()=>{
