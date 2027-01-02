@@ -1,3 +1,4 @@
+import {createLinkPhotoPolicy08,mountLinkGallery08} from './link-photo-policy.mjs';
 import {mountProductAi08} from './product-ai-ui.mjs';
 import {createProductPolicy} from './product-policy.mjs';
 // Build-time polish: preserve the original send, save, import and auth handlers.
@@ -125,6 +126,13 @@ export function applyPolish(html){
  const voice=voicePage;voicePage=function(...args){const r=voice.apply(this,args);mountProductAi08(document.getElementById('dlg'),'purchase',()=>document.getElementById('voiceText')?.value,bridge);return r;};
  const page=pagDraw0612;pagDraw0612=function(...args){const r=page.apply(this,args);if(pg0612.st==='erro')mountProductAi08(document.getElementById('pg0612'),'page',()=>'',bridge);return r;};
 })();`;
- once('hydrate04();\nrender();','const productPolicy08=('+createProductPolicy.toString()+')();\n'+runtime+productUi+'\nhydrate04();\nrender();');
+ const photoUi='const linkPhotoPolicy08=('+createLinkPhotoPolicy08.toString()+')();\nconst mountLinkGallery08=('+mountLinkGallery08.toString()+');\n'+`(function registrationPhotos08(){
+ if(typeof fromHtml0612!=='function'||typeof fromVtex0614!=='function'||typeof cand0612!=='function'||typeof confirmNet06!=='function')return;
+ const html=fromHtml0612;fromHtml0612=function(raw,base){const o=html(raw,base);o.gallery08=linkPhotoPolicy08.structuredImages(raw,base,o.name);return o;};
+ const vtex=fromVtex0614;fromVtex0614=function(raw){const o=vtex(raw);if(o)o.gallery08=linkPhotoPolicy08.vtexImages(raw,o.name);return o;};
+ const candidate=cand0612;cand0612=function(raw,base){const x=candidate(raw,base);x.gallery08=linkPhotoPolicy08.candidates(x,raw,base);if(x.barcode&&!productPolicy08.gtin(x.barcode))x.barcode='';return x;};
+ const confirm=confirmNet06;confirmNet06=function(x,back){const r=confirm(x,back);if(x.svc==='pag'&&x.gallery08?.length){const dlg=document.getElementById('dlg');mountLinkGallery08(dlg,x,linkPhotoPolicy08,data=>{if(!dlg.open||conf06?.x!==x)return;applyPhoto06('conf',data);});}return r;};
+})();`;
+ once('hydrate04();\nrender();','const productPolicy08=('+createProductPolicy.toString()+')();\n'+runtime+productUi+'\n'+photoUi+'\nhydrate04();\nrender();');
  return html;
 }

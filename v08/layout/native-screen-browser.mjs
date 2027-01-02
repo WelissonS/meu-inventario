@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {applyLayout} from './mi08-layout.mjs';
 import {mountProductAi08} from './product-ai-ui.mjs';
+import {createLinkPhotoPolicy08} from './link-photo-policy.mjs';
 import {applyPolish,productQuickActions} from './mi08-polish.mjs';
 const require=createRequire(new URL('../../mobile/package.json',import.meta.url));
 const {chromium}=require('playwright-core');
@@ -169,6 +170,21 @@ try{
   assert.equal(await productPage.evaluate(()=>calls08.length),2);
   console.log('Product registration AI panel: release gate, explicit minimal input, cancel and safe review passed');
  }finally{await productPage.close();}
+ const qualityPage=await browser.newPage();
+ try{
+  await qualityPage.route('**/*',r=>r.abort());await qualityPage.setContent(fixture);
+  const checks=await qualityPage.evaluate(async fn=>{
+   const p=(0,eval)('('+fn+')')();
+   const c=document.createElement('canvas');c.width=1000;c.height=800;const g=c.getContext('2d');g.fillStyle='red';g.fillRect(300,200,400,400);
+   const url=p.encode(c),im=new Image();im.src=url;await im.decode();
+   const d=document.createElement('canvas');d.width=im.naturalWidth;d.height=im.naturalHeight;const ctx=d.getContext('2d');ctx.drawImage(im,0,0);
+   const html='<script type="application/ld+json">'+JSON.stringify({'@type':'Product',name:'Perfume Exemplo 100 ml',image:['https://cdn.shop.com/base.png']})+'</scr'+'ipt><div class="product-gallery"><img alt="Perfume Exemplo 100 ml" srcset="https://cdn.shop.com/small.png 240w, https://cdn.shop.com/large.png 1200w"><img alt="Perfume Exemplo 50 ml" data-zoom-image="https://cdn.shop.com/wrong.png"></div>';
+   return {size:[im.naturalWidth,im.naturalHeight],white:[...ctx.getImageData(0,0,1,1).data],length:url.length,urls:p.structuredImages(html,'https://fixture-shop.com/p','Perfume Exemplo 100 ml')};
+  },createLinkPhotoPolicy08.toString());
+  assert.deepEqual(checks.size,[1000,800]);assert.ok(checks.white.every(x=>x>=248));assert.ok(checks.length<=349548);
+  assert.deepEqual(checks.urls,['https://cdn.shop.com/base.png','https://cdn.shop.com/large.png']);
+  console.log('Link gallery: real canvas white composite, original resolution, size cap and variant-scoped srcset passed');
+ }finally{await qualityPage.close();}
  // Real loopback HTTPS origins, not intercepted responses (which may bypass CORS).
  const temp=await mkdtemp(join(tmpdir(),'mi08-photo-cors-'));
  const servers=[];
