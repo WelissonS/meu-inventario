@@ -85,6 +85,8 @@ public class InventoryGooglePlugin extends Plugin {
     private void finish(PluginCall call, JSObject result) {
         busy.set(false);
         call.resolve(result);
+        if(AI_RECOVERY_RELEASED&&result.optBoolean("identityVerified",false))
+            scheduleAiRecovery(result.optLong("expiresAt",0));
     }
     private boolean begin(PluginCall call) {
         if (!busy.compareAndSet(false, true)) {
@@ -327,6 +329,7 @@ public class InventoryGooglePlugin extends Plugin {
         runNetwork(call, () -> {
             try {
                 auth.logout();
+                aiAutoState="not_started";
                 pendingAutoReceive=null;pendingAutoSubject=null;
                 automaticPrefs().edit().remove("owner").remove("root").commit();
                 ownerSubject = null; clearDrive(); authUntil=0;lastSilentDriveAttempt=0;
@@ -349,6 +352,38 @@ public class InventoryGooglePlugin extends Plugin {
         return subject;
     }
     static final boolean AI_RECOVERY_RELEASED=false;
+    private final InventoryAiRecovery.OncePerSession aiAutoOnce=new InventoryAiRecovery.OncePerSession();
+    private volatile String aiAutoState="not_started";
+    private void scheduleAiRecovery(long expiry){
+        if(!AI_RECOVERY_RELEASED||getActivity()==null)return;
+        getActivity().runOnUiThread(()->{
+            if(!assistantForeground()||!busy.compareAndSet(false,true))return;
+            try{network.execute(()->{
+                try{
+                    String owner=auth.subject();
+                    if(!aiAutoOnce.claim(owner,expiry,System.currentTimeMillis()))return;
+                    aiAutoState="checking";
+                    if(!owner.equals(aiOwner())||!aiForegroundLifecycle())throw new java.io.IOException("ai_identity_changed");
+                    InventoryAiVault vault=new InventoryAiVault(getContext());
+                    boolean missing=false;for(String id:InventoryAiVault.IDS)if(vault.readNative(owner,id)==null)missing=true;
+                    if(!missing){aiAutoState="nothing_missing";return;}
+                    java.util.Map<String,InventoryAiRecoveryTransport.Record> records=auth.aiRecoveryAll(owner);
+                    // Fresh verification after network; the existing busy lock serializes local edits and logout.
+                    if(!owner.equals(aiOwner())||!aiForegroundLifecycle())throw new java.io.IOException("ai_identity_changed");
+                    int restored=InventoryAiRecovery.restoreMissing(owner,records,new InventoryAiRecovery.Local(){
+                        public String read(String who,String provider)throws Exception{return vault.readNative(who,provider);}
+                        public void insertMissing(String who,String provider,String value)throws Exception{vault.insertMissing(who,provider,value);}
+                    },who->{if(!who.equals(auth.subject())||System.currentTimeMillis()>=expiry||!aiForegroundLifecycle())throw new java.io.IOException("ai_identity_changed");});
+                    aiAutoState=restored>0?"restored":"nothing_missing";
+                }catch(Exception e){aiAutoState="unconfirmed";}
+                finally{busy.set(false);}
+            });}catch(java.util.concurrent.RejectedExecutionException e){busy.set(false);aiAutoState="unconfirmed";}
+        });
+    }
+    private boolean aiForegroundLifecycle(){
+        return getActivity()!=null&&!getActivity().isFinishing()&&!getActivity().isDestroyed()&&
+          getActivity().getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED);
+    }
     private boolean aiDialogOpen=false;
     @PluginMethod public void aiKeyStatus(PluginCall call){
         if(!begin(call))return;
@@ -359,7 +394,7 @@ public class InventoryGooglePlugin extends Plugin {
                 try{rows.put(vault.status(owner,id));}
                 catch(Exception locked){rows.put(new org.json.JSONObject().put("id",id).put("state","unavailable"));}
             }
-            JSObject out=new JSObject();out.put("ok",true);out.put("providers",rows);out.put("syncEnabled",AI_RECOVERY_RELEASED);out.put("providerCallsEnabled",false);
+            JSObject out=new JSObject();out.put("ok",true);out.put("providers",rows);out.put("syncEnabled",AI_RECOVERY_RELEASED);out.put("autoRecoveryState",AI_RECOVERY_RELEASED?aiAutoState:"disabled");out.put("providerCallsEnabled",false);
             finish(call,out);
         }catch(Exception e){assistantFail(call,"ai_identity_required");}});
     }

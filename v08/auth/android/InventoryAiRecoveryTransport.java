@@ -45,10 +45,29 @@ final class InventoryAiRecoveryTransport {
         return requestWithClient(CLIENT,BASE,token,expiresAt,id,initialSecret);
     }
     static Record requestWithClient(OkHttpClient client,HttpUrl base,String token,long expiresAt,String id,String initialSecret)throws Exception{
+        return validated(exchange(client,base,token,expiresAt,id,initialSecret),id,initialSecret!=null);
+    }
+    static java.util.Map<String,Record> all(String token,long expiresAt)throws Exception{
+        return validatedAll(exchange(CLIENT,BASE,token,expiresAt,"all",null));
+    }
+    static java.util.Map<String,Record> validatedAll(JSONObject r)throws Exception{
+        if(!Boolean.TRUE.equals(r.opt("ok"))||r.length()!=2||!(r.opt("records") instanceof org.json.JSONArray))throw new IOException("ai_recovery_unconfirmed");
+        org.json.JSONArray rows=r.getJSONArray("records");
+        if(rows.length()!=InventoryAiVault.IDS.length)throw new IOException("ai_recovery_unconfirmed");
+        java.util.Map<String,Record> out=new java.util.LinkedHashMap<>();
+        for(int i=0;i<rows.length();i++){
+            JSONObject row=rows.getJSONObject(i);String id=row.optString("provider","");
+            if(!InventoryAiVault.supported(id)||out.containsKey(id)||row.length()!=3||row.has("ok"))throw new IOException("ai_recovery_unconfirmed");
+            out.put(id,validated(new JSONObject(row.toString()).put("ok",true),id,false));
+        }
+        return java.util.Collections.unmodifiableMap(out);
+    }
+    private static JSONObject exchange(OkHttpClient client,HttpUrl base,String token,long expiresAt,String id,String initialSecret)throws Exception{
         if(token==null||!token.matches("[a-f0-9]{64}")||expiresAt<=System.currentTimeMillis())throw new IOException("ai_session_required");
-        if(!InventoryAiVault.supported(id)||!base.isHttps()||!base.username().isEmpty()||!base.password().isEmpty()||
+        if((!InventoryAiVault.supported(id)&&!("all".equals(id)&&initialSecret==null))||!base.isHttps()||!base.username().isEmpty()||!base.password().isEmpty()||
            base.query()!=null||base.fragment()!=null||!base.encodedPath().equals("/v08/native-ai-vault/"))throw new IOException("ai_request_invalid");
         boolean write=initialSecret!=null;
+        int max="all".equals(id)?32768:MAX;
         byte[] payload=write?new JSONObject().put("expectedRevision",0).put("secret",InventoryAiVault.clean(initialSecret)).toString().getBytes(StandardCharsets.UTF_8):null;
         try{
             if(write&&payload.length>4096)throw new IOException("ai_request_invalid");
@@ -70,17 +89,17 @@ final class InventoryAiRecoveryTransport {
                 if(r.code()!=200)throw new IOException("ai_recovery_unconfirmed");
                 ResponseBody rb=r.body();String type=r.header("Content-Type"),cache=r.header("Cache-Control","");
                 if(rb==null||type==null||!type.toLowerCase(Locale.ROOT).matches("application/json(?:\\s*;.*)?")||
-                   !cache.toLowerCase(Locale.ROOT).contains("no-store")||rb.contentLength()>MAX)throw new IOException("ai_recovery_unconfirmed");
+                   !cache.toLowerCase(Locale.ROOT).contains("no-store")||rb.contentLength()>max)throw new IOException("ai_recovery_unconfirmed");
                 ByteArrayOutputStream out=new ByteArrayOutputStream();
                 try(InputStream in=rb.byteStream()){
                     byte[] buf=new byte[1024];int n;
-                    try{while((n=in.read(buf))!=-1){if(out.size()+n>MAX||Thread.currentThread().isInterrupted())throw new IOException("ai_recovery_unconfirmed");out.write(buf,0,n);}}
+                    try{while((n=in.read(buf))!=-1){if(out.size()+n>max||Thread.currentThread().isInterrupted())throw new IOException("ai_recovery_unconfirmed");out.write(buf,0,n);}}
                     finally{Arrays.fill(buf,(byte)0);}
                 }
                 if(expiresAt<=System.currentTimeMillis())throw new IOException("ai_session_required");
                 byte[] raw=out.toByteArray();
-                try{return validated(new JSONObject(StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString()),id,write);}
+                try{return new JSONObject(StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString());}
                 finally{Arrays.fill(raw,(byte)0);}
             }
         }finally{if(payload!=null)Arrays.fill(payload,(byte)0);}

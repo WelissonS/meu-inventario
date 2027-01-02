@@ -70,7 +70,8 @@ export function createVaultRecovery({enabled=false,origin,ownerSubject,sessions,
   const url=new URL(request.url),root='/v08/native-ai-vault/';
   if(!url.pathname.startsWith(root))return null;
   const id=url.pathname.slice(root.length);
-  if(!validId(id))return error(404,'not_found');
+  if(!validId(id)&&id!=='all')return error(404,'not_found');
+  if(id==='all'&&request.method!=='GET')return error(405,'method_not_allowed');
   if(enabled!==true||!validOwner(ownerSubject)||typeof sessions?.authenticate!=='function'||typeof admit!=='function'||!store||!cipher)return error(503,'vault_unavailable');
   if(url.protocol!=='https:'||url.origin!==origin||url.search||url.hash||request.headers.has('origin')||request.headers.has('cookie')||request.headers.get('X-Inventory-Intent')!=='ai-vault-v1')return error(400,'native_request_required');
   if(!['GET','PUT'].includes(request.method))return error(405,'method_not_allowed');
@@ -83,6 +84,15 @@ export function createVaultRecovery({enabled=false,origin,ownerSubject,sessions,
    const owner=await authenticate();
    if(request.method==='GET'){
     if(request.body!==null)return error(400,'invalid_request');
+    if(id==='all'){
+     const records=[];
+     for(const provider of providers){
+      const row=await store.get(owner,provider);
+      records.push({provider,revision:row?.revision??0,secret:row?await cipher.open(owner,provider,row.revision,row.sealed):null});
+     }
+     await authenticate();
+     return reply(200,{ok:true,records});
+    }
     const row=await store.get(owner,id);
     if(!row){await authenticate();return reply(200,{ok:true,provider:id,revision:0,secret:null});}
     const secret=await cipher.open(owner,id,row.revision,row.sealed);

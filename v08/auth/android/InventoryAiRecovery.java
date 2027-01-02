@@ -33,6 +33,32 @@ final class InventoryAiRecovery {
         if(current==null){local.insertMissing(owner,id,received.secret);return "restored";}
         return same(current,received.secret)?"matching":"conflict";
     }
+    // Automatic recovery only fills missing records. Never publish or replace.
+    static int restoreMissing(String owner,java.util.Map<String,InventoryAiRecoveryTransport.Record> records,Local local,Identity identity)throws Exception{
+        identity.require(owner);
+        if(records.size()!=InventoryAiVault.IDS.length)throw new IOException("ai_recovery_unconfirmed");
+        for(String id:InventoryAiVault.IDS){
+            InventoryAiVault.binding(owner,id);
+            InventoryAiRecoveryTransport.Record r=records.get(id);
+            if(r==null||r.revision<0||(r.revision==0)!=(r.secret==null))throw new IOException("ai_recovery_unconfirmed");
+            if(r.secret!=null)InventoryAiVault.clean(r.secret);
+        }
+        int restored=0;
+        for(String id:InventoryAiVault.IDS){
+            identity.require(owner);
+            InventoryAiRecoveryTransport.Record r=records.get(id);
+            if(r.secret!=null&&local.read(owner,id)==null){local.insertMissing(owner,id,r.secret);restored++;}
+        }
+        return restored;
+    }
+    static final class OncePerSession {
+        private String owner;private long expiry;
+        synchronized boolean claim(String subject,long deadline,long now){
+            if(subject==null||!subject.matches("[0-9]{1,255}")||deadline<=now)return false;
+            if(subject.equals(owner)&&expiry==deadline)return false;
+            owner=subject;expiry=deadline;return true;
+        }
+    }
     private static boolean same(String a,String b){
         if(a==null||b==null)return a==b;
         return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8),b.getBytes(StandardCharsets.UTF_8));

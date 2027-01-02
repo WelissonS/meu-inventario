@@ -67,3 +67,11 @@ test('task routing remains disabled even when every key is stored',()=>{
  }
  assert.throws(()=>planSpecialists('chat',states));
 });
+
+test('one authenticated batch recovery uses existing admission once and never writes',async()=>{
+ const f=await fixture();try{
+ assert.equal((await f.h(req('PUT','gemini',{expectedRevision:0,secret}))).status,200);
+ const r=await f.h(req('GET','all'));assert.equal(r.status,200);const j=await r.json();assert.equal(j.records.length,6);assert.equal(j.records.find(x=>x.provider==='gemini').secret,secret);assert.equal(j.records.find(x=>x.provider==='groq').secret,null);
+ assert.equal((await f.h(req('PUT','all',{expectedRevision:0,secret}))).status,405);assert.equal((await f.store.get(owner,'gemini')).revision,1);f.other();assert.equal((await f.h(req('GET','all'))).status,401);
+ }finally{f.database.db.close();}
+});

@@ -244,6 +244,14 @@ final class InventoryAuthTransport {
         catch(IOException e){if("ai_session_required".equals(e.getMessage()))clearSaved();throw e;}
     }
 
+    synchronized java.util.Map<String,InventoryAiRecoveryTransport.Record> aiRecoveryAll(String owner)throws Exception{
+        restore();
+        if(!InventoryGooglePlugin.AI_RECOVERY_RELEASED||sessionToken==null||expiresAt<=System.currentTimeMillis()||
+           owner==null||!owner.equals(rememberedSubject))throw new IOException("ai_session_required");
+        try{return InventoryAiRecoveryTransport.all(sessionToken,expiresAt);}
+        catch(IOException e){if("ai_session_required".equals(e.getMessage()))clearSaved();throw e;}
+    }
+
     synchronized void logout() throws Exception {
         restore();
         if (sessionToken == null || expiresAt <= System.currentTimeMillis()) { clearSaved(); return; }
