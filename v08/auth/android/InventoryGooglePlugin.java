@@ -351,6 +351,41 @@ public class InventoryGooglePlugin extends Plugin {
             throw new java.io.IOException("ai_identity_required");
         return subject;
     }
+    // Both gates deliberately false; no HTTP calls before independently approved release.
+    static final boolean PRODUCT_TEXT_RELEASED=false,PRODUCT_LOOKUP_RELEASED=false;
+    static boolean productReleased(String kind){return "lookup".equals(kind)?PRODUCT_LOOKUP_RELEASED:"interpret".equals(kind)&&PRODUCT_TEXT_RELEASED;}
+    @PluginMethod public void productAiCapabilities(PluginCall call){
+        JSObject out=new JSObject();out.put("ok",true);out.put("textEnabled",PRODUCT_TEXT_RELEASED);out.put("lookupEnabled",PRODUCT_LOOKUP_RELEASED);call.resolve(out);
+    }
+    @PluginMethod public void productAiRequest(PluginCall call){
+        final String kind=call.getString("kind","");
+        if(!productReleased(kind)){call.reject("Consulta ainda não liberada","product_unavailable");return;}
+        if(!begin(call))return;
+        final org.json.JSONObject body;final String preview;
+        try{
+            body=InventoryProductAiTransport.payload(kind,call.getObject("body"));
+            preview="lookup".equals(kind)?body.getString("productName"):body.getJSONArray("sources").getJSONObject(0).getString("text");
+        }catch(Exception e){assistantFail(call,"product_input_invalid");return;}
+        if(getActivity()==null){assistantFail(call,"product_unavailable");return;}
+        getActivity().runOnUiThread(()->{
+            if(!assistantForeground()){assistantFail(call,"product_unavailable");return;}
+            try{
+                new android.app.AlertDialog.Builder(getActivity()).setTitle("Confirmar consulta de produto")
+                 .setMessage("Enviar apenas este texto ao "+("lookup".equals(kind)?"Tavily":"OpenRouter")+", sujeito ao limitador existente? Nenhum produto será salvo.\n\n"+preview)
+                 .setNegativeButton("Cancelar",(d,w)->{JSObject o=new JSObject();o.put("cancelled",true);finish(call,o);})
+                 .setOnCancelListener(d->{JSObject o=new JSObject();o.put("cancelled",true);finish(call,o);})
+                 .setPositiveButton("Enviar",(d,w)->{
+                    if(!assistantForeground()){assistantFail(call,"product_unavailable");return;}
+                    runNetwork(call,()->{try{
+                        String owner=aiOwner();org.json.JSONObject r=auth.productAiRequest(owner,kind,body);
+                        if(!owner.equals(aiOwner())||!aiForegroundLifecycle())throw new java.io.IOException("product_session_required");
+                        JSObject out=new JSObject();for(java.util.Iterator<String> it=r.keys();it.hasNext();){String k=it.next();out.put(k,r.get(k));}finish(call,out);
+                    }catch(Exception e){assistantFail(call,"product_response_unconfirmed");}});
+                 }).show();
+            }catch(Exception e){assistantFail(call,"product_unavailable");}
+        });
+    }
+
     static final boolean AI_RECOVERY_RELEASED=false;
     private final InventoryAiRecovery.OncePerSession aiAutoOnce=new InventoryAiRecovery.OncePerSession();
     private volatile String aiAutoState="not_started";
