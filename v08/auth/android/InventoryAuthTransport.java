@@ -235,6 +235,15 @@ final class InventoryAuthTransport {
         catch(IOException e){if("assistant_session_required".equals(e.getMessage()))clearSaved();throw e;}
     }
 
+    // Never return the bearer or recovered secret to the bridge.
+    synchronized InventoryAiRecoveryTransport.Record aiRecovery(String owner,String id,String initialSecret)throws Exception{
+        restore();
+        if(!InventoryGooglePlugin.AI_RECOVERY_RELEASED||sessionToken==null||expiresAt<=System.currentTimeMillis()||
+           owner==null||!owner.equals(rememberedSubject))throw new IOException("ai_session_required");
+        try{return InventoryAiRecoveryTransport.request(sessionToken,expiresAt,id,initialSecret);}
+        catch(IOException e){if("ai_session_required".equals(e.getMessage()))clearSaved();throw e;}
+    }
+
     synchronized void logout() throws Exception {
         restore();
         if (sessionToken == null || expiresAt <= System.currentTimeMillis()) { clearSaved(); return; }

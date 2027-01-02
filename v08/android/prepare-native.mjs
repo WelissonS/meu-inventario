@@ -19,10 +19,12 @@ if(privateAssistantTest){
 await copyFile(resolve(src,'InventoryAuthTransport.java'),resolve(pkg,'InventoryAuthTransport.java'));
 await copyFile(resolve(src,'InventoryAssistantTransport.java'),resolve(pkg,'InventoryAssistantTransport.java'));
 await copyFile(resolve(src,'InventoryAiVault.java'),resolve(pkg,'InventoryAiVault.java'));
+for(const file of ['InventoryAiRecoveryTransport.java','InventoryAiRecovery.java'])await copyFile(resolve(src,file),resolve(pkg,file));
 const assistantTestDir=resolve(mobile,'android/app/src/test/java/br/com/meuinventario/dev');
 await mkdir(assistantTestDir,{recursive:true});
 await copyFile(resolve(src,'InventoryAssistantTransportTest.java'),resolve(assistantTestDir,'InventoryAssistantTransportTest.java'));
 await copyFile(resolve(src,'InventoryAiVaultTest.java'),resolve(assistantTestDir,'InventoryAiVaultTest.java'));
+await copyFile(resolve(src,'InventoryAiRecoveryTest.java'),resolve(assistantTestDir,'InventoryAiRecoveryTest.java'));
 await copyFile(resolve(src,'InventoryDriveAuthorization.java'),resolve(pkg,'InventoryDriveAuthorization.java'));
 for(const file of ['InventoryDriveRoot.java','InventoryDrivePath.java','InventoryDriveDiscovery.java','InventoryDriveFolderTransport.java','InventoryDriveProvision.java','InventoryTrialOutbox.java','InventoryTrialPublisher.java','InventoryTrialCheckpoint.java'])await copyFile(resolve(root,'v08/drive/android',file),resolve(pkg,file));
 for(const file of ['InventoryLocalStore.java','InventoryLocalPlugin.java'])await copyFile(resolve(root,'v08/storage/android',file),resolve(pkg,file));

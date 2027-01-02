@@ -15,7 +15,7 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import org.json.JSONObject;
 
-// Local-only BYOK. No backup, sync, provider network, or WebView secret bridge.
+// Native BYOK. No ordinary backup, provider network, or WebView secret bridge.
 final class InventoryAiVault {
     static final String[] IDS={"gemini","groq","openrouter","tavily","exa","firecrawl"};
     private static final String ALIAS="inventory-ai-vault-v1";
@@ -66,15 +66,24 @@ final class InventoryAiVault {
         try{out=f.startWrite();out.write(closed);f.finishWrite(out);}
         catch(Exception e){if(out!=null)f.failWrite(out);throw e;}
     }
-    synchronized JSONObject status(String owner,String id)throws Exception{
+    synchronized String readNative(String owner,String id)throws Exception{
         AtomicFile f=file(owner,id);
         byte[] closed;
         try(FileInputStream in=f.openRead()){
             ByteArrayOutputStream buf=new ByteArrayOutputStream();byte[] part=new byte[512];int n;
             while((n=in.read(part))!=-1){if(buf.size()+n>MAX)throw new IOException("ai_vault_invalid");buf.write(part,0,n);}closed=buf.toByteArray();
-        }catch(FileNotFoundException absent){if(f.getBaseFile().exists())throw absent;return new JSONObject().put("id",id).put("stored",false).put("state","missing");}
+        }catch(FileNotFoundException absent){if(f.getBaseFile().exists())throw absent;return null;}
         byte[] plain=unseal(key(false),binding(owner,id),closed);
-        try{String value=clean(new String(plain,StandardCharsets.UTF_8));return new JSONObject().put("id",id).put("stored",true).put("tail",value.substring(value.length()-4)).put("state","stored_not_verified");}
+        try{return clean(new String(plain,StandardCharsets.UTF_8));}
         finally{Arrays.fill(plain,(byte)0);}
+    }
+    synchronized void insertMissing(String owner,String id,String secret)throws Exception{
+        if(readNative(owner,id)!=null)throw new IOException("ai_revision_conflict");
+        store(owner,id,secret);
+    }
+    synchronized JSONObject status(String owner,String id)throws Exception{
+        String value=readNative(owner,id);
+        if(value==null)return new JSONObject().put("id",id).put("stored",false).put("state","missing");
+        return new JSONObject().put("id",id).put("stored",true).put("tail",value.substring(value.length()-4)).put("state","stored_not_verified");
     }
 }

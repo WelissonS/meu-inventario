@@ -16,7 +16,17 @@
    const label=document.createElement('small');label.textContent=role;
    const state=document.createElement('small');state.textContent='Não verificado';
    const edit=document.createElement('button');edit.type='button';edit.className='btn05 sm06';edit.textContent='Adicionar';edit.disabled=true;
-   tx.append(title,label,state);row.append(tx,edit);list.append(row);rows.set(id,{state,edit});
+   const sync=document.createElement('button');sync.type='button';sync.className='btn05 sm06';sync.textContent='Sincronizar';sync.hidden=true;sync.disabled=true;
+   tx.append(title,label,state);row.append(tx,edit,sync);list.append(row);rows.set(id,{state,edit,sync});
+   sync.onclick=async()=>{
+    if(pending||!slot.isConnected)return;pending=true;disable();
+    try{const r=await plugin()?.aiKeyRecover({id});
+     if(r?.cancelled===true)status.textContent='Operação cancelada.';
+     else if(r?.ok===true){const messages={restored:'Chave recuperada.',published:'Primeira cópia guardada.',matching:'Chaves iguais.',conflict:'Chaves diferentes. Nenhuma foi substituída.',missing:'Nenhuma chave encontrada.',local_only:'Chave apenas local.'};status.textContent=messages[r.state]||'Resultado não confirmado.';}
+     else throw Error('unconfirmed');
+    }catch{status.textContent='Recuperação não confirmada. Nenhuma nova tentativa automática.';}
+    finally{pending=false;refresh.disabled=false;}
+   };
    edit.onclick=async()=>{
     if(pending||!slot.isConnected)return;pending=true;disable();
     try{const r=await plugin()?.aiKeyEdit({id});if(r?.cancelled===true)status.textContent='Operação cancelada.';else if(r?.ok===true)status.textContent='Chave guardada neste aparelho. Ainda não testada.';else throw Error('unconfirmed');}
@@ -24,7 +34,7 @@
     finally{pending=false;if(slot.isConnected)await check();}
    };
   }
-  function disable(){refresh.disabled=true;for(const r of rows.values())r.edit.disabled=true;}
+  function disable(){refresh.disabled=true;for(const r of rows.values()){r.edit.disabled=true;r.sync.disabled=true;}}
   async function check(){
    if(pending||!slot.isConnected)return;pending=true;disable();
    for(const r of rows.values()){r.state.textContent='A verificar';r.edit.textContent='Adicionar';}
@@ -37,8 +47,9 @@
      if(p.state==='missing'){row.state.textContent='Sem chave';row.edit.disabled=false;}
      else if(p.state==='stored_not_verified'&&p.stored===true&&typeof p.tail==='string'&&/^[!-~]{4}$/.test(p.tail)){row.state.textContent='•••• '+p.tail+' · Guardada, não testada';row.edit.textContent='Substituir';row.edit.disabled=false;}
      else row.state.textContent='Cofre indisponível';
+     row.sync.hidden=r.syncEnabled!==true;row.sync.disabled=r.syncEnabled!==true||row.edit.disabled;
     }
-    status.textContent='Chaves locais · sincronização e uso pelas IAs ainda não habilitados.';
+    status.textContent=r.syncEnabled===true?'Sincronização protegida disponível · consultas de IA ainda desativadas.':'Chaves locais · sincronização e uso pelas IAs ainda não habilitados.';
    }catch{status.textContent='Conecte sua conta Google e tente novamente.';for(const r of rows.values())r.state.textContent='Não confirmado';}
    finally{pending=false;if(slot.isConnected)refresh.disabled=false;}
   }

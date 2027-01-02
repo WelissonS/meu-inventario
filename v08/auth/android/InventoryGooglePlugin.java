@@ -348,6 +348,7 @@ public class InventoryGooglePlugin extends Plugin {
             throw new java.io.IOException("ai_identity_required");
         return subject;
     }
+    static final boolean AI_RECOVERY_RELEASED=false;
     private boolean aiDialogOpen=false;
     @PluginMethod public void aiKeyStatus(PluginCall call){
         if(!begin(call))return;
@@ -358,7 +359,7 @@ public class InventoryGooglePlugin extends Plugin {
                 try{rows.put(vault.status(owner,id));}
                 catch(Exception locked){rows.put(new org.json.JSONObject().put("id",id).put("state","unavailable"));}
             }
-            JSObject out=new JSObject();out.put("ok",true);out.put("providers",rows);out.put("syncEnabled",false);out.put("providerCallsEnabled",false);
+            JSObject out=new JSObject();out.put("ok",true);out.put("providers",rows);out.put("syncEnabled",AI_RECOVERY_RELEASED);out.put("providerCallsEnabled",false);
             finish(call,out);
         }catch(Exception e){assistantFail(call,"ai_identity_required");}});
     }
@@ -396,6 +397,44 @@ public class InventoryGooglePlugin extends Plugin {
                         JSObject out=new JSObject();out.put("ok",true);finish(call,out);
                     }catch(Exception e){assistantFail(call,"ai_save_unconfirmed");}});
                 });
+            });
+        }catch(Exception e){assistantFail(call,"ai_identity_required");}});
+    }
+
+    // Future explicit sync action. No key or token may enter/leave PluginCall.
+    @PluginMethod public void aiKeyRecover(PluginCall call){
+        if(!AI_RECOVERY_RELEASED){call.reject("Recuperação ainda não liberada","ai_unavailable");return;}
+        final String id=call.getString("id","");
+        if(!InventoryAiVault.supported(id)){call.reject("Provedor indisponível","ai_provider_invalid");return;}
+        if(!begin(call))return;
+        runNetwork(call,()->{try{
+            final String owner=aiOwner();
+            getActivity().runOnUiThread(()->{
+                if(!assistantForeground()){assistantFail(call,"ai_unavailable");return;}
+                android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(getActivity())
+                    .setTitle("Sincronizar chave · "+id)
+                    .setMessage("Recuperar a chave desta conta Google ou guardar a primeira cópia no cofre remoto criptografado. Se as chaves forem diferentes, nenhuma será substituída. Nenhuma IA será consultada.")
+                    .setNegativeButton("Cancelar",(d,w)->{JSObject o=new JSObject();o.put("cancelled",true);finish(call,o);})
+                    .setPositiveButton("Sincronizar",(d,w)->{
+                        if(!assistantForeground()){assistantFail(call,"ai_unavailable");return;}
+                        runNetwork(call,()->{try{
+                            InventoryAiVault vault=new InventoryAiVault(getContext());
+                            InventoryAiRecovery.Local local=new InventoryAiRecovery.Local(){
+                                public String read(String who,String provider)throws Exception{return vault.readNative(who,provider);}
+                                public void insertMissing(String who,String provider,String value)throws Exception{vault.insertMissing(who,provider,value);}
+                            };
+                            InventoryAiRecovery.Remote remote=new InventoryAiRecovery.Remote(){
+                                public InventoryAiRecoveryTransport.Record read(String who,String provider)throws Exception{return auth.aiRecovery(who,provider,null);}
+                                public void publishMissing(String who,String provider,String value)throws Exception{auth.aiRecovery(who,provider,value);}
+                            };
+                            String state=InventoryAiRecovery.syncOne(owner,id,local,remote,who->{
+                                if(!who.equals(aiOwner()))throw new java.io.IOException("ai_identity_changed");
+                            },true);
+                            JSObject out=new JSObject();out.put("ok",true);out.put("state",state);finish(call,out);
+                        }catch(Exception e){assistantFail(call,"ai_recovery_unconfirmed");}});
+                    }).create();
+                dialog.setOnCancelListener(d->{JSObject o=new JSObject();o.put("cancelled",true);finish(call,o);});
+                dialog.show();
             });
         }catch(Exception e){assistantFail(call,"ai_identity_required");}});
     }
