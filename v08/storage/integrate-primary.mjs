@@ -82,6 +82,7 @@ export function bootSource(){
      throw Error('inventory_startup_unconfirmed');
    }
    await load('inventory-google-ui.js');
+   await load('inventory-ai-ui.js');
    await load('inventory-local-ui.js');
    if(result.primaryStorage==='sqlite')await load('inventory-auto-ui.js');
    if(result.primaryStorage==='sqlite')await load('inventory-expiry-ui.js');

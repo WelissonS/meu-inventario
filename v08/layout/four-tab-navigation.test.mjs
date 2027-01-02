@@ -35,10 +35,10 @@ test('registration interpretation and shared search remain intact, chat code is 
  for(const marker of ['Assistente de cadastro','Interpretar e procurar','Pesquisar pelo nome','Ler a etiqueta pela foto','Ler a página de um site','Ler código de barras','Cadastro manual'])assert.ok(source.includes(marker),marker);
  assert.ok(source.includes('function chatPage07(){'));
 });
-test('AI settings are distinct, no secret input before secure vault is available',()=>{
+test('AI settings use native vault slot and no web secret input',()=>{
  assert.ok(source.includes("['ia08','sparkles','#24b66d','Inteligência artificial'"));
  const settings=section(source,'function settings06(S){','// ===== v0.6.8');
- assert.ok(settings.includes('chaves pessoais e a sincronização protegida'));
+ assert.ok(settings.includes('mi08-ai-vault'));
  assert.ok(settings.includes('ainda não estão habilitados'));
  assert.doesNotMatch(settings.slice(settings.indexOf('ia08:') ,settings.indexOf('if(set06&&S[set06])')),/type=\\?"password|localStorage|fetch\(/);
 });

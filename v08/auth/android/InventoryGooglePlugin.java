@@ -338,6 +338,68 @@ public class InventoryGooglePlugin extends Plugin {
             } catch (Exception e) { fail(call, "logout_unconfirmed"); }
         });
     }
+
+    // Only a verified app identity may view masked metadata or open a native key dialog.
+    // Never accept a key in a PluginCall and never return it to JavaScript.
+    private String aiOwner()throws Exception{
+        InventoryAuthTransport.State s=auth.status();
+        String subject=auth.subject();
+        if(!s.verified||s.expiresAt<=System.currentTimeMillis()||subject==null||!subject.matches("[0-9]{1,255}"))
+            throw new java.io.IOException("ai_identity_required");
+        return subject;
+    }
+    private boolean aiDialogOpen=false;
+    @PluginMethod public void aiKeyStatus(PluginCall call){
+        if(!begin(call))return;
+        runNetwork(call,()->{try{
+            String owner=aiOwner();
+            org.json.JSONArray rows=new org.json.JSONArray();InventoryAiVault vault=new InventoryAiVault(getContext());
+            for(String id:InventoryAiVault.IDS){
+                try{rows.put(vault.status(owner,id));}
+                catch(Exception locked){rows.put(new org.json.JSONObject().put("id",id).put("state","unavailable"));}
+            }
+            JSObject out=new JSObject();out.put("ok",true);out.put("providers",rows);out.put("syncEnabled",false);out.put("providerCallsEnabled",false);
+            finish(call,out);
+        }catch(Exception e){assistantFail(call,"ai_identity_required");}});
+    }
+    @PluginMethod public void aiKeyEdit(PluginCall call){
+        final String id=call.getString("id","");
+        if(!InventoryAiVault.supported(id)){call.reject("Provedor indisponível","ai_provider_invalid");return;}
+        if(!begin(call))return;
+        runNetwork(call,()->{try{
+            final String owner=aiOwner();
+            getActivity().runOnUiThread(()->{
+                if(!assistantForeground()||aiDialogOpen){assistantFail(call,"ai_unavailable");return;}
+                aiDialogOpen=true;
+                android.widget.EditText input=new android.widget.EditText(getActivity());
+                input.setSingleLine(true);
+                input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+                input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(2048)});
+                input.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
+                input.setSaveEnabled(false);
+                input.setHint("Cole a chave de API");
+                android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(getActivity())
+                  .setTitle("Chave de API · "+id)
+                  .setMessage("Salvar ou substituir apenas neste aparelho. A chave não será testada nem usada para chamadas à IA nesta etapa.")
+                  .setView(input).setNegativeButton("Cancelar",null).setPositiveButton("Salvar",null).create();
+                final boolean[] saving={false};
+                dialog.setOnDismissListener(d->{aiDialogOpen=false;input.setText("");if(!saving[0]){JSObject out=new JSObject();out.put("cancelled",true);finish(call,out);}});
+                dialog.show();dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                    final String value;
+                    try{value=InventoryAiVault.clean(input.getText().toString());}catch(Exception invalid){input.setError("Chave inválida");return;}
+                    if(!assistantForeground()){dialog.dismiss();return;}
+                    saving[0]=true;input.setText("");dialog.dismiss();
+                    runNetwork(call,()->{try{
+                        if(!owner.equals(aiOwner()))throw new java.io.IOException("ai_identity_changed");
+                        new InventoryAiVault(getContext()).store(owner,id,value);
+                        JSObject out=new JSObject();out.put("ok",true);finish(call,out);
+                    }catch(Exception e){assistantFail(call,"ai_save_unconfirmed");}});
+                });
+            });
+        }catch(Exception e){assistantFail(call,"ai_identity_required");}});
+    }
+
     // Automatic recovery is read-only and never launches a consent screen.
     @PluginMethod public void authorizeDrive(PluginCall call) {
         if (!begin(call)) return;

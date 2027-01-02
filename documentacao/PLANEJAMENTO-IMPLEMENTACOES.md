@@ -141,3 +141,8 @@ Requisitos vivos: atualizar status por evidência e manter histórico das altera
 
 
 - 29/12: primeira CI 52556405478 falhou em um teste novo por extrair a definição histórica de fixNav em vez da última definição efetiva (ReferenceError: families is not defined no ambiente simulado). Ajustados apenas os seletores do teste e do Chromium para a última definição; resultado da nova CI pendente. Nenhuma mudança adicional no código funcional.
+
+
+## 01/01/2027 — central IA, cofre local e prioridades
+- CI anterior 52556713351 concluída com sucesso (quatro abas, Chromium, build e JUnit). Prioridades atualizadas pelo titular: manter uma só conta Google/Drive por ora; duas contas independentes futuras. Inspirar arquitetura no Libris apenas por leitura; nenhum código alterado nele. Foco IA por especialidade, chaves recuperáveis, cadastro por link (Mercado Livre não reconheceu produto; Boticário/drogarias são fluxo preferido), imagens de alta resolução e transparência branca, pesquisa por nome, código de barras, duplicidades e nota fiscal com revisão; nutrição adiada.
+- Incremento: cofre local Android Keystore AES-GCM, AAD identidade Google verificada + provedor, arquivo atômico fora de backup, entrada em diálogo nativo com FLAG_SECURE; WebView recebe apenas estado e quatro últimos caracteres. Gemini, Groq, OpenRouter, Tavily, Exa, Firecrawl como candidatos, sem ativação, teste de chave ou chamada ao provedor. Sem gravação de inventário, mudança de autenticação, publicação ou consumo de IA. Falta recuperação multiaparelho cifrada, remoção/revogação, integração com limitadores/roteamento e testes físicos. Não confundir armazenamento local com chave validada. CI do novo incremento pendente.

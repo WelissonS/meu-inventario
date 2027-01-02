@@ -18,9 +18,11 @@ if(privateAssistantTest){
 }
 await copyFile(resolve(src,'InventoryAuthTransport.java'),resolve(pkg,'InventoryAuthTransport.java'));
 await copyFile(resolve(src,'InventoryAssistantTransport.java'),resolve(pkg,'InventoryAssistantTransport.java'));
+await copyFile(resolve(src,'InventoryAiVault.java'),resolve(pkg,'InventoryAiVault.java'));
 const assistantTestDir=resolve(mobile,'android/app/src/test/java/br/com/meuinventario/dev');
 await mkdir(assistantTestDir,{recursive:true});
 await copyFile(resolve(src,'InventoryAssistantTransportTest.java'),resolve(assistantTestDir,'InventoryAssistantTransportTest.java'));
+await copyFile(resolve(src,'InventoryAiVaultTest.java'),resolve(assistantTestDir,'InventoryAiVaultTest.java'));
 await copyFile(resolve(src,'InventoryDriveAuthorization.java'),resolve(pkg,'InventoryDriveAuthorization.java'));
 for(const file of ['InventoryDriveRoot.java','InventoryDrivePath.java','InventoryDriveDiscovery.java','InventoryDriveFolderTransport.java','InventoryDriveProvision.java','InventoryTrialOutbox.java','InventoryTrialPublisher.java','InventoryTrialCheckpoint.java'])await copyFile(resolve(root,'v08/drive/android',file),resolve(pkg,file));
 for(const file of ['InventoryLocalStore.java','InventoryLocalPlugin.java'])await copyFile(resolve(root,'v08/storage/android',file),resolve(pkg,file));
@@ -72,7 +74,8 @@ const autoUi=autoPolicy+'\n'+await readFile(resolve(root,'v08/storage/android/au
 const updateUi=await readFile(resolve(root,'v08/update/android/update-ui.js'),'utf8');new Script(updateUi);
 const expiryUi=await readFile(resolve(root,'v08/android/expiry-ui.js'),'utf8');new Script(expiryUi);
 const navigationUi=await readFile(resolve(root,'v08/layout/android-navigation.js'),'utf8');new Script(navigationUi);
-const assets={'inventory-expiry-ui.js':expiryUi,'inventory-navigation-ui.js':navigationUi,'inventory-update-ui.js':updateUi,'inventory-auto-ui.js':autoUi,'inventory-primary.js':primary,'inventory-legacy.js':legacy+'\nwindow.__inventoryMainLoaded=true;\n','inventory-google-ui.js':ui,'inventory-local-ui.js':localUi,'inventory-boot.js':'window.__inventoryInstalledVersion='+JSON.stringify('0.8.'+runNumber)+';\n'+gate+'\n'+bootstrap+'\n'+bootSource()};
+const aiUi=await readFile(resolve(src,'ai-vault-ui.js'),'utf8');new Script(aiUi);
+const assets={'inventory-ai-ui.js':aiUi,'inventory-expiry-ui.js':expiryUi,'inventory-navigation-ui.js':navigationUi,'inventory-update-ui.js':updateUi,'inventory-auto-ui.js':autoUi,'inventory-primary.js':primary,'inventory-legacy.js':legacy+'\nwindow.__inventoryMainLoaded=true;\n','inventory-google-ui.js':ui,'inventory-local-ui.js':localUi,'inventory-boot.js':'window.__inventoryInstalledVersion='+JSON.stringify('0.8.'+runNumber)+';\n'+gate+'\n'+bootstrap+'\n'+bootSource()};
 for(const [file,source] of Object.entries(assets)){new Script(source);await writeFile(resolve(mobile,'www',file),source);}
 html=html.slice(0,start)+'<script src="inventory-boot.js"></script>'+html.slice(end+9);
 await writeFile(htmlPath,html);
