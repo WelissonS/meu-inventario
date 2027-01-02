@@ -8,7 +8,7 @@
  ["firecrawl","Firecrawl","Busca e páginas","Extração de informações comerciais de páginas.","https://www.firecrawl.dev","https://docs.firecrawl.dev/introduction",["Entre no site Firecrawl ou crie uma conta.","Abra o Dashboard e localize API Keys.","Crie uma chave se necessário e copie o valor."]]
  ];
  const plugin=()=>window.Capacitor?.Plugins?.InventoryGoogle;
- let active=null,pending=null;
+ let active=null,pending=null,editing=false;
  const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
  const button=(text,fn,cls='btn05')=>{const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;};
  const link=(text,url)=>{const a=node('a',text,'btn05');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;};
@@ -21,7 +21,7 @@
   active=model;
   const alive=()=>active===model&&slot.isConnected;
   async function check(){
-   if(!alive())return;
+   if(!alive()||editing)return;
    if(pending){await pending.catch(()=>{});if(alive()&&active===model&&!model.verified)await check();return;}
    model.verified=false;model.records.clear();model.message='Verificando chaves da conta…';draw();
    const work=(async()=>{
@@ -59,8 +59,8 @@
    const stored=record?.state==='stored_not_verified'&&record.stored===true;
    if(stored&&typeof record.tail==='string'&&/^[!-~]{4}$/.test(record.tail))detail.append(node('p','Chave: •••• '+record.tail));
    const edit=button(stored?'Trocar chave protegida':'Já tem a chave? Adicionar',async()=>{
-    if(!alive()||!model.verified||pending)return;edit.disabled=true;
-    try{await plugin()?.aiKeyEdit({id});}catch{}finally{if(alive())await check();}
+    if(!alive()||!model.verified||pending||editing)return;edit.disabled=true;editing=true;
+    try{await plugin()?.aiKeyEdit({id});}catch{}finally{editing=false;if(alive())await check();}
    },'primary full');
    edit.disabled=!model.verified||!['missing','stored_not_verified'].includes(record?.state);
    detail.append(edit,node('p','O campo de chave e o botão Colar ficam na janela protegida do Android. Guardar não significa que a chave foi validada.','muted small05'));
@@ -76,6 +76,6 @@
   }
   model.check=check;draw();void check();
  }
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active?.slot.isConnected&&!pending)void active.check();});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active?.slot.isConnected&&!pending&&!editing)void active.check();});
  if(typeof settings05==='function'){const original=settings05;settings05=function(...args){const r=original.apply(this,args);mount();return r;};mount();}
 })();

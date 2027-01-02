@@ -44,9 +44,8 @@ final class InventoryAuthTransport {
         sessionToken=null;expiresAt=0;rememberedSubject=null;rememberedEmail=null;
         if(saved!=null)saved.delete();
     }
-    // Keep only the previous account identity eligible for reauthentication after
-    // local expiry. The old token is never used; the encrypted record is unchanged
-    // for update compatibility, and expires as a renewal hint after 24 hours.
+    // The legacy assistant retains its 24-hour renewal window. The account screen
+    // may remember the same encrypted identity longer, never an expired bearer.
     private static final long RENEWAL_HINT_MS=24L*60*60*1000;
     static boolean renewalWindow(long deadline,long now){
         return deadline>0&&deadline<=now&&now-deadline<=RENEWAL_HINT_MS;
@@ -57,9 +56,26 @@ final class InventoryAuthTransport {
             this.subject=subject;this.email=email;this.expiredAt=expiredAt;
         }
     }
+    static boolean accountHintEligible(long deadline,long now){
+        return deadline>0&&deadline<=now;
+    }
     private void expireLocal(){
+        boolean hadToken=sessionToken!=null;
         sessionToken=null;
-        if(!renewalWindow(expiresAt,System.currentTimeMillis())||!validIdentity(rememberedSubject,rememberedEmail))clearSaved();
+        if(!accountHintEligible(expiresAt,System.currentTimeMillis())||!validIdentity(rememberedSubject,rememberedEmail)){clearSaved();return;}
+        // Persist identity only; never keep a usable expired bearer. If storage fails,
+        // the old encrypted record is still rejected as a session on the next restore.
+        if(hadToken)persistRecord("");
+    }
+    synchronized RenewalIdentity accountRenewalIdentity(){
+        restore();
+        if(expiresAt<=System.currentTimeMillis())expireLocal();
+        return sessionToken==null&&accountHintEligible(expiresAt,System.currentTimeMillis())&&validIdentity(rememberedSubject,rememberedEmail)
+            ?new RenewalIdentity(rememberedSubject,rememberedEmail,expiresAt):null;
+    }
+    synchronized boolean accountRemembered(){
+        restore();
+        return validIdentity(rememberedSubject,rememberedEmail);
     }
     synchronized RenewalIdentity renewalIdentity(){
         restore();
@@ -81,11 +97,10 @@ final class InventoryAuthTransport {
             JSONObject o=new JSONObject(new String(cipher.doFinal(encrypted),StandardCharsets.UTF_8));
             String token=o.getString("token"),subject=o.getString("subject"),email=o.getString("email");
             long deadline=o.getLong("expiresAt");
-            if(!token.matches("[a-f0-9]{64}")||!validIdentity(subject,email)||
-                deadline<=0||deadline>System.currentTimeMillis()+3630000L||
-                (deadline<=System.currentTimeMillis()&&!renewalWindow(deadline,System.currentTimeMillis())))
+            if((!token.matches("[a-f0-9]{64}")&&!(token.isEmpty()&&accountHintEligible(deadline,System.currentTimeMillis())))||
+                !validIdentity(subject,email)||deadline<=0||deadline>System.currentTimeMillis()+3630000L)
                 throw new IOException("session_invalid");
-            sessionToken=token;expiresAt=deadline;rememberedSubject=subject;rememberedEmail=email;
+            sessionToken=token.isEmpty()?null:token;expiresAt=deadline;rememberedSubject=subject;rememberedEmail=email;
             if(expiresAt<=System.currentTimeMillis())expireLocal();
         }catch(java.io.FileNotFoundException absent){}catch(Exception invalid){clearSaved();}
     }
@@ -94,10 +109,14 @@ final class InventoryAuthTransport {
     synchronized boolean rememberIdentity(String subject,String email){
         if(saved==null||sessionToken==null||!validIdentity(subject,email))return false;
         rememberedSubject=subject;rememberedEmail=email;
+        return persistRecord(sessionToken);
+    }
+    private boolean persistRecord(String token){
+        if(saved==null)return false;
         java.io.FileOutputStream stream=null;
         try{
-            JSONObject o=new JSONObject().put("token",sessionToken).put("expiresAt",expiresAt)
-                .put("subject",subject).put("email",email);
+            JSONObject o=new JSONObject().put("token",token).put("expiresAt",expiresAt)
+                .put("subject",rememberedSubject).put("email",rememberedEmail);
             javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,key(true));
             byte[] iv=cipher.getIV(),encrypted=cipher.doFinal(o.toString().getBytes(StandardCharsets.UTF_8));
@@ -106,7 +125,7 @@ final class InventoryAuthTransport {
             java.io.DataOutputStream out=new java.io.DataOutputStream(stream);
             out.writeInt(1);out.writeInt(iv.length+encrypted.length);out.write(iv);out.write(encrypted);out.flush();
             saved.finishWrite(stream);return true;
-        }catch(Exception e){if(stream!=null)saved.failWrite(stream);saved.delete();return false;}
+        }catch(Exception e){if(stream!=null)saved.failWrite(stream);return false;}
     }
 
     static final class Challenge {

@@ -68,6 +68,7 @@ public class InventoryGooglePlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("configured", configured());
         r.put("identityVerified", s.verified);
+        r.put("accountRemembered",auth.accountRemembered());
         r.put("ownerApprovalPending", s.approvalPending);
         r.put("expiresAt", s.expiresAt);
         if (!s.verified) { ownerSubject = null; clearDrive(); authUntil=0; }
@@ -115,7 +116,7 @@ public class InventoryGooglePlugin extends Plugin {
             "assistant_input_invalid".equals(code)?code:"assistant_response_unconfirmed";
     }
     // Reauthentication is foreground, bounded, and independent of generation.
-    private long attemptedAssistantExpiry;
+    private long attemptedAssistantExpiry,attemptedAccountExpiry;
     private long lastManualReconnect;
     private void completeAssistantStatus(PluginCall call)throws Exception{
         org.json.JSONObject r=auth.assistantStatus();
@@ -156,7 +157,7 @@ public class InventoryGooglePlugin extends Plugin {
                         lastManualReconnect=now;
                     }
                     InventoryAuthTransport.Challenge challenge=auth.challenge();
-                    getActivity().runOnUiThread(()->requestAssistantCredential(call,previous,challenge,interactive));
+                    getActivity().runOnUiThread(()->requestAssistantCredential(call,previous,challenge,interactive,false));
                 }catch(Exception e){assistantFail(call,assistantError(e));}
             });
         });
@@ -172,12 +173,12 @@ public class InventoryGooglePlugin extends Plugin {
         return sub;
     }
     private void requestAssistantCredential(PluginCall call,InventoryAuthTransport.RenewalIdentity previous,
-                                            InventoryAuthTransport.Challenge challenge,boolean interactive){
-        if(!assistantForeground()){assistantFail(call,"assistant_session_required");return;}
+                                            InventoryAuthTransport.Challenge challenge,boolean interactive,boolean accountMode){
+        if(!assistantForeground()){renewalFailed(call,accountMode);return;}
         final CancellationSignal signal=new CancellationSignal();
         final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
         final java.util.concurrent.atomic.AtomicBoolean completed=new java.util.concurrent.atomic.AtomicBoolean(false);
-        final Runnable timeout=()->{if(completed.compareAndSet(false,true)){signal.cancel();assistantFail(call,"assistant_session_required");}};
+        final Runnable timeout=()->{if(completed.compareAndSet(false,true)){signal.cancel();renewalFailed(call,accountMode);}};
         try{
             GetCredentialRequest.Builder builder=new GetCredentialRequest.Builder();
             if(interactive)builder.addCredentialOption(new GetSignInWithGoogleOption.Builder(clientId()).setNonce(challenge.nonce).build());
@@ -211,18 +212,18 @@ public class InventoryGooglePlugin extends Plugin {
                                     ownerSubject=candidate;driveEmail=email;authUntil=verified.expiresAt;
                                     auth.rememberIdentity(candidate,email);
                                     // No Drive request, no inventory read/write, no chat or provider call.
-                                    completeAssistantStatus(call);
-                                }catch(Exception e){assistantFail(call,assistantError(e));}
+                                    if(accountMode)completeAccountStatus(call,verified);else completeAssistantStatus(call);
+                                }catch(Exception e){if(accountMode)renewalFailed(call,true);else assistantFail(call,assistantError(e));}
                             });
-                        }catch(Exception e){assistantFail(call,"assistant_session_required");}
+                        }catch(Exception e){renewalFailed(call,accountMode);}
                     }
                     @Override public void onError(GetCredentialException e){
                         if(!completed.compareAndSet(false,true))return;
-                        handler.removeCallbacks(timeout);assistantFail(call,"assistant_session_required");
+                        handler.removeCallbacks(timeout);renewalFailed(call,accountMode);
                     }
                 });
         }catch(Exception e){
-            if(completed.compareAndSet(false,true)){handler.removeCallbacks(timeout);assistantFail(call,"assistant_session_required");}
+            if(completed.compareAndSet(false,true)){handler.removeCallbacks(timeout);renewalFailed(call,accountMode);}
         }
     }
     @PluginMethod public void nativeAssistantSend(PluginCall call){
@@ -257,12 +258,31 @@ public class InventoryGooglePlugin extends Plugin {
             }catch(Exception e){assistantFail(call,"assistant_unavailable");}
         });
     }
+    private void completeAccountStatus(PluginCall call,InventoryAuthTransport.State current){
+        if(!restoreDriveIfNeeded(call,current))finish(call,state(current));
+    }
+    private void renewalFailed(PluginCall call,boolean accountMode){
+        // Failed reauthentication never marks the session verified or uses an old bearer.
+        if(accountMode)finish(call,state(new InventoryAuthTransport.State(false,false,0)));
+        else assistantFail(call,"assistant_session_required");
+    }
     @PluginMethod public void status(PluginCall call) {
         if (!begin(call)) return;
         runNetwork(call, () -> {
             try {
                 InventoryAuthTransport.State current=auth.status();
-                if(!restoreDriveIfNeeded(call,current))finish(call,state(current));
+                InventoryAuthTransport.RenewalIdentity previous=auth.accountRenewalIdentity();
+                if(current.verified||previous==null||!configured()||attemptedAccountExpiry==previous.expiredAt||getActivity()==null){
+                    completeAccountStatus(call,current);return;
+                }
+                getActivity().runOnUiThread(()->{
+                    if(!assistantForeground()){completeAccountStatus(call,current);return;}
+                    attemptedAccountExpiry=previous.expiredAt;
+                    runNetwork(call,()->{try{
+                        InventoryAuthTransport.Challenge challenge=auth.challenge();
+                        getActivity().runOnUiThread(()->requestAssistantCredential(call,previous,challenge,false,true));
+                    }catch(Exception e){renewalFailed(call,true);}});
+                });
             }
             catch (Exception e) { fail(call, "auth_status_unavailable"); }
         });
@@ -329,7 +349,7 @@ public class InventoryGooglePlugin extends Plugin {
         runNetwork(call, () -> {
             try {
                 auth.logout();
-                aiAutoState="not_started";
+                aiAutoState="not_started";attemptedAccountExpiry=0;attemptedAssistantExpiry=0;
                 pendingAutoReceive=null;pendingAutoSubject=null;
                 automaticPrefs().edit().remove("owner").remove("root").commit();
                 ownerSubject = null; clearDrive(); authUntil=0;lastSilentDriveAttempt=0;

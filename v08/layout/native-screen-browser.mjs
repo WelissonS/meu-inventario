@@ -186,6 +186,34 @@ try{
   assert.deepEqual(checks.urls,['https://cdn.shop.com/base.png','https://cdn.shop.com/large.png']);
   console.log('Link gallery: real canvas white composite, original resolution, size cap and variant-scoped srcset passed');
  }finally{await qualityPage.close();}
+ // Provider settings: actual bundled UI with a synthetic native bridge.
+ const settingsPage=await browser.newPage({viewport:{width:360,height:740}});
+ try{
+  await settingsPage.route('**/*',r=>r.abort());await settingsPage.setContent(fixture);
+  await settingsPage.evaluate(()=>{
+   document.querySelector('#main').innerHTML='<div id="mi08-ai-vault"></div>';
+   window.checks=0;window.edits=0;
+   window.Capacitor={Plugins:{InventoryGoogle:{
+    aiKeyStatus:async()=>{checks++;return {ok:true,providers:['gemini','groq','openrouter','tavily','exa','firecrawl'].map(id=>({id,state:'missing',stored:false})),syncEnabled:false};},
+    aiKeyEdit:async()=>{edits++;return {cancelled:true};}
+   }}};
+   window.settings05=()=>{};
+   window.MI08Brand=()=>document.createElement('span');
+  });
+  await settingsPage.addScriptTag({content:await readFile(new URL('../auth/android/ai-vault-ui.js',import.meta.url),'utf8')});
+  await settingsPage.waitForFunction(()=>document.querySelector('#mi08-ai-vault').textContent.includes('Chaves locais protegidas'));
+  assert.equal(await settingsPage.evaluate(()=>checks),1);
+  assert.equal(await settingsPage.locator('.mi08-provider-row').count(),6);
+  await settingsPage.getByRole('button',{name:/Tavily/}).click();
+  await settingsPage.getByRole('heading',{name:'Tavily',exact:true}).waitFor();
+  assert.match(await settingsPage.locator('#mi08-ai-vault').textContent(),/Meu Inventário/);
+  assert.equal(await settingsPage.locator('#mi08-ai-vault input').count(),0);
+  assert.equal(await settingsPage.getByRole('button',{name:'Sincronizar',exact:true}).count(),0);
+  await settingsPage.getByRole('button',{name:/Adicionar/}).click();
+  await settingsPage.waitForFunction(()=>checks===2);
+  assert.equal(await settingsPage.evaluate(()=>edits),1);
+  console.log('Provider settings: automatic masked status, six detail pages, guide, native edit and no sync button passed');
+ }finally{await settingsPage.close();}
  // Real loopback HTTPS origins, not intercepted responses (which may bypass CORS).
  const temp=await mkdtemp(join(tmpdir(),'mi08-photo-cors-'));
  const servers=[];

@@ -5,10 +5,10 @@
  let active=null, busy=false;
  // Reconnect once when the app opens, even before Ajustes is visited.
  // Never open an interactive sign-in or Drive consent from this path.
- let starting=null;
+ let starting=null,lastStartup=0;
  function startupStatus(){
    if(!starting&&navigator.onLine!==false&&typeof plugin()?.status==='function'){
-     starting=Promise.resolve().then(()=>plugin().status()).then(r=>({ok:true,r}),()=>({ok:false}));
+     lastStartup=Date.now();starting=Promise.resolve().then(()=>plugin().status()).then(r=>({ok:true,r}),()=>({ok:false}));
      const pending=starting;
      pending.then(()=>{if(starting===pending)starting=null});
    }
@@ -37,7 +37,7 @@
   const controls={box,note,sign,refresh,logout};active=controls;
   function render(r){
     if(active!==controls||!box.isConnected)return;
-    summaryState(r?.identityVerified===true?'Conectada':r?.ownerApprovalPending===true?'Aguardando aprovação':r?.configured===true?'Desconectada':'Aguardando configuração',r?.driveConnectionVerified===true?'Confirmada':'Não confirmada',r?.rootBound===true?'Vinculada: '+String(r.rootName||'Pasta principal'):'Não confirmada',r?.foldersReady===true?'Prontas':r?.rootBound===true?'Pendentes':'A confirmar');
+    summaryState(r?.identityVerified===true?'Conectada':r?.ownerApprovalPending===true?'Aguardando aprovação':r?.accountRemembered===true?'Vinculada · sessão pendente':r?.configured===true?'Desconectada':'Aguardando configuração',r?.driveConnectionVerified===true?'Confirmada':'Não confirmada',r?.rootBound===true?'Vinculada: '+String(r.rootName||'Pasta principal'):'Não confirmada',r?.foldersReady===true?'Prontas':r?.rootBound===true?'Pendentes':'A confirmar');
     const visible=r?.identityVerified===true&&r?.driveConnectionVerified===true&&r?.rootBound===true;
     const names=visible&&Array.isArray(r.rootPath)&&r.rootPath.length>0&&r.rootPath.length<=8&&r.rootPath.every(n=>typeof n==='string'&&n.trim().length>0&&n.length<=250)?r.rootPath:null;
     const complete=!!names&&r.rootPathComplete===true&&names[0]==='Meu Drive';
@@ -46,7 +46,7 @@
     folderPath.hidden=!visible;folderPath.style.display=folderPath.hidden?'none':'block';
     folderPath.textContent=!visible?'':known?(complete?'':'… › ')+known.join(' › ')+(complete?'':' · Caminho parcial. Pastas superiores não confirmadas com a autorização atual.'):'Caminho completo não confirmado pelo Drive.';
     sign.disabled=r?.configured!==true||r?.identityVerified===true;sign.hidden=r?.identityVerified===true;
-    logout.disabled=r?.identityVerified!==true;logout.hidden=r?.identityVerified!==true;
+    logout.disabled=r?.identityVerified!==true&&r?.accountRemembered!==true;logout.hidden=logout.disabled;
     refresh.disabled=false;
     authorize.disabled=r?.identityVerified!==true;authorize.hidden=r?.identityVerified!==true||r?.driveConnectionVerified===true;
     select.disabled=r?.identityVerified!==true||r?.driveConnectionVerified!==true||r?.rootBound===true;
@@ -58,6 +58,7 @@
     advanced.hidden=r?.identityVerified===true&&r?.driveConnectionVerified===true&&r?.rootBound===true&&r?.foldersReady===true;
     if(r?.ownerApprovalPending===true)note.textContent='Identidade recebida e verificada. Aguardando aprovação do proprietário; sessão não liberada.';
     else if(r?.identityVerified===true)note.textContent='Sessão verificada pelo servidor.';
+    else if(r?.accountRemembered===true)note.textContent='Conta vinculada. A sessão ainda precisa ser confirmada; o inventário local continua disponível.';
     else if(r?.configured===true)note.textContent='Sem sessão verificada. O inventário local continua disponível.';
     else note.textContent='Aguardando configuração Google.';
   }
@@ -90,6 +91,10 @@
   sign.onclick=()=>run('signIn');refresh.onclick=()=>run('status');logout.onclick=()=>{if(confirm('Desconectar a conta Google? Seus dados locais serão preservados.'))run('logout')};authorize.onclick=()=>run('authorizeDrive');select.onclick=()=>run('selectRoot');prepare.onclick=()=>run('prepareFolders');
   if(busy){sign.disabled=refresh.disabled=logout.disabled=authorize.disabled=select.disabled=prepare.disabled=true;note.textContent='Operação em andamento…'}else run('status');
  }
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active?.box.isConnected&&!busy)active.refresh.click()});
+ function resumeAccount(){
+  if(document.hidden||busy||navigator.onLine===false||Date.now()-lastStartup<30000)return;
+  if(active?.box.isConnected)active.refresh.click();else startupStatus();
+ }
+ document.addEventListener('visibilitychange',resumeAccount);addEventListener('online',resumeAccount);
  if(typeof settings05==='function'){const original=settings05;settings05=function(...args){const r=original.apply(this,args);panel();return r};if(typeof view!=='undefined'&&view==='Ajustes')panel()}
 })();

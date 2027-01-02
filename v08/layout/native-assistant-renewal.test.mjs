@@ -14,7 +14,8 @@ test('automatic renewal is restricted to the previously authorized Google identi
  for(const x of ['attemptedAssistantExpiry==previous.expiredAt','auth.challenge()','setFilterByAuthorizedAccounts(true)','setAutoSelectEnabled(true)','setPreferImmediatelyAvailableCredentials(true)','previous.subject.equals(candidate)','previous.email.equalsIgnoreCase(email)','auth.exchange(challenge,jwt)','verified.verified','auth.rememberIdentity(candidate,email)','completeAssistantStatus(call)','handler.postDelayed','assistantForeground()'])assert.ok(r.includes(x),x);
  assert.ok(r.includes('if(!interactive||!"assistant_session_required".equals(e.getMessage()))throw e'));
  assert.doesNotMatch(r,/auth\.assistantSend|requestDrive\(|authorizeDrive\(|InventoryLocalStore|InventoryTrialPublisher/);
- assert.ok(a.includes('sessionToken=null;\n        if(!renewalWindow'));
+ assert.ok(a.includes('sessionToken=null;\n        if(!accountHintEligible'));
+ assert.ok(a.includes('if(hadToken)persistRecord("")'));
  assert.ok(a.includes('deadline<=now&&now-deadline<=RENEWAL_HINT_MS'));
  assert.ok(a.includes('if("assistant_session_required".equals(e.getMessage()))clearSaved()'));
  const logout=a.slice(a.indexOf('synchronized void logout()'));
@@ -32,4 +33,16 @@ test('session reconnect is explicit, single-flight and only checks status, never
  resolve({ok:true,enabled:true});assert.equal(await first,true);assert.equal(ctx.state(),'ready');
  assert.ok(source.includes('id=\\"chat-reconnect07\\"'));assert.ok(source.includes("void refreshNative(true,true)"));
  assert.ok(source.includes('p.nativeAssistantSend({messages,freeConfirmed:true})'));
+});
+
+test('account renewal remembers identity only, never treats an expired session as verified',async()=>{
+ const a=await read('../auth/android/InventoryAuthTransport.java'),p=await read('../auth/android/InventoryGooglePlugin.java');
+ const ui=await read('../auth/android/google-auth-ui.js');
+ assert.match(a,/accountRenewalIdentity\(\)/);assert.match(a,/if\(hadToken\)persistRecord\(""\)/);
+ assert.match(a,/token\.isEmpty\(\)\?null:token/);
+ assert.match(a,/if \(sessionToken == null \|\| expiresAt <= System.currentTimeMillis\(\)\) \{\s*expireLocal\(\);\s*return new State\(false, false, 0\)/);
+ assert.match(p,/attemptedAccountExpiry==previous\.expiredAt/);
+ assert.match(p,/requestAssistantCredential\(call,previous,challenge,false,true\)/);
+ assert.match(p,/if\(accountMode\)completeAccountStatus\(call,verified\)/);
+ assert.match(ui,/accountRemembered===true/);assert.match(ui,/addEventListener\('online',resumeAccount\)/);
 });
