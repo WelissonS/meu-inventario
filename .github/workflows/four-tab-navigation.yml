@@ -59,7 +59,12 @@ jobs:
       - name: Install native credential trial and safe area
         env:
           INVENTORY_GOOGLE_WEB_CLIENT_ID: ${{ vars.INVENTORY_GOOGLE_WEB_CLIENT_ID }}
-        run: node ../v08/android/prepare-native.mjs && npx --no-install cap sync android
+          INVENTORY_PRIVATE_PRODUCT_CANDIDATE: '1'
+        run: |
+          node ../v08/android/prepare-native.mjs
+          grep -Fq 'PRODUCT_TEXT_RELEASED=false,PRODUCT_LOOKUP_RELEASED=false' android/app/src/main/java/br/com/meuinventario/dev/InventoryGooglePlugin.java
+          grep -Fq 'AI_RECOVERY_RELEASED=false' android/app/src/main/java/br/com/meuinventario/dev/InventoryGooglePlugin.java
+          npx --no-install cap sync android
       - name: Cache public Gradle dependencies
         uses: actions/cache@v4
         with:
@@ -92,4 +97,5 @@ jobs:
         run: |
           test -s app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify app/build/outputs/apk/debug/app-debug.apk
-          echo "Staging APK compiled. No private signing, release, or deployment performed."
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | grep -F "package: name='br.com.meuinventario.dev' versionCode='1108' versionName='0.8.108'"
+          echo "Staging 0.8.108 APK compiled. No private signing, release, or deployment performed."

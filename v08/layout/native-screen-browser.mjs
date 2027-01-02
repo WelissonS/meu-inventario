@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {applyLayout} from './mi08-layout.mjs';
 import {mountProductAi08} from './product-ai-ui.mjs';
-import {createLinkPhotoPolicy08} from './link-photo-policy.mjs';
+import {createLinkPhotoPolicy08,mountLinkGallery08} from './link-photo-policy.mjs';
 import {applyPolish,productQuickActions} from './mi08-polish.mjs';
 const require=createRequire(new URL('../../mobile/package.json',import.meta.url));
 const {chromium}=require('playwright-core');
@@ -225,6 +225,24 @@ try{
   assert.equal(await photoPage.evaluate(()=>captured),denied,'CORS-denied source must remain unchanged');
   assert.match(await photoPage.evaluate(()=>alerts.at(-1)),/original foi mantida/);
   console.log('Remote image rotation: real HTTPS canvas, allowed CORS and denied CORS preservation passed');
+  await photoPage.evaluate(({factory,mount,imageOrigin})=>{
+   const host=document.createElement('div');host.id='gallery-test';document.body.append(host);
+   window.galleryPicked=[];window.originalPhoto='original';
+   const policy=(0,eval)('('+factory+')')();
+   (0,eval)('('+mount+')')(host,{gallery08:[imageOrigin+'/allowed.png',imageOrigin+'/denied.png']},policy,data=>galleryPicked.push(data));
+  },{factory:createLinkPhotoPolicy08.toString(),mount:mountLinkGallery08.toString(),imageOrigin});
+  const gallery=photoPage.locator('#gallery-test');
+  assert.equal(await gallery.locator('img').count(),0);
+  await gallery.locator('summary').click();
+  await photoPage.waitForFunction(()=>[...document.querySelectorAll('#gallery-test small')].some(x=>x.textContent.includes('somente visualização')));
+  assert.deepEqual(await photoPage.evaluate(()=>galleryPicked),[]);
+  await gallery.locator('button').nth(1).click();
+  assert.deepEqual(await photoPage.evaluate(()=>galleryPicked),[]);
+  assert.match(await gallery.textContent(),/foto atual foi mantida/);
+  await gallery.locator('button').nth(0).click();
+  assert.equal(await photoPage.evaluate(()=>galleryPicked.length),1);
+  assert.ok(await photoPage.evaluate(()=>galleryPicked[0].startsWith('data:image/jpeg;base64,')&&galleryPicked[0].length<=349548));
+  console.log('Link gallery selection: no auto-selection, CORS refusal preserves prior image, explicit local copy passed');
  }finally{
   if(photoPage)await photoPage.close();
   for(const server of servers)await new Promise(resolve=>{server.close(resolve);server.closeAllConnections()});

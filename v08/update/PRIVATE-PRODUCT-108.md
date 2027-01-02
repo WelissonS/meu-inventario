@@ -1,0 +1,7 @@
+# Candidata privada 0.8.108 (1108)
+
+Base: dev/v08-four-tab-navigation. O workflow de staging compila versão 0.8.108, verifica pacote e assinatura de debug, executa todos os testes. Não usar esse APK para atualizar instalação assinada. O repositório de código é público: não anexar APK, tokens, logs privados nem artefatos de assinatura nele.
+
+Antes de distribuir: confirmar CI integral no SHA exato; autorização específica para draft privado 1108, usar mesma assinatura estável via sign-trial.sh, confirmar certificado e pacote br.com.meuinventario.dev, versão 1108, sha256, repositório de distribuição privado, tag inédita, canal oficial personal-1103 inalterado; só APK e SHA256SUMS, sem manifesto. Não habilitar gates remotos nesta candidata até composição real, verificador de cotas, autorização de configuração/deploy, revogação e revisão de logs. Não alterar credenciais ou dados. Backup verificável antes de instalação sobre versão anterior. A versão não está pronta para instalar até assinatura e distribuição privada verificadas.
+
+Teste físico: navegação quatro abas, Central IA com chaves fictícias sem enviar, cadastro manual offline, link Boticário e Mercado Livre, galeria (escolha, resolução, transparência, cancelar, CORS), fotos em backup, validade/quantidade preservadas, Google Drive e sessão existentes. Usar produtos de teste; não excluir inventário. Testes remotos em etapa separada após autorização.
